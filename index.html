@@ -29,9 +29,9 @@ button{cursor:pointer}
 #busy .bar{position:absolute;left:0;right:0;top:0;height:5px;overflow:hidden;background:color-mix(in srgb,var(--red) 25%,transparent)}
 #busy .bar i{position:absolute;top:0;bottom:0;width:45%;background:linear-gradient(90deg,transparent,#FF4D45 30%,#FF4D45 70%,transparent);box-shadow:0 0 10px #FF4D45;animation:busy 1s cubic-bezier(.4,0,.2,1) infinite}
 @keyframes busy{from{left:-45%}to{left:100%}}
-/* 0.6초 넘게 걸리면 위쪽 가운데에 '불러오는 중' 알림이 뜬다 */
+/* 0.3초 넘게 걸리면 위쪽 가운데에 '불러오는 중' 알림이 뜬다 */
 #busy .pillb{position:absolute;left:50%;top:calc(72px + env(safe-area-inset-top));transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:10px 18px;border-radius:999px;
-  background:var(--ink);color:var(--card);font-size:15px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.35);opacity:0;animation:pillin .2s .6s ease-out forwards}
+  background:var(--ink);color:var(--card);font-size:15px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.35);opacity:0;animation:pillin .2s .3s ease-out forwards}
 #busy .pillb s{width:18px;height:18px;border-radius:50%;border:2.5px solid color-mix(in srgb,var(--card) 35%,transparent);border-top-color:#FF4D45;animation:spin .7s linear infinite}
 @keyframes pillin{from{opacity:0;transform:translate(-50%,-6px)}to{opacity:1;transform:translate(-50%,0)}}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -211,6 +211,13 @@ header .who{margin-left:auto;font-size:14px;font-weight:600;color:var(--mut);tex
 .way .det{font-size:13.5px;font-weight:700;color:var(--acc)}
 .empty{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:26px 12px;color:var(--mut)}
 .empty b{color:var(--ink);font-size:17px}
+/* 주소 검색 창(카카오 우편번호) */
+.addrov{position:fixed;inset:0;z-index:40;background:var(--bg);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+.addrhd{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;font-size:17px;border-bottom:1px solid var(--line);color:var(--ink);font-family:var(--font)}
+.addrbox{flex:1;background:#fff}
+.tl .acts{flex-wrap:wrap}
+.parkbox{margin-top:8px;padding:12px;border-radius:var(--r-sm);background:var(--bg2);display:flex;flex-direction:column;gap:10px}
+.warnbox .acts{display:flex;flex-wrap:wrap;gap:6px}
 /* 불러오는 동안: 회색 자리 표시가 왼쪽에서 오른쪽으로 반짝인다 */
 .sk-wrap{display:flex;flex-direction:column;gap:12px}
 .sk{display:block;border-radius:var(--r-md);background:linear-gradient(90deg,var(--bg2) 25%,light-dark(#F7F8FA,#26304A) 50%,var(--bg2) 75%);background-size:300% 100%;animation:shim 1.2s ease-in-out infinite}
@@ -368,7 +375,8 @@ const GPT_URL = "";
      실제 파일럿에서는 같은 화면을 앱스 스크립트 웹앱이 띄우고, AI 부분은 ChatGPT로 넘긴다.
      ========================================================================== */
   const TAG_CLASS = { OLD: 'rd', DORMANT: 'gy', NEW: 'bl', GROWTH: 'gn', CORE: '' };
-  const tagHtml = (t) => (t ? '<span class="tg ' + (TAG_CLASS[t] || '') + '">' + esc(t) + '</span>' : '');
+  const TAG_LABEL = { OLD: '매출 감소', DORMANT: '끊긴 거래처', NEW: '새 거래처', GROWTH: '더 팔 제품 있음', CORE: '꾸준히 주문' };
+  const tagHtml = (t) => (t ? '<span class="tg ' + (TAG_CLASS[t] || '') + '">' + esc(TAG_LABEL[t] || t) + '</span>' : '');
   const scr = () => $('#pane-screen');
   const SUB = { visit: 'route', area: 'route', proposal: 'portfolio', status: 'more', diagnosis: 'more', ship: 'more', record: 'today' };
   const svg = (d) => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
@@ -456,7 +464,7 @@ const GPT_URL = "";
     h += '<div class="cd">' + cardLabel('오늘 꼭 갈 곳') + '<div class="picked" id="mPicked"></div>' +
       '<div class="btns2"><input id="mQ" placeholder="거래처 이름으로 추가" autocomplete="off"><button class="bt" id="mAdd" style="flex:0 0 auto">' + IC.plus + '추가</button></div><div class="sugg" id="mSug" hidden></div>' +
       (pool.length ? '<span class="mu">오늘 일정·챙길 곳에서 고르기</span><div class="btns" id="mPool">' + pool.slice(0, 10).map((c) => '<button class="chip" data-c="' + esc(c) + '">' + esc(shortName(c)) + '</button>').join('') + '</div>' : '') +
-      '<input id="mStart" placeholder="출발 주소 (비우면 첫 거래처에서 출발)" value="' + esc(lsGet('alphaStart', '')) + '">' +
+      '<div class="btns2"><input id="mStart" placeholder="출발 주소 (비우면 첫 거래처에서 출발)" value="' + esc(lsGet('alphaStart', '')) + '"><button class="bt" id="mStartFind" style="flex:0 0 auto">' + IC.search + '주소 검색</button></div>' +
       '<label class="tgl"><input type="checkbox" id="mBack"' + (lsGet('alphaBack', true) ? ' checked' : '') + '>출발지로 돌아오기</label>' +
       '<button class="bt red wide" id="mGo">' + IC.nav + '이 곳들로 동선 짜기</button></div><div id="mOut"></div>';
     h += '<div class="cd">' + cardLabel('오늘 등록된 일정') + (b.route.length ? '<div class="list">' + b.route.map((r) => '<button class="row lk stop" data-go="visit" data-arg="' + esc(r.client) + '"><span>' + (r.time ? '<b class="mono">' + esc(r.time) + '</b> ' : '<span class="tg">시간 미정</span> ') + esc(r.client) + '<br><span class="mu">' + esc(r.why) + '</span></span>' + tagHtml(tags[r.client]) + '</button>').join('') + '</div>' : '<span class="mu">오늘 등록된 방문이 없습니다.</span>') +
@@ -500,6 +508,7 @@ const GPT_URL = "";
       }, 250);
     };
     $('#mGo').onclick = () => planRoute();
+    $('#mStartFind').onclick = async () => { const a = await addrSearch('출발 주소 검색', $('#mStart').value.trim()); if (a) { $('#mStart').value = a; lsSet('alphaStart', a); } };
     $('#qAdd').onclick = async () => {
       const client = $('#qClient').value.trim();
       if (!client) return;
@@ -510,6 +519,30 @@ const GPT_URL = "";
         renderRoute();
       } catch (e) { $('#qOut').textContent = e.message.replace(/^[A-Z_]+: /, ''); }
     };
+  }
+
+  /* 주소 검색: 카카오(다음) 우편번호 서비스를 화면 위에 띄워 고른 도로명 주소를 돌려준다(키 필요 없음) */
+  const addrMap = () => lsGet('alphaAddr', {});
+  const mustParam = () => { const m = addrMap(); return S.must.map((n) => (m[n] ? n + '::' + m[n] : n)).join('|'); };
+  function addrSearch(title, q) {
+    return new Promise((resolve) => {
+      const open = () => {
+        const ov = document.createElement('div');
+        ov.className = 'addrov';
+        ov.innerHTML = '<div class="addrhd"><b>' + esc(title) + '</b><button class="bt sm bo" type="button">닫기</button></div><div class="addrbox"></div>';
+        document.body.appendChild(ov);
+        const done = (v) => { ov.remove(); resolve(v); };
+        ov.querySelector('button').onclick = () => done(null);
+        new window.daum.Postcode({ width: '100%', height: '100%', oncomplete: (d) => done(d.roadAddress || d.jibunAddress || d.address || null) })
+          .embed(ov.querySelector('.addrbox'), { q: q || '', autoClose: false });
+      };
+      if (window.daum && window.daum.Postcode) { open(); return; }
+      const sc = document.createElement('script');
+      sc.src = 'https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
+      sc.onload = open;
+      sc.onerror = () => { toast('주소 검색을 열지 못했습니다. 인터넷 연결을 확인해 주세요.'); resolve(null); };
+      document.head.appendChild(sc);
+    });
   }
 
   /* 동선 계산 중 화면: 길 위를 점이 달리고, 지금 하는 일이 바뀌며, 걸린 초를 센다 */
@@ -548,7 +581,7 @@ const GPT_URL = "";
     lsSet('alphaBack', back);
     $('#mGo').disabled = true;
     const stopAnim = routeSearching(out, S.must.length);
-    const r = await safe('visit_list', { must: S.must.join('|'), start: start, back: start ? String(back) : 'false' });
+    const r = await safe('visit_list', { must: mustParam(), start: start, back: start ? String(back) : 'false' });
     stopAnim();
     $('#mGo').disabled = false;
     if (r.__error) { out.innerHTML = errCard(r.__error); return; }
@@ -583,12 +616,17 @@ const GPT_URL = "";
         '<span class="mu">' + esc(x.unlocated ? '주소로 위치를 찾지 못해 순서에서 뺐습니다' : (x.address || x.region || '')) + '</span>' +
         (x.legMin !== null && x.legMin !== undefined ? '<span class="leg">앞 지점에서 ' + esc(km(x.legKm)) + ' · ' + esc(x.legMin) + '분</span>' : '') +
         (x.notToday ? '<span class="mu redt">' + esc(x.notTodayWhy) + '</span>' : '') +
-        '<div class="acts"><button class="bt sm bo" data-go="visit" data-arg="' + esc(x.client) + '">브리핑</button><a class="bt sm bo" target="_blank" rel="noopener" href="' + esc(x.mapUrl) + '">' + IC.nav + '길안내</a>' +
-        '<button class="bt sm ' + (x.notToday ? 'red' : 'del') + '" data-drop="' + esc(x.input || x.client) + '" data-name="' + esc(x.client) + '">빼기</button></div></div></div>';
+        '<div class="acts"><button class="bt sm bo" data-go="visit" data-arg="' + esc(x.client) + '">브리핑</button>' +
+        (x.unlocated ? '<button class="bt sm red" data-addr="' + esc(x.input || x.client) + '">' + IC.search + '주소 찾기</button>'
+          : '<a class="bt sm bo" target="_blank" rel="noopener" href="' + esc(x.mapUrl) + '">' + IC.nav + '길안내</a>' + (x.lat ? '<button class="bt sm bo" data-park="' + esc(x.client) + '" data-lat="' + x.lat + '" data-lon="' + x.lon + '">주차</button>' : '')) +
+        '<button class="bt sm ' + (x.notToday ? 'red' : 'del') + '" data-drop="' + esc(x.input || x.client) + '" data-name="' + esc(x.client) + '">빼기</button></div><div class="parkbox" hidden></div></div></div>';
     });
     if (r.back && r.returnAt) o += '<div class="st home"><span class="dot">' + IC.pin + '</span><div class="body"><span class="t">' + esc(r.returnAt) + '</span><b>' + esc(r.start) + ' 복귀</b>' + (r.returnKm ? '<span class="leg">' + esc(km(r.returnKm)) + '</span>' : '') + '</div></div>';
     o += '</div><span class="mu">' + esc(r.note || '') + '</span>';
-    if (r.unknown && r.unknown.length) o += '<span class="note">찾지 못한 거래처: ' + esc(r.unknown.join(', ')) + '</span>';
+    if (r.unknown && r.unknown.length) {
+      o += '<div class="note warnbox"><b>거래처 목록에 없는 곳 ' + r.unknown.length + '곳</b><span>주소를 찾아 넣으면 동선에 들어갑니다.</span><div class="acts">' +
+        r.unknown.map((n) => '<button class="bt sm red" data-addr="' + esc(n) + '">' + IC.search + esc(n) + ' 주소 찾기</button>').join('') + '</div></div>';
+    }
     o += '</div>';
     if (r.suggestions && r.suggestions.length) {
       o += '<div class="cd">' + cardLabel('가는 길에 들를 만한 곳') + '<div class="way">' + r.suggestions.map((g) => '<div class="it"><div><b>' + esc(g.client) + '</b><span class="mu">' + esc(g.why) + '</span><span class="det">' + esc(g.between) + ' 사이 · 약 ' + esc(km(g.detourKm)) + ' 더</span></div>' +
@@ -609,6 +647,33 @@ const GPT_URL = "";
       renderRoute().then(() => planRoute());
     };
     $$('[data-drop]', out).forEach((x) => { x.onclick = () => drop([x.dataset.drop, x.dataset.name]); });
+    // 주소 찾기: 고른 주소를 이 기기에 기억하고 다시 계산
+    $$('[data-addr]', out).forEach((x) => {
+      x.onclick = async () => {
+        const n = x.dataset.addr;
+        const a = await addrSearch(n + ' 주소 찾기', n.replace(/치과(의원|병원)?|\(.*\)/g, ''));
+        if (!a) return;
+        const m = addrMap();
+        m[n] = a;
+        lsSet('alphaAddr', m);
+        toast(n + ' 주소를 넣었습니다. 동선을 다시 계산합니다.');
+        planRoute();
+      };
+    });
+    // 주차: 건물 주차 가능 여부·가까운 주차장(누를 때만 찾는다)
+    $$('[data-park]', out).forEach((x) => {
+      x.onclick = async () => {
+        const box = x.closest('.body').querySelector('.parkbox');
+        if (!box.hidden) { box.hidden = true; return; }
+        box.hidden = false;
+        box.innerHTML = '<div class="sk-wrap" role="status"><i class="sk" style="height:64px"></i><span class="sk-t">주차 찾는 중…</span></div>';
+        const p = await safe('visit_list', { parking: 'Y', name: x.dataset.park, lat: x.dataset.lat, lon: x.dataset.lon });
+        if (p.__error) { box.innerHTML = '<span class="mu">' + esc(p.__error) + '</span>'; return; }
+        box.innerHTML = '<div class="row"><b>건물 주차</b><span class="tg ' + (p.building === '가능' ? 'gn' : p.building === '불가' ? 'rd' : '') + '">' + esc(p.building) + '</span></div>' +
+          (p.lots.length ? p.lots.map((l) => '<div class="row"><span>' + esc(l.name) + '<br><span class="mu">' + esc(l.meters < 1000 ? l.meters + 'm' : (l.meters / 1000).toFixed(1) + 'km') + (l.address ? ' · ' + esc(l.address) : '') + '</span></span><a class="bt sm bo" target="_blank" rel="noopener" href="' + esc(l.mapUrl) + '">' + IC.nav + '안내</a></div>').join('')
+            : '<span class="mu">1km 안에 등록된 주차장이 없습니다.</span>') + '<span class="mu">' + esc(p.note) + '</span>';
+      };
+    });
     const dropFar = $('[data-dropfar]', out);
     if (dropFar) dropFar.onclick = () => drop([].concat(...r.stops.filter((x) => x.notToday).map((x) => [x.input || x.client, x.client])));
     $$('[data-add]', out).forEach((x) => {
