@@ -186,6 +186,9 @@ header .who{margin-left:auto;font-size:14px;font-weight:600;color:var(--mut);tex
 .tl .t{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.2}
 .tl .leg{font-size:13.5px;color:var(--mut);font-weight:600}
 .tl .acts{display:flex;gap:6px;margin-top:4px}
+.tl .st.far .dot{background:var(--red);color:#fff}
+.tl .body .tg{align-self:flex-start}
+.warnbox{background:var(--redbg);display:flex;flex-direction:column;gap:6px}
 .way{display:flex;flex-direction:column;gap:10px}
 .way .it{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}
 .way .it:last-child{border-bottom:0;padding-bottom:0}
@@ -466,11 +469,19 @@ const GPT_URL = "";
     }
     o += '<div class="tl">';
     if (!r.stops.length || r.stops[0].client !== r.start) o += '<div class="st home"><span class="dot">' + IC.pin + '</span><div class="body"><b>' + esc(r.start) + '</b><span class="leg">출발' + (r.startAt ? ' ' + esc(r.startAt) : '') + '</span></div></div>';
+    const far = r.stops.filter((x) => x.notToday);
+    if (far.length) {
+      o += '<div class="note warnbox"><b>오늘 동선에 추천 안함 ' + far.length + '곳</b><br>' + esc(far.map((x) => x.client).join(', ')) + ' — 빼면 약 ' +
+        esc(km(far.reduce((s2, x) => s2 + x.extraKm, 0))) + ' 줄어듭니다.<div class="acts"><button class="bt sm red" data-dropfar="1">추천 안 하는 곳 모두 빼기</button></div></div>';
+    }
     r.stops.forEach((x) => {
-      o += '<div class="st"><span class="dot">' + x.order + '</span><div class="body">' + (x.arrive ? '<span class="t">' + esc(x.arrive) + '</span>' : '') + '<b>' + esc(x.client) + '</b>' +
+      o += '<div class="st' + (x.notToday ? ' far' : '') + '"><span class="dot">' + x.order + '</span><div class="body">' + (x.arrive ? '<span class="t">' + esc(x.arrive) + '</span>' : '') +
+        (x.notToday ? '<span class="tg rd">오늘 동선에 추천 안함</span>' : '') + '<b>' + esc(x.client) + '</b>' +
         '<span class="mu">' + esc(x.unlocated ? '주소로 위치를 찾지 못해 순서에서 뺐습니다' : (x.address || x.region || '')) + '</span>' +
         (x.legMin !== null && x.legMin !== undefined ? '<span class="leg">앞 지점에서 ' + esc(km(x.legKm)) + ' · ' + esc(x.legMin) + '분</span>' : '') +
-        '<div class="acts"><button class="bt sm bo" data-go="visit" data-arg="' + esc(x.client) + '">브리핑</button><a class="bt sm bo" target="_blank" rel="noopener" href="' + esc(x.mapUrl) + '">' + IC.nav + '길안내</a></div></div></div>';
+        (x.notToday ? '<span class="mu redt">' + esc(x.notTodayWhy) + '</span>' : '') +
+        '<div class="acts"><button class="bt sm bo" data-go="visit" data-arg="' + esc(x.client) + '">브리핑</button><a class="bt sm bo" target="_blank" rel="noopener" href="' + esc(x.mapUrl) + '">' + IC.nav + '길안내</a>' +
+        '<button class="bt sm ' + (x.notToday ? 'red' : 'bo') + '" data-drop="' + esc(x.input || x.client) + '" data-name="' + esc(x.client) + '">빼기</button></div></div></div>';
     });
     if (r.back && r.returnAt) o += '<div class="st home"><span class="dot">' + IC.pin + '</span><div class="body"><span class="t">' + esc(r.returnAt) + '</span><b>' + esc(r.start) + ' 복귀</b>' + (r.returnKm ? '<span class="leg">' + esc(km(r.returnKm)) + '</span>' : '') + '</div></div>';
     o += '</div><span class="mu">' + esc(r.note || '') + '</span>';
@@ -484,6 +495,19 @@ const GPT_URL = "";
     }
     out.innerHTML = o;
     $$('[data-go]', out).forEach((x) => { x.onclick = () => go(x.dataset.go, x.dataset.arg); });
+    // 동선 빼기: 꼭 갈 곳에서 지우고 다시 계산
+    const drop = (names) => {
+      const keys = names.map((n) => String(n).replace(/\s+/g, ''));
+      const before = S.must.length;
+      S.must = S.must.filter((m) => keys.indexOf(String(m).replace(/\s+/g, '')) < 0);
+      lsSet(mustKey(), S.must);
+      toast((before - S.must.length || 1) + '곳을 오늘 동선에서 뺐습니다.');
+      if (!S.must.length) { renderRoute(); return; }
+      renderRoute().then(() => planRoute());
+    };
+    $$('[data-drop]', out).forEach((x) => { x.onclick = () => drop([x.dataset.drop, x.dataset.name]); });
+    const dropFar = $('[data-dropfar]', out);
+    if (dropFar) dropFar.onclick = () => drop([].concat(...r.stops.filter((x) => x.notToday).map((x) => [x.input || x.client, x.client])));
     $$('[data-add]', out).forEach((x) => {
       x.onclick = () => {
         if (S.must.indexOf(x.dataset.add) < 0) S.must.push(x.dataset.add);
@@ -704,6 +728,7 @@ const GPT_URL = "";
         (it.price ? '<span class="mu">단가 ' + esc(it.priceText) + '</span>' : '') + '</div>';
     }).join('') || errCard('찾는 제품이 없습니다.');
     if (latest) $('#sOut').insertAdjacentHTML('afterbegin', '<span class="basis">재고 기준 ' + esc(latest) + ' · 조회 전용</span>');
+    if (r.fuzzy) $('#sOut').insertAdjacentHTML('afterbegin', '<span class="note">' + esc(r.message) + '</span>');
   }
 
   /* ---------- 12. 배송·송장 조회 ---------- */
