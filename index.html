@@ -490,7 +490,7 @@ const GPT_URL = "";
       '</span><button class="bt red" data-go="route">' + IC.nav + '동선 짜기</button></div>';
     h += '<div class="quick"><button data-go="record"><span class="qi">' + IC.pen + '</span>방문 기록</button><button data-go="ship"><span class="qi">' + IC.truck + '</span>배송 조회</button>' +
       '<button data-go="area"><span class="qi">' + IC.pin + '</span>지역 리스트</button><button data-ask=""><span class="qi">' + IC.chat + '</span>알파에게</button></div>';
-    if (b.carry && b.carry.length) h += '<div class="cd">' + cardLabel('차에 꼭 실을 것') + b.carry.map((c) => '<span>' + esc(shortName(c.client)) + ' · ' + esc(c.item) + '</span>').join('') + '</div>';
+    if (b.carry && b.carry.length) h += '<div class="cd">' + cardLabel('차에 꼭 실을 것') + b.carry.map((c) => '<span>' + (c.client ? esc(shortName(c.client)) + ' · ' : '') + esc(c.item) + '</span>').join('') + '</div>';
     if (b.alerts && b.alerts.length) {
       h += '<div class="cd">' + cardLabel('챙길 거래처 ' + b.alerts.length) + '<div class="list">' + b.alerts.map((a) => briefRow(a.client, esc(a.client) + '<br><span class="mu">' + esc(a.text) + '</span>', tagHtml(a.tag))).join('') + '</div></div>';
     }
@@ -1126,6 +1126,18 @@ const GPT_URL = "";
     if (!q) {
       $('#sOut').innerHTML = '<div class="empty">' + IC.box + '<b>어떤 제품을 찾을까요?</b><span>이름 일부(예: 헤모, 1.0)로 찾으면 창고별 수량과 입고 예정까지 보여 드립니다.</span></div>';
       if (!('ontouchstart' in window)) $('#sQ').focus();
+      // 기본 화면: 진행 중 특판(빨리 팔 제품). 없거나 못 읽으면 검색 안내 그대로
+      const out = $('#sOut');
+      const sp = await safe('products', {});
+      if (sp.__error || !sp.specials || !sp.specials.length || !out.isConnected) return;
+      out.innerHTML = '<b class="hd">지금 빨리 팔 제품</b>' + sp.specials.map((x) => '<div class="cd stk"><div class="row"><span class="nm">' + esc(x.name) + (x.spec ? '<br><span class="sp">' + esc(x.spec) + '</span>' : '') + '</span>' +
+        (x.expiryText ? '<span class="tg' + (x.expiryDays <= 90 ? ' rd' : '') + '">D-' + esc(x.expiryDays) + '</span>' : '') + '</div>' +
+        '<div class="row"><b>특판가 ' + esc(x.priceText) + '</b>' + (x.listPriceText ? '<span class="mu">정상가 ' + esc(x.listPriceText) + (x.discountPct ? ' · ' + esc(x.discountPct) + '% 낮음' : '') + '</span>' : '') + '</div>' +
+        (x.expiryText ? '<span class="asof">유효기간 ' + esc(x.expiryText) + '</span>' : '') +
+        '<span class="mu">' + (x.qty !== null ? '특판 수량 ' + esc(x.qty) + '개 · ' : '') + esc(x.endText) + ' · 지금 재고 ' + esc(x.stockText) + '</span>' +
+        (x.note ? '<span class="note">' + esc(x.note) + '</span>' : '') +
+        '<button class="bt sm bo" data-q="' + esc((x.name + ' ' + x.spec).trim()) + '">재고 자세히</button></div>').join('');
+      $$('[data-q]', out).forEach((b) => { b.onclick = () => go('stock', b.dataset.q); });
       return;
     }
     lsSet('alphaStockRecent', [q].concat(recent.filter((r) => r !== q)).slice(0, 6));
@@ -1149,7 +1161,8 @@ const GPT_URL = "";
         (it.byWarehouse && it.byWarehouse.length > 1 ? '<div class="wh">' + it.byWarehouse.map((w) => '<div class="row"><span>' + esc(w.warehouse) + '</span><b class="num">' + w.qty.toLocaleString('ko-KR') + '</b></div>').join('') + '</div>' : '') +
         (it.incomingText ? '<span class="inc">' + esc(it.incomingText) + '</span>' : (zero && !it.stockNote ? '<span class="mu">입고 예정 정보 없음 — 물류팀 확인 필요</span>' : '')) +
         (it.stockNote ? '<span class="note">' + esc(it.stockNote) + '</span>' : '') +
-        (it.price ? '<span class="mu">단가 ' + esc(it.priceText) + '</span>' : '') + '</div>';
+        (it.price ? '<span class="mu">단가 ' + esc(it.priceText) + '</span>' : '') +
+        (it.specialSale ? '<span class="inc">특판 ' + esc(it.specialSale.priceText) + (it.specialSale.expiryText ? ' · 유효기간 ' + esc(it.specialSale.expiryText) : '') + ' · ' + esc(it.specialSale.endText) + '</span>' : '') + '</div>';
     }).join('') || errCard('찾는 제품이 없습니다.');
     if (latest) $('#sOut').insertAdjacentHTML('afterbegin', '<span class="basis">재고 기준 ' + esc(latest) + ' · 조회 전용</span>');
     if (r.fuzzy) $('#sOut').insertAdjacentHTML('afterbegin', '<span class="note">' + esc(r.message) + '</span>');
