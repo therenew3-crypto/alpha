@@ -130,6 +130,9 @@ header .who{margin-left:auto;font-size:14px;font-weight:600;color:var(--mut);tex
 .btns button,.chip{border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;min-height:40px;font-size:14.5px;font-weight:600;color:var(--ink);display:inline-flex;align-items:center;gap:6px;font-family:var(--font)}
 .chip.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
 .chip .x{opacity:.7;font-size:16px;line-height:1}
+.rc{position:relative;display:inline-flex}.rc .chip{padding-right:36px}
+.btns .rc .rx{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:30px;height:30px;min-height:0;padding:0;border:0;border-radius:50%;background:none;color:var(--mut);font-size:18px;font-weight:400;justify-content:center}
+.btns .rc .chip.on+.rx{color:var(--card)}
 .bar{height:10px;border-radius:5px;background:var(--bg2)}.bar>div{height:10px;border-radius:5px;background:var(--red)}
 .stack{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--bg2)}
 .redt{color:var(--redt)}
@@ -219,6 +222,8 @@ header .who{margin-left:auto;font-size:14px;font-weight:600;color:var(--mut);tex
 .addrov{position:fixed;inset:0;z-index:40;background:var(--bg);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
 .addrhd{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;font-size:17px;border-bottom:1px solid var(--line);color:var(--ink);font-family:var(--font)}
 .addrbox{flex:1;background:#fff}
+.addrtip{display:block;padding:8px 16px;font-size:14px;color:var(--mut);border-bottom:1px solid var(--line);font-family:var(--font)}
+.sugg button svg{width:18px;height:18px;vertical-align:-3px;margin-right:6px}
 .tl .acts{flex-wrap:wrap}
 .parkbox{margin-top:8px;padding:12px;border-radius:var(--r-sm);background:var(--bg2);display:flex;flex-direction:column;gap:10px}
 .warnbox .acts{display:flex;flex-wrap:wrap;gap:6px}
@@ -485,7 +490,8 @@ const GPT_URL = "";
     h += '<div class="cd">' + cardLabel('오늘 꼭 갈 곳') + '<div class="picked" id="mPicked"></div>' +
       '<div class="btns2"><input id="mQ" placeholder="거래처 이름으로 추가" autocomplete="off"><button class="bt" id="mAdd" style="flex:0 0 auto">' + IC.plus + '추가</button></div><div class="sugg" id="mSug" hidden></div>' +
       (pool.length ? '<span class="mu">오늘 일정·챙길 곳에서 고르기</span><div class="btns" id="mPool">' + pool.slice(0, 10).map((c) => '<button class="chip" data-c="' + esc(c) + '">' + esc(shortName(c)) + '</button>').join('') + '</div>' : '') +
-      '<div class="btns2"><input id="mStart" placeholder="출발 주소 (비우면 첫 거래처에서 출발)" value="' + esc(lsGet('alphaStart', '')) + '"><button class="bt" id="mStartFind" style="flex:0 0 auto">' + IC.search + '주소 검색</button></div>' +
+      '<div class="btns2"><input id="mStart" placeholder="출발지: 거래처·본사 이름이나 주소 (비우면 첫 거래처)" autocomplete="off" value="' + esc(lsGet('alphaStart', '')) + '"><button class="bt" id="mStartFind" style="flex:0 0 auto">' + IC.search + '주소 검색</button></div>' +
+      '<div class="sugg" id="mStartSug" hidden></div><span class="mu" id="mStartAddr"></span>' +
       '<label class="tgl"><input type="checkbox" id="mBack"' + (lsGet('alphaBack', true) ? ' checked' : '') + '>출발지로 돌아오기</label>' +
       '<button class="bt red wide" id="mGo">' + IC.nav + '이 곳들로 동선 짜기</button></div><div id="mOut"></div>';
     h += '<div class="cd">' + cardLabel('오늘 등록된 일정') + (b.route.length ? '<div class="list">' + b.route.map((r) => '<button class="row lk stop" data-go="visit" data-arg="' + esc(r.client) + '"><span>' + (r.time ? '<b class="mono">' + esc(r.time) + '</b> ' : '<span class="tg">시간 미정</span> ') + esc(r.client) + '<br><span class="mu">' + esc(r.why) + '</span></span>' + tagHtml(tags[r.client]) + '</button>').join('') + '</div>' : '<span class="mu">오늘 등록된 방문이 없습니다.</span>') +
@@ -529,7 +535,7 @@ const GPT_URL = "";
       }, 250);
     };
     $('#mGo').onclick = () => planRoute();
-    $('#mStartFind').onclick = async () => { const a = await addrSearch('출발 주소 검색', $('#mStart').value.trim()); if (a) { $('#mStart').value = a; lsSet('alphaStart', a); } };
+    startPicker(pool);
     $('#qAdd').onclick = async () => {
       const client = $('#qClient').value.trim();
       if (!client) return;
@@ -542,25 +548,100 @@ const GPT_URL = "";
     };
   }
 
-  /* 주소 검색: 카카오(다음) 우편번호 서비스를 화면 위에 띄워 고른 도로명 주소를 돌려준다(키 필요 없음) */
+  /* 출발지: 먼저 기억한 곳(본사·지사 등)·오늘 일정·거래처 목록에서 고르고, 없으면 주소 검색 */
+  const nkey = (x) => String(x || '').replace(/\s+/g, '').toLowerCase();
+  const looksAddr = (x) => /\d/.test(x) && /(로|길|동|읍|면|리|가)\s*\d/.test(x);
+  const startParam = (v) => { const a = addrMap()[v]; return v && a && a !== v ? v + '::' + a : v; };
+  function startPicker(pool) {
+    const inp = $('#mStart');
+    const box = $('#mStartSug');
+    const note = () => { const v = inp.value.trim(); const a = addrMap()[v]; $('#mStartAddr').textContent = a && a !== v ? '주소: ' + a : ''; };
+    const save = (v) => {
+      inp.value = v;
+      lsSet('alphaStart', v);
+      const h = lsGet('alphaStartHist', []).filter((x) => x !== v);
+      h.unshift(v);
+      lsSet('alphaStartHist', h.slice(0, 8));
+      box.hidden = true;
+      note();
+    };
+    // 주소 검색: 이름(상호)으로는 우편번호 검색이 되지 않으므로 이름이면 빈 검색창을 열고, 고른 주소를 그 이름으로 기억한다
+    const search = async (v) => {
+      box.hidden = true;
+      const isAddr = looksAddr(v);
+      const a = await addrSearch(v && !isAddr ? v + ' 주소 찾기' : '출발지 주소 검색', isAddr ? v : '');
+      if (!a) return;
+      if (v && !isAddr) { const m = addrMap(); m[v] = a; lsSet('alphaAddr', m); save(v); toast(v + ' 주소를 기억했습니다. 다음부터 이름만 고르면 됩니다.'); } else save(a);
+    };
+    // 기억한 주소가 없는 이름: 거래처 목록에 있으면 그대로, 없으면 주소를 한 번 찾게 한다
+    const pickLocal = async (v) => {
+      if (addrMap()[v]) { save(v); return; }
+      const r = await safe('clients', { q: v });
+      const hit = !r.__error && (r.items || []).find((c) => nkey(c.name) === nkey(v));
+      if (hit) save(hit.name); else search(v);
+    };
+    let tm = null;
+    let seq = 0;
+    const show = () => {
+      clearTimeout(tm);
+      const v = inp.value.trim();
+      const k = nkey(v);
+      const m = addrMap();
+      const local = [];
+      const push = (n, sub) => { if (n && !local.some((x) => nkey(x.n) === nkey(n)) && (!k || nkey(n).indexOf(k) >= 0)) local.push({ n: n, sub: sub }); };
+      Object.keys(m).forEach((n) => push(n, m[n]));
+      lsGet('alphaStartHist', []).forEach((n) => { if (!looksAddr(n)) push(n, '최근 출발지'); });
+      pool.concat(S.must).forEach((n) => push(n, '오늘 일정'));
+      const paint = (clients) => {
+        const rows = local.slice(0, 6).map((x) => '<button data-l="' + esc(x.n) + '"><b>' + esc(x.n) + '</b><br><span class="mu">' + esc(x.sub) + '</span></button>')
+          .concat(clients.filter((c) => !local.some((x) => nkey(x.n) === nkey(c.name))).slice(0, 6).map((c) => '<button data-c="' + esc(c.name) + '"><b>' + esc(c.name) + '</b><br><span class="mu">' + esc(['거래처', c.region, c.rep ? '담당 ' + c.rep : ''].filter(Boolean).join(' · ')) + '</span></button>'));
+        const none = v && !rows.length;
+        rows.push('<button data-s="1">' + IC.search + '<b>' + esc(none ? '목록에 없습니다. 주소 검색으로 찾기' : v ? "'" + v + "' 주소 검색으로 찾기" : '주소 검색으로 찾기') + '</b></button>');
+        box.innerHTML = rows.join('');
+        box.hidden = false;
+        $$('[data-l]', box).forEach((x) => { x.onclick = () => pickLocal(x.dataset.l); });
+        $$('[data-c]', box).forEach((x) => { x.onclick = () => save(x.dataset.c); });
+        $('[data-s]', box).onclick = () => search(v);
+      };
+      paint([]);
+      if (v.length < 2) return;
+      const my = ++seq;
+      tm = setTimeout(async () => {
+        const r = await safe('clients', { q: v });
+        if (my !== seq || inp.value.trim() !== v) return;
+        paint(r.__error ? [] : r.items || []);
+      }, 250);
+    };
+    inp.onfocus = show;
+    inp.oninput = () => { show(); note(); };
+    inp.onkeydown = (e) => { if (e.key === 'Escape') box.hidden = true; };
+    box.onmousedown = (e) => e.preventDefault(); // 목록을 누르는 동안 입력칸이 포커스를 잃지 않게
+    inp.onblur = () => { setTimeout(() => { box.hidden = true; }, 150); };
+    $('#mStartFind').onclick = () => search(inp.value.trim());
+    note();
+  }
+
+  /* 주소 검색: 카카오 우편번호 서비스를 화면 위에 띄워 고른 도로명 주소를 돌려준다(키 필요 없음) */
   const addrMap = () => lsGet('alphaAddr', {});
   const mustParam = () => { const m = addrMap(); return S.must.map((n) => (m[n] ? n + '::' + m[n] : n)).join('|'); };
+  const Postcode = () => (window.kakao && window.kakao.Postcode) || (window.daum && window.daum.Postcode);
   function addrSearch(title, q) {
     return new Promise((resolve) => {
       const open = () => {
         const ov = document.createElement('div');
         ov.className = 'addrov';
-        ov.innerHTML = '<div class="addrhd"><b>' + esc(title) + '</b><button class="bt sm bo" type="button">닫기</button></div><div class="addrbox"></div>';
+        ov.innerHTML = '<div class="addrhd"><b>' + esc(title) + '</b><button class="bt sm bo" type="button">닫기</button></div><span class="addrtip">도로명·지번·건물 이름으로 검색해 주세요. 상호(치과·회사 이름)로는 찾을 수 없습니다.</span><div class="addrbox"></div>';
         document.body.appendChild(ov);
         const done = (v) => { ov.remove(); resolve(v); };
         ov.querySelector('button').onclick = () => done(null);
-        new window.daum.Postcode({ width: '100%', height: '100%', oncomplete: (d) => done(d.roadAddress || d.jibunAddress || d.address || null) })
+        const P = Postcode();
+        new P({ width: '100%', height: '100%', oncomplete: (d) => done(d.roadAddress || d.jibunAddress || d.address || null) })
           .embed(ov.querySelector('.addrbox'), { q: q || '', autoClose: false });
       };
-      if (window.daum && window.daum.Postcode) { open(); return; }
+      if (Postcode()) { open(); return; }
       const sc = document.createElement('script');
-      sc.src = 'https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
-      sc.onload = open;
+      sc.src = 'https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js'; // 2026-12 t1.daumcdn.net 종료에 따른 새 주소
+      sc.onload = () => { if (Postcode()) open(); else { toast('주소 검색을 열지 못했습니다. 잠시 뒤 다시 시도해 주세요.'); resolve(null); } };
       sc.onerror = () => { toast('주소 검색을 열지 못했습니다. 인터넷 연결을 확인해 주세요.'); resolve(null); };
       document.head.appendChild(sc);
     });
@@ -602,7 +683,7 @@ const GPT_URL = "";
     lsSet('alphaBack', back);
     $('#mGo').disabled = true;
     const stopAnim = routeSearching(out, S.must.length);
-    const r = await safe('visit_list', { must: mustParam(), start: start, back: start ? String(back) : 'false' });
+    const r = await safe('visit_list', { must: mustParam(), start: startParam(start), back: start ? String(back) : 'false' });
     stopAnim();
     $('#mGo').disabled = false;
     if (r.__error) { out.innerHTML = errCard(r.__error); return; }
@@ -672,7 +753,7 @@ const GPT_URL = "";
     $$('[data-addr]', out).forEach((x) => {
       x.onclick = async () => {
         const n = x.dataset.addr;
-        const a = await addrSearch(n + ' 주소 찾기', n.replace(/치과(의원|병원)?|\(.*\)/g, ''));
+        const a = await addrSearch(n + ' 주소 찾기', looksAddr(n) ? n : '');
         if (!a) return;
         const m = addrMap();
         m[n] = a;
@@ -882,12 +963,20 @@ const GPT_URL = "";
     const recent = lsGet('alphaStockRecent', []);
     let h = '<b class="hd">재고 확인</b><span class="sub">제품 이름 일부만 넣어도 됩니다. 숫자는 조회만 되고 고칠 수 없습니다.</span>';
     h += '<div class="sticky"><form class="search" id="sForm" role="search">' + IC.search + '<input id="sQ" placeholder="예: 리뉴오스 1.0, 헤모스폰지" aria-label="제품 이름" enterkeyhint="search" value="' + esc(q) + '"><button class="bt red" id="sGo">찾기</button></form></div>';
-    if (recent.length) h += '<div class="btns" id="sRecent">' + recent.map((r) => '<button class="chip' + (r === q ? ' on' : '') + '" data-q="' + esc(r) + '">' + esc(r) + '</button>').join('') + '</div>';
+    if (recent.length) h += '<div class="btns" id="sRecent">' + recent.map((r) => '<span class="rc"><button class="chip' + (r === q ? ' on' : '') + '" data-q="' + esc(r) + '">' + esc(r) + '</button><button class="rx" data-del="' + esc(r) + '" aria-label="' + esc(r) + ' 검색 기록 지우기">×</button></span>').join('') + '</div>';
     h += '<div id="sOut" style="display:flex;flex-direction:column;gap:12px"></div>';
     screenShell(h);
     const run = () => { const v = $('#sQ').value.trim(); if (v) go('stock', v); };
     $('#sForm').onsubmit = (e) => { e.preventDefault(); run(); };
     $$('#sRecent [data-q]').forEach((x) => { x.onclick = () => go('stock', x.dataset.q); });
+    // 검색 기록 지우기: 이 기기에만 남는 기록이라 바로 지운다
+    $$('#sRecent [data-del]').forEach((x) => {
+      x.onclick = () => {
+        lsSet('alphaStockRecent', lsGet('alphaStockRecent', []).filter((r) => r !== x.dataset.del));
+        x.parentNode.remove();
+        if (!$('#sRecent .rc')) $('#sRecent').remove();
+      };
+    });
     if (!q) {
       $('#sOut').innerHTML = '<div class="empty">' + IC.box + '<b>어떤 제품을 찾을까요?</b><span>이름 일부(예: 헤모, 1.0)로 찾으면 창고별 수량과 입고 예정까지 보여 드립니다.</span></div>';
       if (!('ontouchstart' in window)) $('#sQ').focus();
