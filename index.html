@@ -1,6 +1,12 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="리뉴 알파">
 <meta charset="utf-8">
 <title>리뉴 알파</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -33,6 +39,9 @@ header{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:10px
   background:color-mix(in srgb,var(--bg) 82%,transparent);-webkit-backdrop-filter:saturate(1.6) blur(16px);backdrop-filter:saturate(1.6) blur(16px)}
 #homeBtn{border:0;background:none;padding:4px 6px 4px 2px;min-height:44px;display:inline-flex;align-items:center;gap:10px;color:var(--ink)}
 header .who{margin-left:auto;font-size:14px;font-weight:600;color:var(--mut);text-align:right;line-height:1.25}
+#viewAs{border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-size:14px;font-weight:700;padding:0 10px;min-height:38px;border-radius:999px;max-width:42vw}
+.installBtn{border:0;background:var(--red);color:#fff;font-size:13.5px;font-weight:700;padding:0 12px;min-height:38px;border-radius:999px}
+.install-wide{width:100%;margin-top:14px;min-height:52px;border-radius:16px;font-size:16px;background:var(--navy)}
 #outBtn{border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-size:13.5px;font-weight:700;padding:0 12px;min-height:38px;border-radius:999px}
 /* 아래 탭 막대(떠 있는 반투명 막대) */
 #nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));width:calc(100% - 20px);max-width:560px;z-index:10;
@@ -200,11 +209,14 @@ header .who{margin-left:auto;font-size:14px;font-weight:600;color:var(--mut);tex
     <div id="loginErr" role="alert"></div>
     <button class="primary" id="loginBtn">시작하기</button>
   </form>
+  <button class="installBtn install-wide" type="button" hidden>휴대폰에 앱으로 설치</button>
 </section>
 <div id="main" class="wrap" hidden>
   <header>
     <button id="homeBtn" aria-label="홈으로"><span class="mark"><i>R<b>.</b></i>리뉴 알파</span></button>
     <span class="who" id="who"></span>
+    <select id="viewAs" hidden aria-label="보는 사람"></select>
+    <button class="installBtn" id="installBtn" type="button" hidden>앱 설치</button>
     <button id="outBtn">로그아웃</button>
   </header>
   <section id="pane-screen"></section>
@@ -271,7 +283,9 @@ const GPT_URL = "";
     });
   }
   async function runOp(op, input) {
-    const r = await call(op, Object.assign({ token: S.token }, input || {}));
+    const base = { token: S.token };
+    if (S.viewAs && isMgr()) base.viewAs = S.viewAs; // 관리자: 고른 사원 화면 그대로(조회만)
+    const r = await call(op, Object.assign(base, input || {}));
     if (!r || !r.ok) {
       const code = r && r.error ? r.error.code : 'INTERNAL';
       if (code === 'AUTH') { logout(); throw new Error('AUTH: 로그인이 만료됐습니다. 다시 로그인해 주세요.'); }
@@ -771,12 +785,37 @@ const GPT_URL = "";
     $('#login').hidden = true;
     $('#main').hidden = false;
     $('#who').textContent = S.rep.name + ' ' + S.rep.role;
+    setupViewAs();
     setTab('today');
+  }
+
+  /* 본부장·관리자: '보는 사람'을 고르면 모든 조회 화면이 그 사원 기준으로 바뀐다(저장은 본인 이름). */
+  function setupViewAs() {
+    const sel = $('#viewAs');
+    const reps = (S.rep && S.rep.reps) || [];
+    if (!isMgr() || !reps.length) { sel.hidden = true; S.viewAs = ''; return; }
+    const field = reps.filter((r) => MGR_ROLES.indexOf(r.role) < 0);
+    if (S.viewAs && !reps.some((r) => r.name === S.viewAs)) S.viewAs = '';
+    if (!S.viewAs && field.length) S.viewAs = field[0].name;
+    sel.innerHTML = '<option value="">' + esc(S.rep.name) + '(나)</option>' +
+      field.map((r) => '<option value="' + esc(r.name) + '">' + esc(r.name) + (r.team ? ' · ' + esc(r.team) : '') + '</option>').join('');
+    sel.value = S.viewAs;
+    sel.hidden = false;
+    $('#who').textContent = '';
+    sel.onchange = () => {
+      S.viewAs = sel.value;
+      store('alphaViewAs', S.viewAs || null);
+      S.prefetch = null;
+      S.arg = '';
+      setTab(S.tab === 'more' ? 'more' : S.tab);
+    };
   }
   function logout() {
     S.rep = null;
     S.token = '';
     store('alphaToken', null);
+    S.viewAs = '';
+    S.prefetch = null;
     $('#main').hidden = true;
     $('#login').hidden = false;
   }
@@ -789,7 +828,8 @@ const GPT_URL = "";
     if (!name || !/^\d{6}$/.test(pin)) { $('#loginErr').textContent = '이름과 PIN 6자리를 넣어 주세요.'; return; }
     $('#loginBtn').disabled = true;
     try {
-      const r = await call('me', { rep: name, pin: pin, home: 'Y' });
+      S.viewAs = stored('alphaViewAs') || '';
+      const r = await call('me', { rep: name, pin: pin, home: 'Y', viewAs: S.viewAs });
       if (!r.ok) throw new Error(r.error.message);
       S.rep = r.data;
       S.token = r.data.token;
@@ -837,7 +877,36 @@ const GPT_URL = "";
     };
   }
 
+  /* 바깥 주소(웹 페이지)에서만: 휴대폰 홈 화면에 앱처럼 설치 */
+  function setupInstall() {
+    if (!(typeof EXEC_URL === 'string' && EXEC_URL)) return;
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { /* 설치 기능만 빠진다 */ });
+    const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    if (standalone) return;
+    const btns = $$('.installBtn');
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    let deferred = null;
+    const show = () => btns.forEach((b) => { b.hidden = false; });
+    window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; show(); });
+    window.addEventListener('appinstalled', () => { btns.forEach((b) => { b.hidden = true; }); toast('설치했습니다. 홈 화면의 리뉴 알파 아이콘으로 여세요.'); });
+    if (ios) show();
+    btns.forEach((b) => {
+      b.onclick = async () => {
+        if (deferred) {
+          deferred.prompt();
+          await deferred.userChoice.catch(() => null);
+          deferred = null;
+        } else if (ios) {
+          toast('사파리 아래쪽 공유 버튼 → "홈 화면에 추가"를 누르세요.');
+        } else {
+          toast('브라우저 메뉴(⋮) → "앱 설치" 또는 "홈 화면에 추가"를 누르세요.');
+        }
+      };
+    });
+  }
+
   async function boot() {
+    setupInstall();
     $$('#nav button').forEach((b) => { b.onclick = () => { S.arg = ''; setTab(b.dataset.tab); window.scrollTo(0, 0); }; });
     $('#homeBtn').onclick = () => { S.arg = ''; setTab('today'); window.scrollTo(0, 0); };
     $('#loginForm').onsubmit = login;
@@ -846,7 +915,8 @@ const GPT_URL = "";
     const tok = stored('alphaToken');
     if (tok) {
       try {
-        const r = await call('me', { token: tok, home: 'Y' });
+        S.viewAs = stored('alphaViewAs') || '';
+        const r = await call('me', { token: tok, home: 'Y', viewAs: S.viewAs });
         if (r.ok) {
           S.rep = r.data;
           S.token = r.data.token || tok;
