@@ -331,7 +331,8 @@ const GPT_URL = "";
 
   /* ---------- 1. 홈(출근 전): 재고 검색이 맨 위, 오늘 동선, 바로가기, 알림 ---------- */
   async function renderToday() {
-    const b = await safe('briefing', {});
+    const b = S.prefetch || await safe('briefing', {}); // 로그인 응답에 함께 온 첫 화면은 한 번만 쓴다
+    S.prefetch = null;
     if (b.__error) return screenShell(errCard(b.__error));
     const region = (b.mainRegion || '').split(' ').pop();
     const pf = b.performance || {};
@@ -788,10 +789,11 @@ const GPT_URL = "";
     if (!name || !/^\d{6}$/.test(pin)) { $('#loginErr').textContent = '이름과 PIN 6자리를 넣어 주세요.'; return; }
     $('#loginBtn').disabled = true;
     try {
-      const r = await call('me', { rep: name, pin: pin });
+      const r = await call('me', { rep: name, pin: pin, home: 'Y' });
       if (!r.ok) throw new Error(r.error.message);
       S.rep = r.data;
       S.token = r.data.token;
+      S.prefetch = r.data.home || null;
       store('alphaToken', S.token);
       store('alphaName', name);
       $('#pinIn').value = '';
@@ -844,10 +846,11 @@ const GPT_URL = "";
     const tok = stored('alphaToken');
     if (tok) {
       try {
-        const r = await call('me', { token: tok });
+        const r = await call('me', { token: tok, home: 'Y' });
         if (r.ok) {
           S.rep = r.data;
           S.token = r.data.token || tok;
+          S.prefetch = r.data.home || null;
           $('#boot').hidden = true;
           showMain();
           return;
