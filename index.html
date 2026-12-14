@@ -166,6 +166,7 @@ header .who{margin-left:auto;font-size:14px;font-weight:600;color:var(--mut);tex
 .quick .qi{width:40px;height:40px;border-radius:13px;display:flex;align-items:center;justify-content:center;background:var(--bg2)}
 .quick button:first-child .qi{background:var(--redbg);color:var(--redt)}
 .list{display:flex;flex-direction:column}
+.rowr{display:flex;align-items:center;gap:8px;flex:none}.rowr .bt{white-space:nowrap}
 .list>.lk:first-child{padding-top:2px}
 
 /* 재고: 이 앱에서 가장 큰 숫자 */
@@ -226,11 +227,31 @@ header .who{margin-left:auto;font-size:14px;font-weight:600;color:var(--mut);tex
 .sugg button svg{width:18px;height:18px;vertical-align:-3px;margin-right:6px}
 .tl .acts{flex-wrap:wrap}
 .parkbox{margin-top:8px;padding:12px;border-radius:var(--r-sm);background:var(--bg2);display:flex;flex-direction:column;gap:10px}
+.parkbox .lot{display:flex;gap:10px;align-items:center}
+.parkbox .lotb{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:8px;background:none;border:0;padding:4px 0;margin:0;text-align:left;font:inherit;color:inherit}
+.parkbox .chev{color:var(--mut);font-size:22px;line-height:1;transition:transform .15s}
+.parkbox .lotb[aria-expanded=true] .chev{transform:rotate(90deg)}
+.parkbox .bt{white-space:nowrap;flex:0 0 auto}
+.wf{display:flex;flex-direction:column}
+.wfh{display:flex;align-items:center;justify-content:space-between;gap:10px;background:none;border:0;border-bottom:1px solid var(--line);padding:12px 0;margin:0;text-align:left;font:inherit;color:var(--ink);width:100%}
+.wfh>span:first-child{display:flex;flex-direction:column;gap:2px;min-width:0}
+.wfh .chev{color:var(--mut);font-size:22px;line-height:1;transition:transform .15s;flex:none}
+.wfh[aria-expanded=true] .chev{transform:rotate(90deg)}
+.wfb{display:flex;flex-direction:column;gap:8px;padding:10px 0 14px;border-bottom:1px solid var(--line)}
+.wfb p{margin:0;line-height:1.55}.wfb .acts{display:flex;flex-wrap:wrap;gap:6px}.wfb .bt{white-space:nowrap}
+@media (prefers-reduced-motion:reduce){.wfh .chev{transition:none}}
+.poid{padding:12px;border-radius:var(--r-sm);background:var(--card);display:flex;flex-direction:column;gap:8px;font-size:14.5px}
+.poid .kv{display:grid;grid-template-columns:72px 1fr;gap:8px}.poid a{color:var(--acc)}
+.poid .bt{align-self:flex-start}
+.tl .st.gone{opacity:.45}.tl .st.gone b{text-decoration:line-through}
+@media (prefers-reduced-motion:reduce){.parkbox .chev{transition:none}}
 .warnbox .acts{display:flex;flex-wrap:wrap;gap:6px}
 /* 불러오는 동안: 회색 자리 표시가 왼쪽에서 오른쪽으로 반짝인다 */
 .sk-wrap{display:flex;flex-direction:column;gap:12px}
 .sk{display:block;border-radius:var(--r-md);background:linear-gradient(90deg,var(--bg2) 25%,light-dark(#F7F8FA,#26304A) 50%,var(--bg2) 75%);background-size:300% 100%;animation:shim 1.2s ease-in-out infinite}
-.sk-h{height:30px;width:55%;border-radius:10px}.sk-c{height:96px}.sk-stk{height:150px}
+.sk-h{height:30px;width:55%;border-radius:10px}.sk-c{height:96px}.sk-stk{height:88px}
+/* 무엇을 하는 중인지는 자리 표시보다 위에: 스크롤하지 않아도 보이게 */
+.sk-wrap>.sk-t{order:-2;padding-top:4px}.sk-wrap>.sk-n{order:-1;margin-top:-6px}
 .sk-t{display:flex;align-items:center;justify-content:center;gap:10px;font-size:16px;font-weight:700;color:var(--ink);text-align:center}
 .sk-n{display:block;font-size:12px;color:var(--mut);text-align:center;margin-top:-4px}
 .wave{display:inline-flex;gap:4px;flex:none}
@@ -259,6 +280,10 @@ header .who{margin-left:auto;font-size:14px;font-weight:600;color:var(--mut);tex
 .rdots i{width:22px;height:5px;border-radius:3px;background:var(--bg2);transition:background .3s}
 .rdots i.on{background:var(--red)}
 @media (prefers-reduced-motion:reduce){.bt{transition:none}.sk,.rmap .road.run,.rmap .ping,.rstep.in,.wave i{animation:none}.rmap .car{display:none}}
+
+/* 종료 확인(휴대폰 뒤로 가기) */
+.exitov{position:fixed;inset:0;z-index:60;background:rgba(5,10,20,.55);display:flex;align-items:center;justify-content:center;padding:24px}
+.exitbox{width:100%;max-width:340px;background:var(--card);color:var(--ink);border-radius:var(--r-md);padding:22px 20px 18px;display:flex;flex-direction:column;gap:18px;font-family:var(--font);font-size:18px}
 
 </style>
 </head>
@@ -380,7 +405,12 @@ const GPT_URL = "";
   /* 화면이 쓰는 바깥 함수 */
   function askAlpha(text) {
     const q = String(text || '').replace(/○○/g, '').trim();
-    if (!GPT_URL) { toast('알파 대화(ChatGPT) 주소가 아직 설정되지 않았습니다. 사무실에 요청해 주세요.'); return; }
+    // ChatGPT 주소가 설정돼 있으면 그쪽, 아니면 Claude(리뉴 알파 커넥터)로 질문을 채워 연다
+    if (!GPT_URL) {
+      window.open('https://claude.ai/new' + (q ? '?q=' + encodeURIComponent('리뉴 알파로 ' + q) : ''), '_blank', 'noopener');
+      toast('Claude에서 리뉴 알파 커넥터가 켜져 있어야 답할 수 있습니다.');
+      return;
+    }
     const open = () => window.open(GPT_URL, '_blank', 'noopener');
     if (q && navigator.clipboard) navigator.clipboard.writeText(q).then(() => { toast('질문을 복사했습니다. 알파 대화창에 붙여 넣으세요.'); open(); }, open);
     else open();
@@ -431,6 +461,8 @@ const GPT_URL = "";
   const TEST_NOTE = '테스트 환경에서는 시간이 좀 더 걸립니다.';
   const WAVE = '<span class="wave" aria-hidden="true"><i></i><i></i><i></i></span>';
   const waitHtml = (main, alt) => '<span class="sk-t"><span class="msg"><span class="m1">' + WAVE + esc(main) + '</span><span class="m2">' + WAVE + esc(alt || '자료가 많아 조금 더 걸립니다') + '</span></span></span><span class="sk-n">' + TEST_NOTE + '</span>';
+  // 목록 줄은 눌러도 넘어가지 않고, 오른쪽 '브리핑' 버튼을 눌러야 방문 브리핑을 연다(불러오기가 길어 잘못 누르면 기다려야 하므로)
+  const briefRow = (client, inner, tag, cls) => '<div class="row lk' + (cls || '') + '"><span>' + inner + '</span><span class="rowr">' + (tag || '') + '<button class="bt sm bo" data-go="visit" data-arg="' + esc(client) + '">브리핑</button></span></div>';
   const SCREEN_WAIT = { today: '오늘 일정 정리하는 중', route: '오늘 동선 준비하는 중', visit: '방문 브리핑 준비하는 중', record: '방문 기록 여는 중', proposal: '제안 자료 만드는 중', portfolio: '내 거래처 관리 상태 보는 중',
     more: '메뉴 여는 중', area: '지역 거래처 고르는 중', status: '자료 상태 확인하는 중', diagnosis: '거래처 진단하는 중', stock: '재고 화면 여는 중', ship: '배송 조회 여는 중' };
   const skel = (n, label) => '<div class="sk-wrap" role="status" aria-label="' + esc(label || '준비하는 중') + '"><i class="sk sk-h"></i>' + '<i class="sk sk-c"></i>'.repeat(n || 3) + waitHtml(label || '준비하는 중') + '</div>';
@@ -460,7 +492,7 @@ const GPT_URL = "";
       '<button data-go="area"><span class="qi">' + IC.pin + '</span>지역 리스트</button><button data-ask=""><span class="qi">' + IC.chat + '</span>알파에게</button></div>';
     if (b.carry && b.carry.length) h += '<div class="cd">' + cardLabel('차에 꼭 실을 것') + b.carry.map((c) => '<span>' + esc(shortName(c.client)) + ' · ' + esc(c.item) + '</span>').join('') + '</div>';
     if (b.alerts && b.alerts.length) {
-      h += '<div class="cd">' + cardLabel('챙길 거래처 ' + b.alerts.length) + '<div class="list">' + b.alerts.map((a) => '<button class="row lk" data-go="visit" data-arg="' + esc(a.client) + '"><span>' + esc(a.client) + '<br><span class="mu">' + esc(a.text) + '</span></span>' + tagHtml(a.tag) + '</button>').join('') + '</div></div>';
+      h += '<div class="cd">' + cardLabel('챙길 거래처 ' + b.alerts.length) + '<div class="list">' + b.alerts.map((a) => briefRow(a.client, esc(a.client) + '<br><span class="mu">' + esc(a.text) + '</span>', tagHtml(a.tag))).join('') + '</div></div>';
     }
     if (b.receivableAlerts && b.receivableAlerts.length) h += '<div class="cd red">' + cardLabel('먼저 챙길 미수', true) + b.receivableAlerts.map((r) => '<div class="row"><span>' + esc(r.client) + '<br><span class="mu">' + esc(r.daysSincePaid) + '일째</span></span><b class="num">' + esc(r.amountText) + '</b></div>').join('') + '</div>';
     if (pf.achievementPct !== undefined || pf.monthText) {
@@ -470,10 +502,58 @@ const GPT_URL = "";
     }
     if (b.newLeads && b.newLeads.length) h += '<div class="cd">' + cardLabel('새 문의 ' + b.newLeads.length) + b.newLeads.map((l) => '<span>' + esc(l.client) + ' · ' + esc(l.source) + ' · ' + esc(l.memo) + '</span>').join('') + '</div>';
     if (b.orderUpdates && b.orderUpdates.length) h += '<div class="cd">' + cardLabel('주문 처리 소식') + b.orderUpdates.map((o) => '<span>' + esc(o.client) + ' · ' + esc(o.product) + ' ' + esc(o.spec) + ' → ' + esc(o.status) + '</span>').join('') + '</div>';
-    if (b.weeklyFocus && b.weeklyFocus.length) h += '<div class="cd">' + cardLabel('이번 주 방향') + b.weeklyFocus.map((w) => '<span>' + esc(w.type) + (w.client ? ' · ' + esc(w.client) : '') + ' — ' + esc(w.reason) + '</span>').join('') + '</div>';
+    if (b.weeklyFocus && b.weeklyFocus.length) h += '<div class="cd">' + cardLabel('이번 주 방향') + '<div class="wf">' + b.weeklyFocus.map(weeklyItem).join('') + '</div><span class="mu">항목을 누르면 할 일과 바로가기가 나옵니다.</span></div>';
     h += '<p class="mu">' + esc('데이터 기준 ' + b.dataAsOf) + '</p>';
     screenShell(h);
     $('#hSearch').onsubmit = (e) => { e.preventDefault(); const v = $('#hQ').value.trim(); go('stock', v); };
+    weeklyWire();
+  }
+
+  /* 이번 주 방향: 누르면 할 일(서버가 준 action)·자주 사던 품목·바로가기(방문 브리핑, 동선에 넣기, 일정, 제안서, 재고) */
+  function weeklyItem(w) {
+    const c = esc(w.client || '');
+    const act = {
+      visit: '<button class="bt sm bo" data-go="visit" data-arg="' + c + '">방문 브리핑</button>',
+      route: '<button class="bt sm bo" data-wroute="' + c + '">' + IC.nav + '오늘 동선에 넣기</button>',
+      schedule: '<button class="bt sm bo" data-wsch="1">일정 잡기</button>',
+      proposal: '<button class="bt sm bo" data-go="proposal" data-arg="' + c + '">제안서 만들기</button>',
+      stock: '<button class="bt sm bo" data-go="stock" data-arg="' + esc(w.group || '') + '">재고 확인</button>',
+    };
+    return '<button class="wfh" aria-expanded="false"><span><b>' + esc(w.type) + (w.client ? ' · ' + c : '') + '</b><span class="mu">' + esc(w.reason) + '</span></span><span class="chev" aria-hidden="true">›</span></button>' +
+      '<div class="wfb" hidden>' + (w.action ? '<p>' + esc(w.action) + '</p>' : '') + (w.products ? '<span class="mu">자주 사던 품목: ' + esc(w.products) + '</span>' : '') +
+      '<div class="acts">' + (w.acts || []).map((a) => act[a] || '').join('') + '</div>' +
+      ((w.acts || []).indexOf('schedule') >= 0 ? '<div class="wsch btns2" hidden data-client="' + c + '"><input type="date" value="' + fmtDate_(now_(), 'yyyy-MM-dd') + '" aria-label="날짜"><input type="time" value="14:00" aria-label="시간"><button class="bt sm">넣기</button></div>' : '') + '</div>';
+  }
+  function weeklyWire() {
+    $$('.wf .wfh').forEach((x) => {
+      x.onclick = () => { const open = x.getAttribute('aria-expanded') !== 'true'; x.setAttribute('aria-expanded', String(open)); x.nextElementSibling.hidden = !open; };
+    });
+    $$('.wf [data-wroute]').forEach((x) => {
+      x.onclick = () => {
+        const must = lsGet(mustKey(), []);
+        if (must.indexOf(x.dataset.wroute) < 0) must.push(x.dataset.wroute);
+        lsSet(mustKey(), must);
+        S.must = must;
+        x.disabled = true;
+        x.textContent = '동선에 넣음';
+        toast(x.dataset.wroute + '을(를) 오늘 꼭 갈 곳에 넣었습니다. 동선 화면에서 조회해 주세요.');
+      };
+    });
+    $$('.wf [data-wsch]').forEach((x) => {
+      const f = x.closest('.wfb').querySelector('.wsch');
+      x.onclick = () => { f.hidden = !f.hidden; };
+      f.querySelector('button').onclick = async () => {
+        const [d, t] = f.querySelectorAll('input');
+        try {
+          const r = await runOp('schedule_create', { date: d.value || 'today', time: t.value, client: f.dataset.client });
+          if (r.needChoice) { toast('어느 거래처인지: ' + r.candidates.join(', ')); return; }
+          toast(r.message + (r.note ? ' ' + r.note : ''));
+          f.hidden = true;
+          x.disabled = true;
+          x.textContent = '일정 넣음';
+        } catch (e) { toast(e.message.replace(/^[A-Z_]+: /, '')); }
+      };
+    });
   }
 
   /* ---------- 2. 동선: 오늘 꼭 갈 곳 → TMAP 순서·도착 시각 → 가는 길에 들를 곳 ---------- */
@@ -484,26 +564,29 @@ const GPT_URL = "";
     const tags = {};
     (b.alerts || []).forEach((a) => { tags[a.client] = a.tag; });
     S.must = lsGet(mustKey(), S.must && S.must.length ? S.must : []);
+    S.home = b.homeStart || null; // 기본 출발지(본사)
     const pool = [];
     b.route.concat(b.alerts || []).forEach((r) => { if (r.client && pool.indexOf(r.client) < 0) pool.push(r.client); });
     let h = '<b class="hd">오늘 동선</b><span class="sub">꼭 갈 곳을 고르면 실시간 교통으로 순서와 도착 시각을 짜고, 가는 길에 들를 곳을 추천합니다.</span>';
     h += '<div class="cd">' + cardLabel('오늘 꼭 갈 곳') + '<div class="picked" id="mPicked"></div>' +
       '<div class="btns2"><input id="mQ" placeholder="거래처 이름으로 추가" autocomplete="off"><button class="bt" id="mAdd" style="flex:0 0 auto">' + IC.plus + '추가</button></div><div class="sugg" id="mSug" hidden></div>' +
       (pool.length ? '<span class="mu">오늘 일정·챙길 곳에서 고르기</span><div class="btns" id="mPool">' + pool.slice(0, 10).map((c) => '<button class="chip" data-c="' + esc(c) + '">' + esc(shortName(c)) + '</button>').join('') + '</div>' : '') +
-      '<div class="btns2"><input id="mStart" placeholder="출발지: 거래처·본사 이름이나 주소 (비우면 첫 거래처)" autocomplete="off" value="' + esc(lsGet('alphaStart', '')) + '"><button class="bt" id="mStartFind" style="flex:0 0 auto">' + IC.search + '주소 검색</button></div>' +
+      '<span class="mu">출발</span><div class="btns" id="mMode"><button class="chip" data-m="place">' + esc(S.home ? S.home.name : '본사') + '·다른 곳에서</button><button class="chip" data-m="site">현장에서 바로 출발</button></div>' +
+      '<div id="mStartWrap"><div class="btns2"><input id="mStart" placeholder="출발지: 거래처·본사 이름이나 주소" autocomplete="off" value="' + esc(lsGet('alphaStart', '') || (S.home ? S.home.name : '')) + '"><button class="bt" id="mStartFind" style="flex:0 0 auto">' + IC.search + '주소 검색</button></div>' +
       '<div class="sugg" id="mStartSug" hidden></div><span class="mu" id="mStartAddr"></span>' +
-      '<label class="tgl"><input type="checkbox" id="mBack"' + (lsGet('alphaBack', true) ? ' checked' : '') + '>출발지로 돌아오기</label>' +
+      '<label class="tgl"><input type="checkbox" id="mBack"' + (lsGet('alphaBack', true) ? ' checked' : '') + '>출발지로 돌아오기</label></div>' +
       '<button class="bt red wide" id="mGo">' + IC.nav + '이 곳들로 동선 짜기</button></div><div id="mOut"></div>';
-    h += '<div class="cd">' + cardLabel('오늘 등록된 일정') + (b.route.length ? '<div class="list">' + b.route.map((r) => '<button class="row lk stop" data-go="visit" data-arg="' + esc(r.client) + '"><span>' + (r.time ? '<b class="mono">' + esc(r.time) + '</b> ' : '<span class="tg">시간 미정</span> ') + esc(r.client) + '<br><span class="mu">' + esc(r.why) + '</span></span>' + tagHtml(tags[r.client]) + '</button>').join('') + '</div>' : '<span class="mu">오늘 등록된 방문이 없습니다.</span>') +
+    h += '<div class="cd">' + cardLabel('오늘 등록된 일정') + (b.route.length ? '<div class="list">' + b.route.map((r) => briefRow(r.client, (r.time ? '<b class="mono">' + esc(r.time) + '</b> ' : '<span class="tg">시간 미정</span> ') + esc(r.client) + '<br><span class="mu">' + esc(r.why) + '</span>', tagHtml(tags[r.client]), ' stop')).join('') + '</div>' : '<span class="mu">오늘 등록된 방문이 없습니다.</span>') +
       '<span class="mu">' + esc(b.routeNote || '') + '</span></div>';
     h += '<div class="cd">' + cardLabel('급한 일정 넣기') + '<input id="qClient" placeholder="거래처 이름"><div class="btns2"><input id="qTime" type="time" value="14:00"><button class="bt" id="qAdd">넣기</button></div><span class="mu" id="qOut"></span></div>';
     h += '<button class="bt bo wide" data-go="area">' + IC.pin + '지역 방문 리스트</button>';
     screenShell(h);
     const paint = () => {
       $('#mPicked').innerHTML = S.must.length ? S.must.map((c, i) => '<button class="chip on" data-i="' + i + '" aria-label="' + esc(c) + ' 빼기">' + esc(shortName(c)) + '<span class="x">×</span></button>').join('') : '<span class="mu">아직 고른 곳이 없습니다.</span>';
-      $$('#mPicked [data-i]').forEach((x) => { x.onclick = () => { S.must.splice(+x.dataset.i, 1); lsSet(mustKey(), S.must); paint(); }; });
+      $$('#mPicked [data-i]').forEach((x) => { x.onclick = () => { S.must.splice(+x.dataset.i, 1); lsSet(mustKey(), S.must); paint(); routeStale(); }; });
       $$('#mPool [data-c]').forEach((x) => { x.hidden = S.must.indexOf(x.dataset.c) >= 0; });
     };
+    S.routePaint = paint;
     const add = (name) => {
       const n = String(name || '').trim();
       if (!n) return;
@@ -515,6 +598,7 @@ const GPT_URL = "";
       $('#mQ').value = '';
       $('#mSug').hidden = true;
       paint();
+      routeStale();
     };
     paint();
     $$('#mPool [data-c]').forEach((x) => { x.onclick = () => add(x.dataset.c); });
@@ -536,6 +620,15 @@ const GPT_URL = "";
     };
     $('#mGo').onclick = () => planRoute();
     startPicker(pool);
+    // 출발 방식: 본사·다른 곳에서 / 현장에서 바로(첫 방문지부터)
+    const mode = () => {
+      const m = lsGet('alphaStartMode', 'place');
+      $$('#mMode [data-m]').forEach((x) => { x.classList.toggle('on', x.dataset.m === m); x.setAttribute('aria-pressed', String(x.dataset.m === m)); });
+      $('#mStartWrap').hidden = m === 'site';
+    };
+    $$('#mMode [data-m]').forEach((x) => { x.onclick = () => { lsSet('alphaStartMode', x.dataset.m); mode(); routeStale(); }; });
+    $('#mBack').onchange = () => routeStale();
+    mode();
     $('#qAdd').onclick = async () => {
       const client = $('#qClient').value.trim();
       if (!client) return;
@@ -551,11 +644,22 @@ const GPT_URL = "";
   /* 출발지: 먼저 기억한 곳(본사·지사 등)·오늘 일정·거래처 목록에서 고르고, 없으면 주소 검색 */
   const nkey = (x) => String(x || '').replace(/\s+/g, '').toLowerCase();
   const looksAddr = (x) => /\d/.test(x) && /(로|길|동|읍|면|리|가)\s*\d/.test(x);
-  const startParam = (v) => { const a = addrMap()[v]; return v && a && a !== v ? v + '::' + a : v; };
+  const isHomeName = (v) => !!(S.home && nkey(v) === nkey(S.home.name));
+  const startParam = (v) => { const a = addrMap()[v]; return v && !isHomeName(v) && a && a !== v ? v + '::' + a : v; };
+  // 동선이 이미 나온 뒤 목록·출발지를 바꾸면: 바로 다시 계산하지 않고 '다시 조회'를 누르게 한다(계산이 오래 걸리므로)
+  function routeStale() {
+    const out = $('#mOut');
+    if (!out || !$('.tl', out)) return;
+    $('#mGo').innerHTML = IC.nav + '다시 조회';
+    if (!$('#mStale')) {
+      out.insertAdjacentHTML('afterbegin', '<div class="note warnbox" id="mStale" role="status"><b>목록이 바뀌었습니다</b><span>아래 순서·도착 시각은 바꾸기 전 기준입니다. 다 고친 뒤 다시 조회를 눌러 주세요.</span><button class="bt red" id="mReplan">' + IC.nav + '다시 조회</button></div>');
+      $('#mReplan').onclick = () => planRoute();
+    }
+  }
   function startPicker(pool) {
     const inp = $('#mStart');
     const box = $('#mStartSug');
-    const note = () => { const v = inp.value.trim(); const a = addrMap()[v]; $('#mStartAddr').textContent = a && a !== v ? '주소: ' + a : ''; };
+    const note = () => { const v = inp.value.trim(); const a = isHomeName(v) ? S.home.address : addrMap()[v]; $('#mStartAddr').textContent = a && a !== v ? '주소: ' + a : ''; };
     const save = (v) => {
       inp.value = v;
       lsSet('alphaStart', v);
@@ -564,6 +668,7 @@ const GPT_URL = "";
       lsSet('alphaStartHist', h.slice(0, 8));
       box.hidden = true;
       note();
+      routeStale();
     };
     // 주소 검색: 이름(상호)으로는 우편번호 검색이 되지 않으므로 이름이면 빈 검색창을 열고, 고른 주소를 그 이름으로 기억한다
     const search = async (v) => {
@@ -575,7 +680,7 @@ const GPT_URL = "";
     };
     // 기억한 주소가 없는 이름: 거래처 목록에 있으면 그대로, 없으면 주소를 한 번 찾게 한다
     const pickLocal = async (v) => {
-      if (addrMap()[v]) { save(v); return; }
+      if (isHomeName(v) || addrMap()[v]) { save(v); return; }
       const r = await safe('clients', { q: v });
       const hit = !r.__error && (r.items || []).find((c) => nkey(c.name) === nkey(v));
       if (hit) save(hit.name); else search(v);
@@ -589,6 +694,7 @@ const GPT_URL = "";
       const m = addrMap();
       const local = [];
       const push = (n, sub) => { if (n && !local.some((x) => nkey(x.n) === nkey(n)) && (!k || nkey(n).indexOf(k) >= 0)) local.push({ n: n, sub: sub }); };
+      if (S.home) push(S.home.name, '기본 출발지 · ' + S.home.address);
       Object.keys(m).forEach((n) => push(n, m[n]));
       lsGet('alphaStartHist', []).forEach((n) => { if (!looksAddr(n)) push(n, '최근 출발지'); });
       pool.concat(S.must).forEach((n) => push(n, '오늘 일정'));
@@ -619,6 +725,27 @@ const GPT_URL = "";
     inp.onblur = () => { setTimeout(() => { box.hidden = true; }, 150); };
     $('#mStartFind').onclick = () => search(inp.value.trim());
     note();
+  }
+
+  /* 주차장·건물 상세: 누를 때만 불러오고, 다시 누르면 접는다 */
+  async function poiDetail(btn) {
+    const box = btn.parentNode.nextElementSibling;
+    const open = btn.getAttribute('aria-expanded') !== 'true';
+    btn.setAttribute('aria-expanded', String(open));
+    box.hidden = !open;
+    if (!open || box.dataset.done) return;
+    box.innerHTML = '<span class="mu">자세한 정보 불러오는 중…</span>';
+    const d = await safe('visit_list', { parking: 'Y', poi: btn.dataset.poi });
+    if (d.__error) { box.innerHTML = '<span class="mu">' + esc(d.__error) + '</span>'; return; }
+    box.dataset.done = '1';
+    const kv = (k, v) => (v ? '<div class="kv"><span class="mu">' + esc(k) + '</span><span>' + v + '</span></div>' : '');
+    const tel = String(d.tel || '').replace(/[^\d-]/g, '');
+    box.innerHTML = '<b>' + esc(d.name) + '</b>' + kv('분류', esc(d.category)) + kv('주소', esc(d.address)) +
+      kv('전화', tel ? '<a href="tel:' + esc(tel) + '">' + esc(d.tel) + '</a>' : '') + kv('주차', esc(d.parking)) +
+      kv('운영 정보', esc((d.info || []).join(' · '))) + kv('안내', esc(d.desc)) +
+      kv('홈페이지', d.homepage ? '<a target="_blank" rel="noopener" href="' + esc(d.homepage) + '">열기</a>' : '') +
+      (d.mapUrl ? '<a class="bt sm bo" target="_blank" rel="noopener" href="' + esc(d.mapUrl) + '">' + IC.pin + '지도에서 위치 보기</a>' : '') +
+      ((d.info || []).length || d.desc ? '' : '<span class="mu">요금·운영 시간은 등록된 정보가 없습니다.</span>') + '<span class="mu">' + esc(d.note) + '</span>';
   }
 
   /* 주소 검색: 카카오 우편번호 서비스를 화면 위에 띄워 고른 도로명 주소를 돌려준다(키 필요 없음) */
@@ -677,10 +804,13 @@ const GPT_URL = "";
   async function planRoute() {
     const out = $('#mOut');
     if (!S.must.length) { toast('꼭 갈 곳을 한 곳 이상 골라 주세요.'); return; }
-    const start = $('#mStart').value.trim();
+    const site = lsGet('alphaStartMode', 'place') === 'site';
+    const typed = $('#mStart').value.trim();
+    const start = site ? '' : typed || (S.home ? S.home.name : '');
     const back = $('#mBack').checked;
-    lsSet('alphaStart', start);
+    if (!site) lsSet('alphaStart', typed);
     lsSet('alphaBack', back);
+    $('#mGo').innerHTML = IC.nav + '이 곳들로 동선 짜기';
     $('#mGo').disabled = true;
     const stopAnim = routeSearching(out, S.must.length);
     const r = await safe('visit_list', { must: mustParam(), start: startParam(start), back: start ? String(back) : 'false' });
@@ -738,15 +868,21 @@ const GPT_URL = "";
     }
     out.innerHTML = o;
     $$('[data-go]', out).forEach((x) => { x.onclick = () => go(x.dataset.go, x.dataset.arg); });
-    // 동선 빼기: 꼭 갈 곳에서 지우고 다시 계산
+    // 동선 빼기: 꼭 갈 곳에서 지우고 흐리게 표시(다시 조회는 직접 누른다)
     const drop = (names) => {
       const keys = names.map((n) => String(n).replace(/\s+/g, ''));
       const before = S.must.length;
       S.must = S.must.filter((m) => keys.indexOf(String(m).replace(/\s+/g, '')) < 0);
       lsSet(mustKey(), S.must);
-      toast((before - S.must.length || 1) + '곳을 오늘 동선에서 뺐습니다.');
-      if (!S.must.length) { renderRoute(); return; }
-      renderRoute().then(() => planRoute());
+      $$('[data-drop]', out).forEach((b) => {
+        if (keys.indexOf(String(b.dataset.drop).replace(/\s+/g, '')) < 0 && keys.indexOf(String(b.dataset.name).replace(/\s+/g, '')) < 0) return;
+        b.closest('.st').classList.add('gone');
+        b.disabled = true;
+        b.textContent = '뺌';
+      });
+      if (S.routePaint) S.routePaint();
+      toast((before - S.must.length || 1) + '곳을 뺐습니다. 다 고친 뒤 다시 조회를 눌러 주세요.');
+      routeStale();
     };
     $$('[data-drop]', out).forEach((x) => { x.onclick = () => drop([x.dataset.drop, x.dataset.name]); });
     // 주소 찾기: 고른 주소를 이 기기에 기억하고 다시 계산
@@ -758,8 +894,10 @@ const GPT_URL = "";
         const m = addrMap();
         m[n] = a;
         lsSet('alphaAddr', m);
-        toast(n + ' 주소를 넣었습니다. 동선을 다시 계산합니다.');
-        planRoute();
+        x.disabled = true;
+        x.textContent = '주소 넣음';
+        toast(n + ' 주소를 넣었습니다. 다시 조회를 누르면 반영됩니다.');
+        routeStale();
       };
     });
     // 주차: 건물 주차 가능 여부·가까운 주차장(누를 때만 찾는다)
@@ -771,9 +909,13 @@ const GPT_URL = "";
         box.innerHTML = '<div class="sk-wrap" role="status"><i class="sk" style="height:64px"></i>' + waitHtml('가까운 주차장 찾는 중') + '</div>';
         const p = await safe('visit_list', { parking: 'Y', name: x.dataset.park, lat: x.dataset.lat, lon: x.dataset.lon });
         if (p.__error) { box.innerHTML = '<span class="mu">' + esc(p.__error) + '</span>'; return; }
-        box.innerHTML = '<div class="row"><b>건물 주차</b><span class="tg ' + (p.building === '가능' ? 'gn' : p.building === '불가' ? 'rd' : '') + '">' + esc(p.building) + '</span></div>' +
-          (p.lots.length ? p.lots.map((l) => '<div class="row"><span>' + esc(l.name) + '<br><span class="mu">' + esc(l.meters < 1000 ? l.meters + 'm' : (l.meters / 1000).toFixed(1) + 'km') + (l.address ? ' · ' + esc(l.address) : '') + '</span></span><a class="bt sm bo" target="_blank" rel="noopener" href="' + esc(l.mapUrl) + '">' + IC.nav + '안내</a></div>').join('')
-            : '<span class="mu">1km 안에 등록된 주차장이 없습니다.</span>') + '<span class="mu">' + esc(p.note) + '</span>';
+        const tag = '<span class="tg ' + (p.building === '가능' ? 'gn' : p.building === '불가' ? 'rd' : '') + '">' + esc(p.building) + '</span>';
+        const opener = (id, inner) => (id ? '<button class="lotb" data-poi="' + esc(id) + '" aria-expanded="false">' + inner + '<span class="chev" aria-hidden="true">›</span></button>' : '<div class="lotb">' + inner + '</div>');
+        box.innerHTML = '<div class="lot">' + opener(p.buildingId, '<span><b>건물 주차</b></span>' + tag) + '</div><div class="poid" hidden></div>' +
+          (p.lots.length ? p.lots.map((l) => '<div class="lot">' + opener(l.id, '<span>' + esc(l.name) + '<br><span class="mu">' + esc(l.meters < 1000 ? l.meters + 'm' : (l.meters / 1000).toFixed(1) + 'km') + (l.address ? ' · ' + esc(l.address) : '') + '</span></span>') +
+            '<a class="bt sm bo" target="_blank" rel="noopener" href="' + esc(l.mapUrl) + '">' + IC.nav + '길안내</a></div><div class="poid" hidden></div>').join('')
+            : '<span class="mu">1km 안에 등록된 주차장이 없습니다.</span>') + '<span class="mu">' + esc(p.note) + ' 이름을 누르면 자세히 볼 수 있습니다. 길안내는 카카오맵으로 열립니다.</span>';
+        $$('[data-poi]', box).forEach((pb) => { pb.onclick = () => poiDetail(pb); });
       };
     });
     const dropFar = $('[data-dropfar]', out);
@@ -782,7 +924,11 @@ const GPT_URL = "";
       x.onclick = () => {
         if (S.must.indexOf(x.dataset.add) < 0) S.must.push(x.dataset.add);
         lsSet(mustKey(), S.must);
-        renderRoute().then(() => planRoute());
+        if (S.routePaint) S.routePaint();
+        x.disabled = true;
+        x.textContent = '추가됨';
+        toast(x.dataset.add + '을(를) 넣었습니다. 다 고친 뒤 다시 조회를 눌러 주세요.');
+        routeStale();
       };
     });
   }
@@ -881,7 +1027,7 @@ const GPT_URL = "";
     let h = '<div class="row">' + tagHtml(c.missingGroups ? 'GROWTH' : '') + '<span class="mu">' + esc(c.region || '') + '</span></div><b class="hd">' + esc(c.name) + ' 제안</b>';
     h += '<div class="pk"><div class="pkh"><span class="lb red">리뉴메디칼 · 제안서</span><b>' + esc(title) + '</b></div><div class="pkb">' +
       offer.map((o) => '<div class="row"><span>' + esc(o.name) + '<br><span class="mu">' + esc(o.features || o.group) + '</span></span><span class="mu r">' + o.prices.map((p) => esc(p.spec + ' ' + p.priceText)).join('<br>') + '</span></div>').join('') +
-      (offer.length ? '' : '<span class="mu">제안할 제품을 찾지 못했습니다(제품 시트·매출 자료 확인).</span>') +
+      (offer.length ? (kit.offerNote ? '<span class="mu">' + esc(kit.offerNote) + '</span>' : '') : '<span class="mu">제안할 제품을 찾지 못했습니다. 이 거래처의 매출 자료나 제품표 단가가 아직 없습니다.</span>') +
       '<span class="mu">가격은 제품표 단가 그대로 · 부가세·배송 조건은 사무실 확인</span></div></div>';
     if (kit.note) h += errCard(kit.note);
     const msg = '원장님, 리뉴메디칼 ' + S.rep.name + '입니다. ' + (c.topProducts ? '평소 ' + c.topProducts.split(',')[0] + ' 써 주셔서 감사합니다. ' : '') +
@@ -949,7 +1095,7 @@ const GPT_URL = "";
     const r = await safe('visit_list', { region: region });
     if (r.__error) { $('#aOut').innerHTML = errCard(r.__error); return; }
     let o = '<div class="cd dark">' + cardLabel(r.region + ' · 내 거래처 ' + r.mineCount + '곳', true) + '<span class="mu2">' + esc(r.plan) + '</span></div>';
-    o += r.mine.length ? '<div class="cd">' + cardLabel('들를 곳(우선순위)') + r.mine.map((m) => '<button class="row lk" data-go="visit" data-arg="' + esc(m.client) + '"><span>' + esc(m.client) + '<br><span class="mu">' + esc(m.why) + (m.lastVisit ? ' · 방문 ' + esc(m.lastVisit) : '') + '</span></span>' + tagHtml(m.tag) + '</button>').join('') + '</div>' : errCard('이 지역에 내 담당 거래처가 없습니다.');
+    o += r.mine.length ? '<div class="cd">' + cardLabel('들를 곳(우선순위)') + r.mine.map((m) => briefRow(m.client, esc(m.client) + '<br><span class="mu">' + esc(m.why) + (m.lastVisit ? ' · 방문 ' + esc(m.lastVisit) : '') + '</span>', tagHtml(m.tag))).join('') + '</div>' : errCard('이 지역에 내 담당 거래처가 없습니다.');
     if (r.open.length) o += '<div class="cd red">' + cardLabel('담당 없는 예전 거래처 ' + r.openCount + '곳', true) + r.open.map((m) => '<div class="row"><span>' + esc(m.client) + '<br><span class="mu">' + esc(m.why) + (m.lastOrder ? ' · 마지막 ' + esc(m.lastOrder) : '') + '</span></span><span class="tg' + (m.grade <= 'B' ? ' rd' : '') + '">' + esc(m.grade) + '</span></div>').join('') + '</div>';
     if (r.othersCount) o += '<span class="mu">다른 사원 담당 ' + r.othersCount + '곳은 뺐습니다.</span>';
     o += '<span class="mu">' + esc(r.rule) + '</span><p class="mu">데이터 기준 ' + esc(r.dataAsOf) + '</p>';
@@ -1064,12 +1210,52 @@ const GPT_URL = "";
 
 
   /* ---------- 탭·로그인 ---------- */
-  function setTab(t) {
+  function setTab(t, fromBack) {
+    if (t === 'alpha') { askAlpha(''); return; }
     S.tab = t;
     const navTab = $('#nav button[data-tab="' + t + '"]') ? t : SUB[t] || t;
     $$('#nav button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === navTab)));
-    if (t === 'alpha') { askAlpha(''); return; }
+    if (!fromBack) histPush();
     if (SCREENS[t]) SCREENS[t]();
+  }
+
+  /* 뒤로 가기: 화면을 옮길 때마다 기록해 휴대폰 뒤로 버튼이 이전 화면으로 가게 하고, 첫 화면에서 더 누르면 '종료할까요?'를 묻는다 */
+  let histOn = false;
+  function histPush() {
+    if (!histOn) return;
+    const st = history.state || {};
+    if (st.alpha === 'tab' && st.tab === S.tab && (st.arg || '') === (S.arg || '')) return; // 같은 화면은 두 번 쌓지 않는다
+    try { history.pushState({ alpha: 'tab', tab: S.tab, arg: S.arg || '' }, ''); } catch { /* 기록을 못 쓰는 환경 */ }
+  }
+  function histStart() {
+    if (histOn) return;
+    try {
+      history.replaceState({ alpha: 'root' }, '');
+      history.pushState({ alpha: 'tab', tab: S.tab, arg: S.arg || '' }, '');
+    } catch { return; }
+    histOn = true;
+    window.addEventListener('popstate', (e) => {
+      const st = e.state || {};
+      if ($('#main').hidden) return;
+      if (st.alpha === 'tab') { S.arg = st.arg || ''; setTab(st.tab, true); window.scrollTo(0, 0); return; }
+      if (st.alpha === 'root') askExit();
+    });
+  }
+  function askExit() {
+    if ($('.exitov')) return;
+    const d = document.createElement('div');
+    d.className = 'exitov';
+    d.innerHTML = '<div class="exitbox" role="alertdialog" aria-modal="true" aria-labelledby="exitT"><b id="exitT">리뉴 알파를 종료할까요?</b><div class="btns2"><button class="bt bo" data-x="no">계속 쓰기</button><button class="bt red" data-x="yes">종료</button></div></div>';
+    document.body.appendChild(d);
+    const stay = () => { d.remove(); try { history.pushState({ alpha: 'tab', tab: S.tab, arg: S.arg || '' }, ''); } catch { /* 무시 */ } };
+    d.querySelector('[data-x="no"]').onclick = stay;
+    d.onclick = (e) => { if (e.target === d) stay(); };
+    d.querySelector('[data-x="yes"]').onclick = () => {
+      d.remove();
+      window.close(); // 설치한 앱은 닫힌다. 브라우저 탭은 닫히지 않을 수 있다
+      setTimeout(() => { toast('한 번 더 뒤로 가기를 누르면 종료됩니다.'); }, 300);
+    };
+    d.querySelector('[data-x="no"]').focus();
   }
 
   // 휴대폰에서 브라우저를 닫았다 열어도 로그인이 유지되도록 localStorage에 둔다(토큰은 서버에서 12시간 뒤 만료).
@@ -1093,6 +1279,7 @@ const GPT_URL = "";
     $('#who').textContent = S.rep.name + ' ' + S.rep.role;
     setupViewAs();
     setTab('today');
+    histStart();
   }
 
   /* 본부장·관리자: '보는 사람'을 고르면 모든 조회 화면이 그 사원 기준으로 바뀐다(저장은 본인 이름). */
