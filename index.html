@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>리뉴 알파</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F3F4F6">
+<style>
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--font);word-break:keep-all;overflow-wrap:anywhere;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+.wrap{max-width:720px;margin:0 auto;min-height:100%;display:flex;flex-direction:column}
+#boot{display:flex;align-items:center;justify-content:center;height:100%;color:var(--mut)}
+/* 로그인 */
+#login{padding:64px 22px 40px;max-width:420px;margin:0 auto}
+.mark{display:inline-flex;align-items:center;gap:10px;font-size:15px;font-weight:800;letter-spacing:-.01em}
+.mark i{width:34px;height:34px;border-radius:11px;background:var(--navy);display:inline-flex;align-items:center;justify-content:center;color:#fff;font-style:normal;font-size:17px}
+.mark i b{color:#FF5A52}
+#login h1{font-size:34px;line-height:1.2;margin:28px 0 8px;letter-spacing:-.03em}
+#login p{color:var(--mut);margin:0}
+#login form{display:grid;gap:12px;margin-top:32px}
+#login input{height:58px;border:1.5px solid var(--line);border-radius:16px;padding:0 18px;background:var(--card);font-size:18px}
+#login input:focus{outline:none;border-color:var(--ink)}
+#loginErr{color:var(--redt);font-size:14.5px;min-height:20px}
+.primary{height:58px;border:0;border-radius:16px;background:var(--red);color:#fff;font-weight:800;font-size:18px}
+/* 위쪽 막대: 왼쪽 홈 버튼, 오른쪽 이름·로그아웃 */
+header{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:10px;padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top));
+  background:color-mix(in srgb,var(--bg) 82%,transparent);-webkit-backdrop-filter:saturate(1.6) blur(16px);backdrop-filter:saturate(1.6) blur(16px)}
+#homeBtn{border:0;background:none;padding:4px 6px 4px 2px;min-height:44px;display:inline-flex;align-items:center;gap:10px;color:var(--ink)}
+header .who{margin-left:auto;font-size:14px;font-weight:600;color:var(--mut);text-align:right;line-height:1.25}
+#outBtn{border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-size:13.5px;font-weight:700;padding:0 12px;min-height:38px;border-radius:999px}
+/* 아래 탭 막대(떠 있는 반투명 막대) */
+#nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));width:calc(100% - 20px);max-width:560px;z-index:10;
+  display:grid;grid-template-columns:repeat(5,1fr);padding:6px;border-radius:24px;border:1px solid color-mix(in srgb,var(--line) 70%,transparent);
+  background:color-mix(in srgb,var(--card) 80%,transparent);-webkit-backdrop-filter:saturate(1.8) blur(20px);backdrop-filter:saturate(1.8) blur(20px);
+  box-shadow:0 10px 30px light-dark(rgba(15,27,45,.14),rgba(0,0,0,.5))}
+#nav button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0 5px;min-height:58px;font-size:12px;font-weight:700;color:var(--mut);border-radius:18px}
+#nav button .pill{width:52px;height:30px;border-radius:15px;display:flex;align-items:center;justify-content:center;transition:background .2s}
+#nav button svg{width:23px;height:23px}
+#nav button[aria-selected=true]{color:var(--ink)}
+#nav button[aria-selected=true] .pill{background:var(--redbg);color:var(--redt)}
+#nav button:focus-visible{outline:2.5px solid var(--acc);outline-offset:-2px}
+#pane-screen{padding-bottom:calc(96px + env(safe-area-inset-bottom))!important}
+.btns{display:flex;gap:6px;flex-wrap:wrap}
+#toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--card);padding:12px 18px;border-radius:14px;font-size:14.5px;font-weight:600;max-width:90%;z-index:20;box-shadow:0 8px 24px rgba(15,27,45,.25)}
+@media (prefers-reduced-motion:reduce){#nav button .pill{transition:none}}
+/* 화면 디자인(영업사원 하루 화면) — 검증판과 앱스 스크립트 웹앱이 같이 쓴다
+   방향: 차 안·현장에서 한 손으로 보는 화면. 큰 글자, 높은 대비, 큰 터치 영역.
+   색: 잉크(남색) #0F1B2D · 리뉴 빨강 #E3120B(주요 동작) · 재고 초록/주황/빨강(상태) · 차가운 회색 바탕
+   눈에 띄는 요소는 하나 — 재고 화면의 큰 숫자. 나머지는 조용하게. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#F3F4F6,#0B1220);--card:light-dark(#FFFFFF,#131B2B);--bg2:light-dark(#EBEDF0,#1B2436);--line:light-dark(#E2E5EA,#26304A);
+  --ink:light-dark(#0F1B2D,#E9EDF5);--mut:light-dark(#5B6472,#98A2B6);--navy:light-dark(#0F1B2D,#18243A);
+  --red:#E3120B;--redt:light-dark(#B40E08,#FF8A82);--redbg:light-dark(#FDECEB,#3A1614);
+  --ok:light-dark(#0E8A5F,#3CCB8F);--okbg:light-dark(#E3F4EC,#0F2A20);
+  --warn:light-dark(#A85F00,#F0B24A);--warnbg:light-dark(#FFF3DC,#33270F);
+  --acc:light-dark(#2457D6,#7DA2FF);--accbg:light-dark(#E8EEFC,#17223D);
+  --bad:var(--red);--badbg:var(--redbg);
+  --r-lg:22px;--r-md:16px;--r-sm:12px;
+  --shadow:0 1px 2px light-dark(rgba(15,27,45,.06),rgba(0,0,0,.4)),0 6px 20px light-dark(rgba(15,27,45,.06),rgba(0,0,0,.25));
+  --font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+#pane-screen{padding:0}
+.sc{display:flex;flex-direction:column;gap:14px;padding:18px 16px 28px;font-size:16px;line-height:1.5;font-family:var(--font)}
+.sc input,.sc textarea,.sc select{width:100%;border:1.5px solid var(--line);border-radius:var(--r-sm);padding:12px 14px;background:var(--card);font-size:16px;color:var(--ink);font-family:inherit;transition:border-color .15s}
+.sc input:focus,.sc textarea:focus{outline:none;border-color:var(--ink)}
+.sc :focus-visible{outline:2.5px solid var(--acc);outline-offset:2px}
+.sc .hd{font-size:26px;line-height:1.25;letter-spacing:-.02em;font-weight:800}
+.sc .sub{font-size:15px;color:var(--mut);margin-top:-6px}
+.cd{border:1px solid var(--line);border-radius:var(--r-md);padding:14px 16px;display:flex;flex-direction:column;gap:8px;background:var(--card);text-align:left;box-shadow:var(--shadow)}
+.cd.dark{background:var(--navy);color:#fff;border-color:transparent}
+.cd.red{border-color:light-dark(#F4C7C4,#5A2522)}
+.cd.warn{background:var(--warnbg);border-color:transparent;box-shadow:none;color:var(--ink)}
+.lb{font-size:13.5px;font-weight:700;color:var(--mut);letter-spacing:-.01em}
+.lb.red{color:var(--redt)}.cd.dark .lb{color:#AFC0DA}.cd.dark .lb.red{color:#FF8A82}
+.big{font-size:28px;line-height:1.2;font-weight:800;letter-spacing:-.02em}
+.mu{color:var(--mut);font-size:14px}.mu2{color:#C6D0E0;font-size:14.5px}
+.tg{display:inline-flex;align-items:center;font-size:12px;font-weight:700;line-height:1;padding:5px 9px;border-radius:999px;background:var(--bg2);color:var(--mut);white-space:nowrap}
+.tg.rd{background:var(--redbg);color:var(--redt)}.tg.bl{background:var(--accbg);color:var(--acc)}.tg.gn{background:var(--okbg);color:var(--ok)}.tg.am{background:var(--warnbg);color:var(--warn)}
+.sc .row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.sc .row.sm{font-size:14px}
+.lk{border:0;background:none;padding:12px 0;width:100%;text-align:left;border-bottom:1px solid var(--line);color:inherit;font:inherit;min-height:48px}
+.cd .lk:last-child{border-bottom:0;padding-bottom:2px}
+.cd.lk{border:1px solid var(--line);padding:14px 16px}
+.stop{padding:12px 0}
+.mono,.num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+.mono{font-weight:700}
+.bt{border:0;border-radius:var(--r-sm);background:var(--ink);color:var(--card);font-weight:700;font-size:16px;min-height:50px;padding:0 16px;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;font-family:var(--font);transition:transform .08s}
+.bt:active{transform:scale(.98)}
+.bt.red{background:var(--red);color:#fff}
+.bt.bo{background:var(--card);color:var(--ink);border:1.5px solid var(--line)}
+.bt.sm{min-height:38px;font-size:14px;padding:0 12px;border-radius:10px}
+.bt.wide{width:100%}
+.cd.dark .bt.red{margin-top:4px}
+.btns2{display:flex;gap:8px}.btns2>*{flex:1}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btns button,.chip{border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;min-height:40px;font-size:14.5px;font-weight:600;color:var(--ink);display:inline-flex;align-items:center;gap:6px;font-family:var(--font)}
+.chip.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.chip .x{opacity:.7;font-size:16px;line-height:1}
+.bar{height:10px;border-radius:5px;background:var(--bg2)}.bar>div{height:10px;border-radius:5px;background:var(--red)}
+.stack{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--bg2)}
+.redt{color:var(--redt)}
+.map{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:12px 14px;border-radius:var(--r-sm);background:var(--bg2)}
+.rg{font-weight:700;font-size:14px}.ar{color:var(--mut)}
+.rec{display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 0;border-radius:var(--r-md);background:var(--card);border:1px solid var(--line)}
+.mic{width:76px;height:76px;border-radius:50%;border:0;background:var(--red);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(227,18,11,.3)}
+.mic.on{box-shadow:0 0 0 8px var(--redbg)}
+.pk{border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden;background:var(--card)}
+.pkh{background:var(--navy);color:#fff;padding:16px;display:flex;flex-direction:column;gap:4px}
+.pkh b{font-size:19px}
+.pkb{padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.r{text-align:right}
+.kt{background:#B9CBD9;border-radius:var(--r-md);padding:12px}
+.kb{background:#fff;color:#0F1B2D;border-radius:4px 14px 14px 14px;padding:12px;font-size:15px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid2 .cd{min-height:68px;justify-content:center}
+.ic{width:22px;height:22px;flex:none}
+
+/* 홈: 인사 + 재고 검색 + 오늘 동선 + 바로가기 */
+.hello{display:flex;flex-direction:column;gap:4px;padding:4px 2px 2px}
+.hello .mu{font-weight:600}
+.search{display:flex;align-items:center;gap:10px;background:var(--card);border:1.5px solid var(--line);border-radius:var(--r-lg);padding:6px 6px 6px 16px;box-shadow:var(--shadow)}
+.search:focus-within{border-color:var(--ink)}
+.search input{border:0!important;padding:12px 0!important;background:none!important;font-size:17px!important;flex:1}
+.search input:focus{outline:none}
+.search .bt{min-height:46px;border-radius:16px;padding:0 18px}
+.search svg{color:var(--mut)}
+.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.quick button{display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:var(--card);border-radius:var(--r-md);padding:14px 4px 12px;font-size:13px;font-weight:700;color:var(--ink);box-shadow:var(--shadow);font-family:var(--font);min-height:76px}
+.quick .qi{width:40px;height:40px;border-radius:13px;display:flex;align-items:center;justify-content:center;background:var(--bg2)}
+.quick button:first-child .qi{background:var(--redbg);color:var(--redt)}
+.list{display:flex;flex-direction:column}
+.list>.lk:first-child{padding-top:2px}
+
+/* 재고: 이 앱에서 가장 큰 숫자 */
+.stk{gap:12px;padding:18px 18px 16px}
+.stk .nm{font-size:18px;font-weight:800;letter-spacing:-.01em;line-height:1.35}
+.stk .sp{font-size:15px;font-weight:600;color:var(--mut)}
+.stk .qty{display:flex;align-items:baseline;gap:6px;font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+.stk .qty b{font-size:64px;line-height:1;font-weight:800;letter-spacing:-.04em}
+.stk .qty span{font-size:22px;font-weight:700;color:var(--mut)}
+.stk.many .qty b{font-size:44px}
+.stk .asof{font-size:12.5px;font-weight:600;color:var(--mut);margin-top:-4px}
+.basis{font-size:12.5px;font-weight:600;color:var(--mut);display:flex;align-items:center;gap:6px}
+.basis::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--ok)}
+.stk.ok .qty b{color:var(--ok)}.stk.no .qty b{color:var(--redt)}.stk.chk .qty b{color:var(--warn)}.stk.na .qty b{font-size:26px;color:var(--mut)}
+.stk .meter{height:6px;border-radius:3px;background:var(--bg2);overflow:hidden}
+.stk .meter i{display:block;height:6px;border-radius:3px}
+.stk.ok .meter i{background:var(--ok)}.stk.no .meter i{background:var(--red)}.stk.chk .meter i{background:var(--warn)}
+.wh{display:flex;flex-direction:column;border-top:1px solid var(--line);padding-top:8px}
+.wh .row{font-size:15px;padding:4px 0}
+.note{font-size:14.5px;line-height:1.5;padding:10px 12px;border-radius:var(--r-sm);background:var(--warnbg);color:var(--ink)}
+.inc{font-size:15px;font-weight:600;color:var(--acc)}
+.sticky{position:sticky;top:58px;z-index:3;background:var(--bg);padding:6px 0 4px;margin:-6px 0 -4px}
+
+/* 동선: 꼭 갈 곳 → 계산 결과(타임라인) → 가는 길 추천 */
+.picked{display:flex;flex-wrap:wrap;gap:8px}
+.sugg{display:flex;flex-direction:column;border:1.5px solid var(--line);border-radius:var(--r-sm);background:var(--card);overflow:hidden}
+.sugg button{border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:12px 14px;font:inherit;color:inherit;min-height:48px}
+.sugg button:last-child{border-bottom:0}
+.tgl{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600}
+.tgl input{width:22px;height:22px;accent-color:var(--red)}
+.sum{display:flex;gap:18px;flex-wrap:wrap}
+.sum div{display:flex;flex-direction:column}
+.sum b{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+.tl{display:flex;flex-direction:column;position:relative;padding-left:4px}
+.tl .st{display:grid;grid-template-columns:34px 1fr;gap:12px;position:relative;padding-bottom:18px}
+.tl .st:not(:last-child)::before{content:"";position:absolute;left:16px;top:34px;bottom:0;width:2px;background:var(--line)}
+.tl .dot{width:34px;height:34px;border-radius:50%;background:var(--ink);color:var(--card);font-weight:800;display:flex;align-items:center;justify-content:center;font-size:15px}
+.tl .st.home .dot{background:var(--bg2);color:var(--mut)}
+.tl .body{display:flex;flex-direction:column;gap:4px;min-width:0}
+.tl .t{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.2}
+.tl .leg{font-size:13.5px;color:var(--mut);font-weight:600}
+.tl .acts{display:flex;gap:6px;margin-top:4px}
+.way{display:flex;flex-direction:column;gap:10px}
+.way .it{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}
+.way .it:last-child{border-bottom:0;padding-bottom:0}
+.way .it>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.way .det{font-size:13.5px;font-weight:700;color:var(--acc)}
+.empty{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:26px 12px;color:var(--mut)}
+.empty b{color:var(--ink);font-size:17px}
+@media (prefers-reduced-motion:reduce){.bt{transition:none}}
+
+</style>
+</head>
+<body>
+<div id="boot">불러오는 중…</div>
+<section id="login" hidden>
+  <span class="mark"><i>R<b>.</b></i>리뉴메디칼</span>
+  <h1>리뉴 알파</h1>
+  <p>휴대폰 안의 영업지원팀. 이름과 PIN으로 들어오세요.</p>
+  <form id="loginForm" autocomplete="off">
+    <input id="nameIn" placeholder="이름" aria-label="이름" required>
+    <input id="pinIn" placeholder="PIN 6자리" aria-label="PIN 6자리" inputmode="numeric" maxlength="6" type="password" required>
+    <div id="loginErr" role="alert"></div>
+    <button class="primary" id="loginBtn">시작하기</button>
+  </form>
+</section>
+<div id="main" class="wrap" hidden>
+  <header>
+    <button id="homeBtn" aria-label="홈으로"><span class="mark"><i>R<b>.</b></i>리뉴 알파</span></button>
+    <span class="who" id="who"></span>
+    <button id="outBtn">로그아웃</button>
+  </header>
+  <section id="pane-screen"></section>
+  <nav id="nav" role="tablist" aria-label="화면">
+    <button data-tab="today" aria-selected="true"><span class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span>홈</button>
+    <button data-tab="stock"><span class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></span>재고</button>
+    <button data-tab="route"><span class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H16a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7.5"/></svg></span>동선</button>
+    <button data-tab="portfolio"><span class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V7l6-4 6 4v14"/><path d="M15 11h6v10H3M8 9h2M8 13h2M8 17h2"/></svg></span>거래처</button>
+    <button data-tab="more"><span class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></span>더보기</button>
+  </nav>
+</div>
+<div id="toast" role="status" hidden></div>
+<script>
+const KEY = (() => { let k = (location.hash.match(/k=([A-Za-z0-9_-]+)/) || [])[1] || ''; try { if (k) localStorage.setItem('alphaKey', k); else k = localStorage.getItem('alphaKey') || ''; } catch (e) { /* 저장 불가 */ } return k; })();
+const EXEC_URL = "https://script.google.com/macros/s/AKfycbxPtbfme6pdYa2WVhbsjFHt9MzBhR7WdN0BqEQ5G5bxw5eRxi75m2fGk6gjyNn3ng0A/exec";
+const GPT_URL = "";
+/* 리뉴 알파 화면 앱(앱스 스크립트 웹앱)의 바깥 코드. 가운데 /*SCREENS*\/ 자리에 검증판과 같은 화면 코드(tools/artifact/screens.js)가 들어간다. */
+/* global google, KEY, GPT_URL, EXEC_URL */
+/* eslint no-unused-vars: ["error", { "varsIgnorePattern": "^(esc|isMgr|now_|parseDate_|fmtDate_|runOp|askAlpha|moreAdmin)$" }] -- 가운데 들어가는 화면 코드가 쓴다 */
+(function () {
+  'use strict';
+  const $ = (s, el) => (el || document).querySelector(s);
+  const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
+  const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [] };
+  const MGR_ROLES = ['본부장', '관리자'];
+  const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
+  const pad = (n) => String(n).padStart(2, '0');
+
+  function isMgr() { return !!S.rep && MGR_ROLES.indexOf(S.rep.role) >= 0; }
+  function now_() { return new Date(); }
+  function parseDate_(v) {
+    if (v instanceof Date) return v;
+    const m = String(v || '').match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
+  }
+  function fmtDate_(d, pat) {
+    if (!d) return '';
+    const map = { yyyy: d.getFullYear(), MM: pad(d.getMonth() + 1), M: d.getMonth() + 1, dd: pad(d.getDate()), d: d.getDate(), E: DAYS[d.getDay()] };
+    return (pat || 'yyyy-MM-dd').replace(/yyyy|MM|M|dd|d|E/g, (t) => map[t]);
+  }
+  let toastT = null;
+  function toast(t) {
+    const el = $('#toast');
+    el.textContent = t;
+    el.hidden = false;
+    clearTimeout(toastT);
+    toastT = setTimeout(() => { el.hidden = true; }, 3500);
+  }
+
+  /* ---------- 서버 호출 ---------- */
+  function call(op, params) {
+    // 바깥 주소(웹 페이지)에서 열면 구글 로그인과 상관없이 서버 주소로 직접 부른다(구글 계정이 여러 개인 휴대폰에서 '파일을 열 수 없습니다' 방지).
+    if (typeof EXEC_URL === 'string' && EXEC_URL) {
+      return fetch(EXEC_URL + '?key=' + encodeURIComponent(KEY) + '&op=' + encodeURIComponent(op), {
+        method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(params || {}),
+      }).then((r) => r.json()).catch((e) => { throw new Error('INTERNAL: 서버에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요. (' + e.message + ')'); });
+    }
+    return new Promise((resolve, reject) => {
+      google.script.run
+        .withSuccessHandler(resolve)
+        .withFailureHandler((e) => reject(new Error('INTERNAL: ' + ((e && e.message) || '서버에 연결하지 못했습니다.'))))
+        .app_call(KEY, op, params);
+    });
+  }
+  async function runOp(op, input) {
+    const r = await call(op, Object.assign({ token: S.token }, input || {}));
+    if (!r || !r.ok) {
+      const code = r && r.error ? r.error.code : 'INTERNAL';
+      if (code === 'AUTH') { logout(); throw new Error('AUTH: 로그인이 만료됐습니다. 다시 로그인해 주세요.'); }
+      throw new Error(code + ': ' + (r && r.error ? r.error.message : '응답이 없습니다.'));
+    }
+    return r.data;
+  }
+
+  /* 화면이 쓰는 바깥 함수 */
+  function askAlpha(text) {
+    const q = String(text || '').replace(/○○/g, '').trim();
+    if (!GPT_URL) { toast('알파 대화(ChatGPT) 주소가 아직 설정되지 않았습니다. 사무실에 요청해 주세요.'); return; }
+    const open = () => window.open(GPT_URL, '_blank', 'noopener');
+    if (q && navigator.clipboard) navigator.clipboard.writeText(q).then(() => { toast('질문을 복사했습니다. 알파 대화창에 붙여 넣으세요.'); open(); }, open);
+    else open();
+  }
+  function moreAdmin() { return []; }
+
+  /* eslint no-unused-vars: ["error", { "varsIgnorePattern": "^(SUB|SCREENS)$" }] -- 화면 앞뒤 코드(검증판 app.js, 웹앱 host.js)와 같은 블록에 합쳐져 거기서 쓴다 */
+  /* 바깥(host)에서 받는 것: $ $$ esc S toast setTab runOp isMgr askAlpha(text) moreAdmin() fmtDate_ now_ parseDate_ */
+  /* ==========================================================================
+     기획서·디자인('영업사원 하루 화면') 그대로의 화면: 오늘 · 동선 · 방문 브리핑 · 기록 · 제안 · 거래처 정리 · 더보기
+     모든 숫자·목록은 서버 기능(apps-script/src) 결과를 그대로 그린다. AI가 필요한 곳(말로 정리)만 Claude를 부른다.
+     실제 파일럿에서는 같은 화면을 앱스 스크립트 웹앱이 띄우고, AI 부분은 ChatGPT로 넘긴다.
+     ========================================================================== */
+  const TAG_CLASS = { OLD: 'rd', DORMANT: 'gy', NEW: 'bl', GROWTH: 'gn', CORE: '' };
+  const tagHtml = (t) => (t ? '<span class="tg ' + (TAG_CLASS[t] || '') + '">' + esc(t) + '</span>' : '');
+  const scr = () => $('#pane-screen');
+  const SUB = { visit: 'route', area: 'route', proposal: 'portfolio', status: 'more', diagnosis: 'more', ship: 'more', record: 'today' };
+  const svg = (d) => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
+  const IC = {
+    search: svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),
+    box: svg('<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/>'),
+    pen: svg('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'),
+    truck: svg('<path d="M1 4h14v12H1zM15 9h4l3 3v4h-7"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>'),
+    chat: svg('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>'),
+    pin: svg('<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'),
+    nav: svg('<path d="m3 11 18-8-8 18-2-8z"/>'),
+    plus: svg('<path d="M12 5v14M5 12h14"/>'),
+    grid: svg('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'),
+  };
+  const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* 저장이 막힌 브라우저: 이번 화면에서만 */ } };
+  const shortName = (n) => String(n || '').replace(/치과의원|치과병원/, '치과');
+
+  function screenShell(html) {
+    scr().innerHTML = '<div class="sc">' + html + '</div>';
+    $$('[data-go]', scr()).forEach((b) => { b.onclick = () => go(b.dataset.go, b.dataset.arg); });
+    $$('[data-ask]', scr()).forEach((b) => { b.onclick = () => askAlpha(b.dataset.ask); });
+  }
+  function go(tab, arg) { S.arg = arg || ''; setTab(tab); window.scrollTo(0, 0); }
+  async function safe(op, input) {
+    try { return await runOp(op, input || {}); } catch (e) { return { __error: e.message.replace(/^[A-Z_]+: /, '') }; }
+  }
+  const errCard = (e) => '<div class="cd"><span class="mu">' + esc(e) + '</span></div>';
+  const cardLabel = (t, red) => '<span class="lb' + (red ? ' red' : '') + '">' + esc(t) + '</span>';
+
+  /* ---------- 1. 홈(출근 전): 재고 검색이 맨 위, 오늘 동선, 바로가기, 알림 ---------- */
+  async function renderToday() {
+    const b = await safe('briefing', {});
+    if (b.__error) return screenShell(errCard(b.__error));
+    const region = (b.mainRegion || '').split(' ').pop();
+    const pf = b.performance || {};
+    let h = '<div class="hello"><span class="mu">' + esc(b.date) + '</span><b class="hd">' + esc(S.rep.name) + ' 님,<br>' + (region ? '오늘은 ' + esc(region) + '입니다' : '오늘 일정을 정리했습니다') + '</b></div>';
+    h += '<form class="search" id="hSearch" role="search">' + IC.search + '<input id="hQ" placeholder="재고 찾기 — 제품 이름" aria-label="재고 찾기" enterkeyhint="search"><button class="bt red">찾기</button></form>';
+    h += '<div class="cd dark">' + cardLabel('오늘 동선', true) + '<b class="big">방문 ' + b.route.length + '곳</b><span class="mu2">' +
+      esc(b.route.map((r) => (r.time ? r.time + ' ' : '') + shortName(r.client)).slice(0, 4).join(' → ') || '등록된 방문 없음 — 꼭 갈 곳을 고르면 순서를 짜 드립니다') +
+      '</span><button class="bt red" data-go="route">' + IC.nav + '동선 짜기</button></div>';
+    h += '<div class="quick"><button data-go="record"><span class="qi">' + IC.pen + '</span>방문 기록</button><button data-go="ship"><span class="qi">' + IC.truck + '</span>배송 조회</button>' +
+      '<button data-go="area"><span class="qi">' + IC.pin + '</span>지역 리스트</button><button data-ask=""><span class="qi">' + IC.chat + '</span>알파에게</button></div>';
+    if (b.carry && b.carry.length) h += '<div class="cd">' + cardLabel('차에 꼭 실을 것') + b.carry.map((c) => '<span>' + esc(shortName(c.client)) + ' · ' + esc(c.item) + '</span>').join('') + '</div>';
+    if (b.alerts && b.alerts.length) {
+      h += '<div class="cd">' + cardLabel('챙길 거래처 ' + b.alerts.length) + '<div class="list">' + b.alerts.map((a) => '<button class="row lk" data-go="visit" data-arg="' + esc(a.client) + '"><span>' + esc(a.client) + '<br><span class="mu">' + esc(a.text) + '</span></span>' + tagHtml(a.tag) + '</button>').join('') + '</div></div>';
+    }
+    if (b.receivableAlerts && b.receivableAlerts.length) h += '<div class="cd red">' + cardLabel('먼저 챙길 미수', true) + b.receivableAlerts.map((r) => '<div class="row"><span>' + esc(r.client) + '<br><span class="mu">' + esc(r.daysSincePaid) + '일째</span></span><b class="num">' + esc(r.amountText) + '</b></div>').join('') + '</div>';
+    if (pf.achievementPct !== undefined || pf.monthText) {
+      const pct = Math.max(0, Math.min(100, Number(pf.achievementPct) || 0));
+      h += '<div class="cd"><div class="row">' + cardLabel('이번 달 목표') + '<b class="num">' + (pf.achievementPct !== undefined ? esc(pf.achievementPct) + '%' : '') + '</b></div><div class="bar"><div style="width:' + pct + '%"></div></div><span class="mu">' +
+        esc([pf.monthText ? '이번 달 ' + pf.monthText : '', pf.remainingText, pf.mileageMonthText ? '적립 예상 ' + pf.mileageMonthText : '', pf.ifTargetMetText ? '목표 채우면 +' + pf.ifTargetMetText : ''].filter(Boolean).join(' · ')) + '</span></div>';
+    }
+    if (b.newLeads && b.newLeads.length) h += '<div class="cd">' + cardLabel('새 문의 ' + b.newLeads.length) + b.newLeads.map((l) => '<span>' + esc(l.client) + ' · ' + esc(l.source) + ' · ' + esc(l.memo) + '</span>').join('') + '</div>';
+    if (b.orderUpdates && b.orderUpdates.length) h += '<div class="cd">' + cardLabel('주문 처리 소식') + b.orderUpdates.map((o) => '<span>' + esc(o.client) + ' · ' + esc(o.product) + ' ' + esc(o.spec) + ' → ' + esc(o.status) + '</span>').join('') + '</div>';
+    if (b.weeklyFocus && b.weeklyFocus.length) h += '<div class="cd">' + cardLabel('이번 주 방향') + b.weeklyFocus.map((w) => '<span>' + esc(w.type) + (w.client ? ' · ' + esc(w.client) : '') + ' — ' + esc(w.reason) + '</span>').join('') + '</div>';
+    h += '<p class="mu">' + esc('데이터 기준 ' + b.dataAsOf) + '</p>';
+    screenShell(h);
+    $('#hSearch').onsubmit = (e) => { e.preventDefault(); const v = $('#hQ').value.trim(); go('stock', v); };
+  }
+
+  /* ---------- 2. 동선: 오늘 꼭 갈 곳 → TMAP 순서·도착 시각 → 가는 길에 들를 곳 ---------- */
+  const mustKey = () => 'alphaMust:' + (S.rep ? S.rep.name : '') + ':' + fmtDate_(now_(), 'yyyy-MM-dd');
+  async function renderRoute() {
+    const b = await safe('briefing', {});
+    if (b.__error) return screenShell(errCard(b.__error));
+    const tags = {};
+    (b.alerts || []).forEach((a) => { tags[a.client] = a.tag; });
+    S.must = lsGet(mustKey(), S.must && S.must.length ? S.must : []);
+    const pool = [];
+    b.route.concat(b.alerts || []).forEach((r) => { if (r.client && pool.indexOf(r.client) < 0) pool.push(r.client); });
+    let h = '<b class="hd">오늘 동선</b><span class="sub">꼭 갈 곳을 고르면 실시간 교통으로 순서와 도착 시각을 짜고, 가는 길에 들를 곳을 추천합니다.</span>';
+    h += '<div class="cd">' + cardLabel('오늘 꼭 갈 곳') + '<div class="picked" id="mPicked"></div>' +
+      '<div class="btns2"><input id="mQ" placeholder="거래처 이름으로 추가" autocomplete="off"><button class="bt" id="mAdd" style="flex:0 0 auto">' + IC.plus + '추가</button></div><div class="sugg" id="mSug" hidden></div>' +
+      (pool.length ? '<span class="mu">오늘 일정·챙길 곳에서 고르기</span><div class="btns" id="mPool">' + pool.slice(0, 10).map((c) => '<button class="chip" data-c="' + esc(c) + '">' + esc(shortName(c)) + '</button>').join('') + '</div>' : '') +
+      '<input id="mStart" placeholder="출발 주소 (비우면 첫 거래처에서 출발)" value="' + esc(lsGet('alphaStart', '')) + '">' +
+      '<label class="tgl"><input type="checkbox" id="mBack"' + (lsGet('alphaBack', true) ? ' checked' : '') + '>출발지로 돌아오기</label>' +
+      '<button class="bt red wide" id="mGo">' + IC.nav + '이 곳들로 동선 짜기</button></div><div id="mOut"></div>';
+    h += '<div class="cd">' + cardLabel('오늘 등록된 일정') + (b.route.length ? '<div class="list">' + b.route.map((r) => '<button class="row lk stop" data-go="visit" data-arg="' + esc(r.client) + '"><span><b class="mono">' + esc(r.time || '--:--') + '</b> ' + esc(r.client) + '<br><span class="mu">' + esc(r.why) + '</span></span>' + tagHtml(tags[r.client]) + '</button>').join('') + '</div>' : '<span class="mu">오늘 등록된 방문이 없습니다.</span>') +
+      '<span class="mu">' + esc(b.routeNote || '') + '</span></div>';
+    h += '<div class="cd">' + cardLabel('급한 일정 넣기') + '<input id="qClient" placeholder="거래처 이름"><div class="btns2"><input id="qTime" type="time" value="14:00"><button class="bt" id="qAdd">넣기</button></div><span class="mu" id="qOut"></span></div>';
+    h += '<button class="bt bo wide" data-go="area">' + IC.pin + '지역 방문 리스트</button>';
+    screenShell(h);
+    const paint = () => {
+      $('#mPicked').innerHTML = S.must.length ? S.must.map((c, i) => '<button class="chip on" data-i="' + i + '" aria-label="' + esc(c) + ' 빼기">' + esc(shortName(c)) + '<span class="x">×</span></button>').join('') : '<span class="mu">아직 고른 곳이 없습니다.</span>';
+      $$('#mPicked [data-i]').forEach((x) => { x.onclick = () => { S.must.splice(+x.dataset.i, 1); lsSet(mustKey(), S.must); paint(); }; });
+      $$('#mPool [data-c]').forEach((x) => { x.hidden = S.must.indexOf(x.dataset.c) >= 0; });
+    };
+    const add = (name) => {
+      const n = String(name || '').trim();
+      if (!n) return;
+      if (S.must.indexOf(n) < 0) {
+        if (S.must.length >= 15) { toast('꼭 갈 곳은 15곳까지 고를 수 있습니다.'); return; }
+        S.must.push(n);
+        lsSet(mustKey(), S.must);
+      }
+      $('#mQ').value = '';
+      $('#mSug').hidden = true;
+      paint();
+    };
+    paint();
+    $$('#mPool [data-c]').forEach((x) => { x.onclick = () => add(x.dataset.c); });
+    $('#mAdd').onclick = () => add($('#mQ').value);
+    let tm = null;
+    $('#mQ').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); add($('#mQ').value); } };
+    $('#mQ').oninput = () => {
+      clearTimeout(tm);
+      const v = $('#mQ').value.trim();
+      if (v.length < 2) { $('#mSug').hidden = true; return; }
+      tm = setTimeout(async () => {
+        const r = await safe('clients', { q: v });
+        if ($('#mQ').value.trim() !== v) return; // 그사이 추가했거나 다른 글자를 넣은 경우
+        const items = r.__error ? [] : (r.items || []).slice(0, 6);
+        $('#mSug').innerHTML = items.map((c) => '<button data-c="' + esc(c.name) + '"><b>' + esc(c.name) + '</b><br><span class="mu">' + esc([c.region, c.rep ? '담당 ' + c.rep : ''].filter(Boolean).join(' · ')) + '</span></button>').join('');
+        $('#mSug').hidden = !items.length;
+        $$('#mSug [data-c]').forEach((x) => { x.onclick = () => add(x.dataset.c); });
+      }, 250);
+    };
+    $('#mGo').onclick = () => planRoute();
+    $('#qAdd').onclick = async () => {
+      const client = $('#qClient').value.trim();
+      if (!client) return;
+      try {
+        const r = await runOp('schedule_create', { date: 'today', time: $('#qTime').value, client: client });
+        if (r.needChoice) { $('#qOut').textContent = '어느 거래처인지: ' + r.candidates.join(', '); return; }
+        toast(r.message + (r.note ? ' ' + r.note : ''));
+        renderRoute();
+      } catch (e) { $('#qOut').textContent = e.message.replace(/^[A-Z_]+: /, ''); }
+    };
+  }
+
+  async function planRoute() {
+    const out = $('#mOut');
+    if (!S.must.length) { toast('꼭 갈 곳을 한 곳 이상 골라 주세요.'); return; }
+    const start = $('#mStart').value.trim();
+    const back = $('#mBack').checked;
+    lsSet('alphaStart', start);
+    lsSet('alphaBack', back);
+    $('#mGo').disabled = true;
+    out.innerHTML = '<div class="cd"><span class="mu">동선을 계산하는 중… (거래처가 많으면 10초쯤 걸립니다)</span></div>';
+    const r = await safe('visit_list', { must: S.must.join('|'), start: start, back: start ? String(back) : 'false' });
+    $('#mGo').disabled = false;
+    if (r.__error) { out.innerHTML = errCard(r.__error); return; }
+    const km = (v) => (v === null || v === undefined ? '' : (Math.round(v * 10) / 10) + 'km');
+    let o = '<div class="cd">';
+    if (r.engine === 'TMAP') {
+      o += '<div class="sum"><div><span class="mu">출발</span><b>' + esc(r.startAt) + '</b></div><div><span class="mu">이동</span><b>' + esc(km(r.totalKm)) + '</b></div><div><span class="mu">운전</span><b>' + esc(r.totalMin) + '분</b></div>' + (r.returnAt ? '<div><span class="mu">복귀</span><b>' + esc(r.returnAt) + '</b></div>' : '') + '</div>';
+    } else {
+      o += cardLabel('방문 순서(구역 기준)');
+    }
+    o += '<div class="tl">';
+    if (!r.stops.length || r.stops[0].client !== r.start) o += '<div class="st home"><span class="dot">' + IC.pin + '</span><div class="body"><b>' + esc(r.start) + '</b><span class="leg">출발' + (r.startAt ? ' ' + esc(r.startAt) : '') + '</span></div></div>';
+    r.stops.forEach((x) => {
+      o += '<div class="st"><span class="dot">' + x.order + '</span><div class="body">' + (x.arrive ? '<span class="t">' + esc(x.arrive) + '</span>' : '') + '<b>' + esc(x.client) + '</b>' +
+        '<span class="mu">' + esc(x.unlocated ? '주소로 위치를 찾지 못해 순서에서 뺐습니다' : (x.address || x.region || '')) + '</span>' +
+        (x.legMin !== null && x.legMin !== undefined ? '<span class="leg">앞 지점에서 ' + esc(km(x.legKm)) + ' · ' + esc(x.legMin) + '분</span>' : '') +
+        '<div class="acts"><button class="bt sm bo" data-go="visit" data-arg="' + esc(x.client) + '">브리핑</button><a class="bt sm bo" target="_blank" rel="noopener" href="' + esc(x.mapUrl) + '">' + IC.nav + '길안내</a></div></div></div>';
+    });
+    if (r.back && r.returnAt) o += '<div class="st home"><span class="dot">' + IC.pin + '</span><div class="body"><span class="t">' + esc(r.returnAt) + '</span><b>' + esc(r.start) + ' 복귀</b>' + (r.returnKm ? '<span class="leg">' + esc(km(r.returnKm)) + '</span>' : '') + '</div></div>';
+    o += '</div><span class="mu">' + esc(r.note || '') + '</span>';
+    if (r.unknown && r.unknown.length) o += '<span class="note">찾지 못한 거래처: ' + esc(r.unknown.join(', ')) + '</span>';
+    o += '</div>';
+    if (r.suggestions && r.suggestions.length) {
+      o += '<div class="cd">' + cardLabel('가는 길에 들를 만한 곳') + '<div class="way">' + r.suggestions.map((g) => '<div class="it"><div><b>' + esc(g.client) + '</b><span class="mu">' + esc(g.why) + '</span><span class="det">' + esc(g.between) + ' 사이 · 약 ' + esc(km(g.detourKm)) + ' 더</span></div>' +
+        '<button class="bt sm red" data-add="' + esc(g.client) + '">' + IC.plus + '추가</button></div>').join('') + '</div><span class="mu">길에서 3km 안쪽으로 돌아가는 챙길 거래처(매출 감소·주문 시점 지남·새 거래처·미수·끊긴 곳)입니다. 돌아가는 거리는 추정치입니다.</span></div>';
+    } else if (r.engine === 'TMAP') {
+      o += '<div class="cd"><span class="mu">가는 길에 3km 안쪽으로 들를 만한 챙길 거래처가 없습니다.</span></div>';
+    }
+    out.innerHTML = o;
+    $$('[data-go]', out).forEach((x) => { x.onclick = () => go(x.dataset.go, x.dataset.arg); });
+    $$('[data-add]', out).forEach((x) => {
+      x.onclick = () => {
+        if (S.must.indexOf(x.dataset.add) < 0) S.must.push(x.dataset.add);
+        lsSet(mustKey(), S.must);
+        renderRoute().then(() => planRoute());
+      };
+    });
+  }
+
+  /* ---------- 3. 방문 직전 브리핑 ---------- */
+  async function renderVisit() {
+    const name = S.arg;
+    if (!name) return go('route');
+    const c = await safe('client', { name: name });
+    if (c.__error) return screenShell(errCard(c.__error));
+    if (c.needChoice) return screenShell('<b class="hd">어느 거래처인가요?</b>' + c.candidates.map((n) => '<button class="row lk" data-go="visit" data-arg="' + esc(n) + '"><span>' + esc(n) + '</span></button>').join(''));
+    let h = '<div class="row">' + tagHtml(c.tag) + '<span class="mu">' + esc([c.since ? '거래 ' + c.since : '', c.lastVisit ? '마지막 방문 ' + c.lastVisit : '방문 기록 없음'].filter(Boolean).join(' · ')) + '</span></div>';
+    h += '<b class="hd">' + esc(c.name) + ' 방문 브리핑</b>';
+    h += '<div class="cd">' + cardLabel('원장님·병원') + '<span>' + esc(c.memo || '원장님 정보가 아직 없습니다 — 방문 기록에 남기면 다음부터 여기에 보입니다.') + '</span><span class="mu">' + esc([c.region, c.phone, c.rep ? '담당 ' + c.rep : ''].filter(Boolean).join(' · ')) + '</span></div>';
+    if (c.note) h += errCard(c.note);
+    if (c.changes && c.changes.length) h += '<div class="cd red">' + cardLabel('무엇이 바뀌었나', true) + c.changes.map((x) => '<span>' + esc(x) + '</span>').join('') + (c.lastNote ? '<span class="mu">지난 기록: ' + esc(c.lastNote) + '</span>' : '') + '</div>';
+    if (c.topProducts) h += '<div class="cd">' + cardLabel('자주 사는 제품') + '<span>' + esc(c.topProducts) + '</span>' + (c.receivableText && c.receivableText !== '없음' ? '<span class="mu">미수 ' + esc(c.receivableText) + '</span>' : '') + '</div>';
+    if (c.talkPoints && c.talkPoints.length) h += '<div class="cd">' + cardLabel('오늘 할 말') + c.talkPoints.map((t, i) => '<span>' + (i + 1) + '. ' + esc(t) + '</span>').join('') + '</div>';
+    h += '<div class="btns2"><button class="bt bo" data-go="record" data-arg="' + esc(c.name) + '">방문 기록</button><button class="bt" data-go="proposal" data-arg="' + esc(c.name) + '">제안서 열기</button></div>';
+    if (c.recentJournals && c.recentJournals.length) h += '<div class="cd">' + cardLabel('지난 기록') + c.recentJournals.map((j) => '<span><b class="mono">' + esc(j.date) + '</b> ' + esc(j.content) + (j.nextAction ? ' → ' + esc(j.nextAction) : '') + '</span>').join('') + '</div>';
+    screenShell(h);
+  }
+
+  /* ---------- 4. 방문 기록(말로) ---------- */
+  async function renderRecord() {
+    const client = S.arg || '';
+    let h = '<b class="hd">방문 기록</b><span class="mu">말하거나 적으면 알파가 정리합니다. 저장 전에 확인합니다.</span>';
+    h += '<input id="rClient" placeholder="거래처 이름" value="' + esc(client) + '">';
+    h += '<div class="rec"><button class="mic" id="rMic" aria-label="말로 입력" ' + (S.dict ? '' : 'hidden') + '><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><span class="mono" id="rState">' + (S.dict ? '눌러서 말하기' : '아래에 적어 주세요') + '</span></div>';
+    h += '<textarea id="rText" rows="4" placeholder="예: 원장님이 경쟁사 견본 써 봤는데 입자가 안 맞는대. 세트 가격이면 다시 쓰겠다고. 다음 주 화요일에 견적 드리기로."></textarea>';
+    h += '<button class="bt" id="rOrg">' + (S.sample ? '알파가 정리' : '확인하고 저장') + '</button><div id="rOut"></div>';
+    screenShell(h);
+    if (S.dict) {
+      $('#rMic').onclick = () => {
+        if (S.dictTarget === '#rText' && $('#rMic').classList.contains('on')) { S.dict.stop(); return; }
+        S.dictTarget = '#rText';
+        S.dict.start().catch(() => toast('마이크를 쓸 수 없습니다. 적어 주세요.'));
+      };
+    }
+    $('#rOrg').onclick = organize;
+  }
+
+  async function organize() {
+    const text = $('#rText').value.trim();
+    const client = $('#rClient').value.trim();
+    if (!text || !client) { toast('거래처와 내용을 넣어 주세요.'); return; }
+    const out = $('#rOut');
+    let draft = null;
+    if (S.sample) {
+      out.innerHTML = '<div class="cd"><span class="mu">알파가 정리하는 중…</span></div>';
+      try {
+        draft = await S.sample.json('영업사원이 방문 뒤 말한 내용을 일지로 정리한다. 오늘은 ' + fmtDate_(now_(), 'yyyy-MM-dd (E)') + '.\n' +
+          '규칙: 말한 사실만, 2~4문장. 상대 날짜는 YYYY-MM-DD로. 없는 항목은 빈 문자열.\n' +
+          'JSON 하나만: {"content":"","nextAction":"","nextDate":"","tags":"","reason":"감소·이탈 사유가 있으면 한 줄"}\n\n거래처: ' + client + '\n내용: ' + text, { modelTier: 'quick', cache: false });
+      } catch { draft = null; }
+    }
+    draft = Object.assign({ content: '', nextAction: '', nextDate: '', tags: '', reason: '' }, draft && typeof draft === 'object' ? draft : {});
+    if (!String(draft.content).trim()) draft.content = text;
+    out.innerHTML = '<div class="cd">' + cardLabel(S.sample ? '알파가 정리함' : '저장 전 확인') +
+      '<textarea id="dContent" rows="3">' + esc(draft.content) + '</textarea>' +
+      '<label class="mu">다음 할 일<input id="dNext" value="' + esc(draft.nextAction) + '"></label>' +
+      '<label class="mu">다음 연락일<input id="dDate" type="date" value="' + esc(draft.nextDate) + '"></label>' +
+      (draft.reason ? '<span class="mu">감소 사유: ' + esc(draft.reason) + '</span>' : '') +
+      '<div class="btns2"><button class="bt bo" id="dCancel">고치기</button><button class="bt" id="dSave">이대로 저장</button></div></div>';
+    $('#dCancel').onclick = () => { out.innerHTML = ''; $('#rText').focus(); };
+    $('#dSave').onclick = async () => {
+      try {
+        const r = await runOp('journal_create', { client: client, content: $('#dContent').value, nextAction: $('#dNext').value, nextDate: $('#dDate').value, tags: draft.tags || '' });
+        if (r.needChoice) { toast('어느 거래처인지: ' + r.candidates.join(', ')); return; }
+        const done = ['방문 기록 저장 — 본부장 화면에 올라감'];
+        if ($('#dDate').value) {
+          const s = await runOp('schedule_create', { date: $('#dDate').value, client: client, title: ($('#dNext').value || '후속 연락') });
+          if (s.saved) done.push(fmtDate_(parseDate_($('#dDate').value), 'M/d (E)') + ' 일정 등록');
+        }
+        out.innerHTML = '<div class="cd">' + cardLabel('자동으로 한 일') + done.map((d) => '<div class="row"><span>' + esc(d) + '</span><span class="tg">등록됨</span></div>').join('') +
+          '<div class="btns2"><button class="bt bo" data-go="visit" data-arg="' + esc(r.journal.client) + '">브리핑으로</button><button class="bt" data-go="proposal" data-arg="' + esc(r.journal.client) + '">견적·제안 만들기</button></div></div>';
+        $$('[data-go]', out).forEach((b) => { b.onclick = () => go(b.dataset.go, b.dataset.arg); });
+      } catch (e) { toast(e.message.replace(/^[A-Z_]+: /, '')); }
+    };
+  }
+
+  /* ---------- 5. 제안 보내기 ---------- */
+  async function renderProposal() {
+    const name = S.arg;
+    if (!name) {
+      screenShell('<b class="hd">제안서 만들기</b><input id="pClient" placeholder="거래처 이름"><button class="bt" id="pGo">만들기</button>');
+      $('#pGo').onclick = () => go('proposal', $('#pClient').value.trim());
+      return;
+    }
+    const kit = await safe('sales_kit', { client: name, kind: '제안서' });
+    if (kit.__error) return screenShell(errCard(kit.__error));
+    if (kit.needChoice) return screenShell('<b class="hd">어느 거래처인가요?</b>' + kit.candidates.map((n) => '<button class="row lk" data-go="proposal" data-arg="' + esc(n) + '"><span>' + esc(n) + '</span></button>').join(''));
+    const c = kit.client;
+    const offer = kit.offer || [];
+    const title = offer.length ? offer.map((o) => o.name).join(' · ') : '맞춤 제품 제안';
+    let h = '<div class="row">' + tagHtml(c.missingGroups ? 'GROWTH' : '') + '<span class="mu">' + esc(c.region || '') + '</span></div><b class="hd">' + esc(c.name) + ' 제안</b>';
+    h += '<div class="pk"><div class="pkh"><span class="lb red">리뉴메디칼 · 제안서</span><b>' + esc(title) + '</b></div><div class="pkb">' +
+      offer.map((o) => '<div class="row"><span>' + esc(o.name) + '<br><span class="mu">' + esc(o.features || o.group) + '</span></span><span class="mu r">' + o.prices.map((p) => esc(p.spec + ' ' + p.priceText)).join('<br>') + '</span></div>').join('') +
+      (offer.length ? '' : '<span class="mu">제안할 제품을 찾지 못했습니다(제품 시트·매출 자료 확인).</span>') +
+      '<span class="mu">가격은 제품표 단가 그대로 · 부가세·배송 조건은 사무실 확인</span></div></div>';
+    if (kit.note) h += errCard(kit.note);
+    const msg = '원장님, 리뉴메디칼 ' + S.rep.name + '입니다. ' + (c.topProducts ? '평소 ' + c.topProducts.split(',')[0] + ' 써 주셔서 감사합니다. ' : '') +
+      (offer.length ? offer.map((o) => o.name).join(', ') + ' 구성과 가격 정리해 보내 드립니다. ' : '') + '견본이 필요하시면 말씀 주세요.';
+    h += '<div class="kt"><div class="kb">' + esc(msg) + '</div></div>';
+    h += '<div class="btns2"><button class="bt bo" id="pCopy">카톡 문구 복사</button><button class="bt" data-ask="' + esc(c.name + '에 줄 제안서를 문서로 써 줘') + '">알파에게 문서로</button></div>';
+    h += '<div class="btns2"><button class="bt bo" data-ask="' + esc(c.name + '에 보낼 가격표 만들어 줘') + '">가격표</button><button class="bt bo" data-ask="' + esc(c.name + '에 견본 보내는 주문 넣어 줘') + '">견본 택배 접수</button></div>';
+    screenShell(h);
+    $('#pCopy').onclick = async () => {
+      try { await navigator.clipboard.writeText(msg); toast('복사했습니다. 카톡에 붙여 넣으세요.'); } catch { toast('복사가 막혀 있습니다. 문구를 길게 눌러 복사하세요.'); }
+    };
+  }
+
+  /* ---------- 6. 내 거래처 정리(주간) ---------- */
+  async function renderPortfolio() {
+    const p = await safe('portfolio', {});
+    if (p.__error) return screenShell(errCard(p.__error));
+    const w = (n) => (p.total ? Math.round((n / p.total) * 100) : 0);
+    let h = '<b class="hd">내 거래처 ' + p.total + '곳</b><div class="stack"><div style="width:' + w(p.good) + '%;background:var(--ink)"></div><div style="width:' + w(p.caution) + '%;background:#8A8790"></div><div style="width:' + w(p.neglected) + '%;background:var(--red)"></div></div>';
+    h += '<div class="row sm"><span><b>' + p.good + '</b> 잘 관리</span><span><b>' + p.caution + '</b> 주의</span><span class="redt"><b>' + p.neglected + '</b> 못 돌봄</span></div>';
+    h += '<div class="cd">' + cardLabel('관리 상태') + '<span class="mu">' + esc(p.rule) + '</span><div class="row"><span>원장 정보 없는 곳</span><b>' + p.noDirectorInfo + '곳</b></div><div class="row"><span>3개월 넘게 안 간 곳(기록 기준)</span><b>' + p.notVisited90 + '곳</b></div></div>';
+    if (p.suggestions.length) h += '<div class="cd red">' + cardLabel('알파 제안 · 못 돌보는 ' + p.neglected + '곳', true) + p.suggestions.map((s) => '<div class="row"><span>' + esc(s.region) + ' ' + s.count + '곳<br><span class="mu">' + esc(s.clients.join(', ')) + '</span></span><span class="tg">' + esc(s.suggest) + '</span></div>').join('') + '</div>';
+    if (p.nextWeek.length) h += '<div class="cd">' + cardLabel('다음 주 동선') + '<span>' + esc(p.nextWeek.join(' · ')) + '</span></div>';
+    h += '<div class="btns2"><button class="bt bo" data-ask="알파에 요청: ">알파에 요청하기</button><button class="bt" data-ask="못 돌보는 거래처 재배분 요청 내용을 본부장님께 보낼 문구로 정리해 줘">재배분 요청</button></div>';
+    h += '<p class="mu">데이터 기준 ' + esc(p.dataAsOf) + '</p>';
+    screenShell(h);
+  }
+
+  /* ---------- 7. 더보기: 기록·배송·알파 질문 + 관리 화면 ---------- */
+  function renderMore() {
+    let h = '<b class="hd">더보기</b>';
+    const row = (attr, icon, title, sub) => '<button class="row lk" ' + attr + '><span style="display:flex;gap:12px;align-items:center"><span class="qi" style="width:40px;height:40px;border-radius:13px;display:flex;align-items:center;justify-content:center;background:var(--bg2);flex:none">' + icon + '</span><span><b>' + esc(title) + '</b>' + (sub ? '<br><span class="mu">' + esc(sub) + '</span>' : '') + '</span></span><span class="mu">›</span></button>';
+    h += '<div class="cd"><div class="list">' +
+      row('data-go="record"', IC.pen, '방문 기록', '말하거나 적으면 정리해서 저장') +
+      row('data-go="ship"', IC.truck, '배송·송장 조회', '거래처 이름이나 송장번호로') +
+      row('data-go="area"', IC.pin, '지역 방문 리스트', '갈 지역의 우선순위 거래처') +
+      row('data-ask=""', IC.chat, '알파에게 묻기', 'ChatGPT 알파 대화창 열기') + '</div></div>';
+    const items = [
+      ['말로 주문', '미소담치과에 리뉴오스 0.5g 3개 주문 넣어 줘'],
+      ['이번 달 실적', '이번 달 내 실적 어때? 목표까지 얼마 남았어?'], ['마일리지', '내 마일리지 얼마나 쌓였어?'], ['줄어든 제품군', '올해 작년보다 줄어든 제품군 있어?'],
+      ['제품 소개 한 장', '리뉴 멤브레인 처음 소개하려는데 정리해 줘'], ['행사 일정', '다음 주까지 행사 일정 알려 줘'], ['새 문의', '나한테 들어온 새 문의 있어?'], ['부스 문의 등록', '부스에서 ○○치과 원장님 문의 받았어. '],
+    ];
+    h += '<span class="lb">알파에게 바로 묻기</span><div class="grid2">' + items.map((i) => '<button class="cd lk" data-ask="' + esc(i[1]) + '"><b>' + esc(i[0]) + '</b></button>').join('') + '</div>';
+    h += '<div class="cd"><div class="list">' + row('data-go="status"', IC.grid, '데이터 상태', '들어온 자료와 켜진 기능') +
+      (isMgr() ? row('data-go="diagnosis"', IC.grid, '거래처 진단(본부장)', '사원별 관리 상태·담당 없는 거래처') : '') + '</div></div>';
+    const admin = moreAdmin();
+    if (admin.length) h += '<div class="cd">' + cardLabel('관리') + '<div class="btns2">' + admin.map((a) => '<button class="bt bo" data-go="' + esc(a[0]) + '">' + esc(a[1]) + '</button>').join('') + '</div></div>';
+    screenShell(h);
+  }
+
+  /* ---------- 8. 지역 방문 리스트(주간 지역 → 그 지역 거래처·방문할 곳) ---------- */
+  async function renderArea() {
+    const region = S.arg || '';
+    let h = '<b class="hd">지역 방문 리스트</b><span class="mu">갈 지역(구·시)을 고르면 내 거래처 우선순위와 담당 없는 예전 거래처를 함께 보여 드립니다.</span>';
+    h += '<div class="btns2"><input id="aRegion" placeholder="예: 강남구, 수원 영통" value="' + esc(region) + '"><button class="bt" id="aGo">보기</button></div><div id="aChips" class="btns"></div><div id="aOut"></div>';
+    screenShell(h);
+    $('#aGo').onclick = () => go('area', $('#aRegion').value.trim());
+    if (!region) {
+      const p = await safe('portfolio', {});
+      const regs = p.__error ? [] : p.nextWeek.map((x) => x.replace(/^[월화수목금토일] /, ''));
+      $('#aChips').innerHTML = regs.map((g) => '<button data-go="area" data-arg="' + esc(g.split(' ').pop()) + '">' + esc(g) + '</button>').join('');
+      $$('[data-go]', $('#aChips')).forEach((b) => { b.onclick = () => go('area', b.dataset.arg); });
+      return;
+    }
+    const r = await safe('visit_list', { region: region });
+    if (r.__error) { $('#aOut').innerHTML = errCard(r.__error); return; }
+    let o = '<div class="cd dark">' + cardLabel(r.region + ' · 내 거래처 ' + r.mineCount + '곳', true) + '<span class="mu2">' + esc(r.plan) + '</span></div>';
+    o += r.mine.length ? '<div class="cd">' + cardLabel('들를 곳(우선순위)') + r.mine.map((m) => '<button class="row lk" data-go="visit" data-arg="' + esc(m.client) + '"><span>' + esc(m.client) + '<br><span class="mu">' + esc(m.why) + (m.lastVisit ? ' · 방문 ' + esc(m.lastVisit) : '') + '</span></span>' + tagHtml(m.tag) + '</button>').join('') + '</div>' : errCard('이 지역에 내 담당 거래처가 없습니다.');
+    if (r.open.length) o += '<div class="cd red">' + cardLabel('담당 없는 예전 거래처 ' + r.openCount + '곳', true) + r.open.map((m) => '<div class="row"><span>' + esc(m.client) + '<br><span class="mu">' + esc(m.why) + (m.lastOrder ? ' · 마지막 ' + esc(m.lastOrder) : '') + '</span></span><span class="tg' + (m.grade <= 'B' ? ' rd' : '') + '">' + esc(m.grade) + '</span></div>').join('') + '</div>';
+    if (r.othersCount) o += '<span class="mu">다른 사원 담당 ' + r.othersCount + '곳은 뺐습니다.</span>';
+    o += '<span class="mu">' + esc(r.rule) + '</span><p class="mu">데이터 기준 ' + esc(r.dataAsOf) + '</p>';
+    $('#aOut').innerHTML = o;
+    $$('[data-go]', $('#aOut')).forEach((b) => { b.onclick = () => go(b.dataset.go, b.dataset.arg); });
+  }
+
+  /* ---------- 11. 재고 확인(조회만, 물류팀 전화 없이) — 하단 탭 '재고' ---------- */
+  async function renderStock() {
+    const q = String(S.arg || '').trim();
+    const recent = lsGet('alphaStockRecent', []);
+    let h = '<b class="hd">재고 확인</b><span class="sub">제품 이름 일부만 넣어도 됩니다. 숫자는 조회만 되고 고칠 수 없습니다.</span>';
+    h += '<div class="sticky"><form class="search" id="sForm" role="search">' + IC.search + '<input id="sQ" placeholder="예: 리뉴오스 1.0, 헤모스폰지" aria-label="제품 이름" enterkeyhint="search" value="' + esc(q) + '"><button class="bt red" id="sGo">찾기</button></form></div>';
+    if (recent.length) h += '<div class="btns" id="sRecent">' + recent.map((r) => '<button class="chip' + (r === q ? ' on' : '') + '" data-q="' + esc(r) + '">' + esc(r) + '</button>').join('') + '</div>';
+    h += '<div id="sOut" style="display:flex;flex-direction:column;gap:12px"></div>';
+    screenShell(h);
+    const run = () => { const v = $('#sQ').value.trim(); if (v) go('stock', v); };
+    $('#sForm').onsubmit = (e) => { e.preventDefault(); run(); };
+    $$('#sRecent [data-q]').forEach((x) => { x.onclick = () => go('stock', x.dataset.q); });
+    if (!q) {
+      $('#sOut').innerHTML = '<div class="empty">' + IC.box + '<b>어떤 제품을 찾을까요?</b><span>이름 일부(예: 헤모, 1.0)로 찾으면 창고별 수량과 입고 예정까지 보여 드립니다.</span></div>';
+      if (!('ontouchstart' in window)) $('#sQ').focus();
+      return;
+    }
+    lsSet('alphaStockRecent', [q].concat(recent.filter((r) => r !== q)).slice(0, 6));
+    $('#sOut').innerHTML = '<div class="cd"><span class="mu">찾는 중…</span></div>';
+    const r = await safe('products', { q: q });
+    if (r.__error) { $('#sOut').innerHTML = errCard(r.__error); return; }
+    const many = r.items.length > 2;
+    const asOfOf = (it) => it.stockAsOf || ((it.stockText || '').match(/기준 ([^)]*)/) || ['', ''])[1];
+    const latest = r.items.map(asOfOf).filter((x) => x && x !== '미상').sort().pop();
+    const max = Math.max(1, ...r.items.map((it) => (typeof it.stock === 'number' ? it.stock : 0)));
+    $('#sOut').innerHTML = r.items.map((it) => {
+      const none = it.stock === null || it.stock === undefined;
+      const zero = !none && it.stock <= 0;
+      const st = none ? ['na', '자료 없음', ''] : zero ? ['no', '재고 없음', 'rd'] : it.stockNote ? ['chk', '확인 필요', 'am'] : ['ok', '재고 있음', 'gn'];
+      const pct = none ? 0 : Math.max(zero ? 0 : 4, Math.round((it.stock / max) * 100));
+      const basis = asOfOf(it);
+      return '<div class="cd stk ' + st[0] + (many ? ' many' : '') + '"><div class="row"><span class="nm">' + esc(it.name) + (it.spec ? '<br><span class="sp">' + esc(it.spec) + '</span>' : '') + '</span><span class="tg ' + st[2] + '">' + st[1] + '</span></div>' +
+        '<div class="qty">' + (none ? '<b>재고 정보 없음</b>' : '<b>' + it.stock.toLocaleString('ko-KR') + '</b><span>개</span>') + '</div>' +
+        '<span class="asof">' + esc(none ? '이 제품은 재고 자료에 없습니다' : '기준 ' + (basis && basis !== '미상' ? basis : '시각 미상')) + '</span>' +
+        (none ? '' : '<div class="meter"><i style="width:' + pct + '%"></i></div>') +
+        (it.byWarehouse && it.byWarehouse.length > 1 ? '<div class="wh">' + it.byWarehouse.map((w) => '<div class="row"><span>' + esc(w.warehouse) + '</span><b class="num">' + w.qty.toLocaleString('ko-KR') + '</b></div>').join('') + '</div>' : '') +
+        (it.incomingText ? '<span class="inc">' + esc(it.incomingText) + '</span>' : (zero && !it.stockNote ? '<span class="mu">입고 예정 정보 없음 — 물류팀 확인 필요</span>' : '')) +
+        (it.stockNote ? '<span class="note">' + esc(it.stockNote) + '</span>' : '') +
+        (it.price ? '<span class="mu">단가 ' + esc(it.priceText) + '</span>' : '') + '</div>';
+    }).join('') || errCard('찾는 제품이 없습니다.');
+    if (latest) $('#sOut').insertAdjacentHTML('afterbegin', '<span class="basis">재고 기준 ' + esc(latest) + ' · 조회 전용</span>');
+  }
+
+  /* ---------- 12. 배송·송장 조회 ---------- */
+  async function renderShip() {
+    const q = S.arg || '';
+    let h = '<b class="hd">배송·송장 조회</b><span class="mu">거래처 이름이나 송장번호를 넣으세요. 비우고 찾으면 내 거래처 최근 출고를 보여 드립니다.</span>';
+    h += '<div class="btns2"><input id="shQ" placeholder="예: 하늘숲치과, 6012…" value="' + esc(q) + '"><button class="bt" id="shGo">찾기</button></div><div id="shOut"></div>';
+    screenShell(h);
+    const run = () => go('ship', $('#shQ').value.trim() || ' ');
+    $('#shGo').onclick = run;
+    $('#shQ').onkeydown = (e) => { if (e.key === 'Enter') run(); };
+    if (!q) return;
+    const r = await safe('shipments', { q: q.trim() });
+    if (r.__error) { $('#shOut').innerHTML = errCard(r.__error); return; }
+    if (r.needChoice) {
+      $('#shOut').innerHTML = '<div class="cd">' + cardLabel(r.message) + '<div class="btns">' + r.candidates.map((c) => '<button data-go="ship" data-arg="' + esc(c) + '">' + esc(c) + '</button>').join('') + '</div></div>';
+      $$('[data-go]', $('#shOut')).forEach((b) => { b.onclick = () => go(b.dataset.go, b.dataset.arg); });
+      return;
+    }
+    $('#shOut').innerHTML = r.items.length ? r.items.map((s) => '<div class="cd"><b>' + esc(s.client) + '</b><span>' + esc([s.shippedAt, s.product + (s.qty ? ' ' + s.qty + '개' : ''), s.status].filter(Boolean).join(' · ')) + '</span>' +
+      '<span class="mu">' + esc((s.carrier || '택배사 미상') + ' ' + (s.trackingNo || '송장번호 없음')) + '</span>' +
+      (s.trackingUrl ? '<a class="bt bo" target="_blank" rel="noopener" href="' + esc(s.trackingUrl) + '">배송 조회</a>' : '') + '</div>').join('') : errCard(r.message);
+  }
+
+  /* ---------- 9. 데이터 상태(들어온 자료 → 켜진 기능) ---------- */
+  async function renderStatus() {
+    const d = await safe('data_status', {});
+    if (d.__error) return screenShell(errCard(d.__error));
+    const cls = { ok: 'gn', partial: 'bl', example: 'bl', none: 'rd' };
+    let h = '<b class="hd">데이터 상태</b><span class="mu">켜진 기능 ' + d.on + '/' + d.total + (d.dataAsOf ? ' · 매출 기준일 ' + esc(d.dataAsOf) : '') + '</span>';
+    h += '<div class="cd">' + cardLabel('들어온 자료') + d.sources.map((s) => '<div class="row"><span>' + esc(s.label) + '<br><span class="mu">' + esc([s.rows ? s.rows.toLocaleString('ko-KR') + '행' : '', s.filledPct !== null && s.filledPct !== undefined ? '채움 ' + s.filledPct + '%' : '', s.importedAt ? '반영 ' + s.importedAt : '', s.how].filter(Boolean).join(' · ')) + '</span></span><span class="tg ' + cls[s.state] + '">' + esc(s.stateText) + '</span></div>').join('') + '</div>';
+    h += '<div class="cd">' + cardLabel('기능') + d.features.map((f) => '<div class="row"><span>' + esc(f.feature) + (f.missing.length ? '<br><span class="mu">필요: ' + esc(f.missing.join(', ')) + '</span>' : '') + '</span><span class="tg ' + (f.state === '켜짐' ? 'gn' : f.state === '일부' ? 'bl' : 'rd') + '">' + esc(f.state) + '</span></div>').join('') + '</div>';
+    if (d.unknownReps && d.unknownReps.length) h += '<div class="cd red">' + cardLabel('영업사원 시트에 없는 담당 이름', true) + '<span class="mu">' + esc(d.unknownRepsNote) + '</span><span>' + esc(d.unknownReps.map((u) => u.name + ' ' + u.clients + '곳').join(' · ')) + '</span></div>';
+    h += '<div class="cd">' + cardLabel('메일 자동 반영') + '<span>' + (d.mail.on ? '켜짐' : '꺼짐 — 사무실에서 시트 메뉴로 켭니다') + '</span>' + (d.mail.last ? '<span class="mu">마지막: ' + esc(d.mail.last.at + ' ' + d.mail.last.from + ' · ' + d.mail.last.result) + '</span>' : '') + '</div>';
+    screenShell(h);
+  }
+
+  /* ---------- 10. 거래처 진단(본부장: 사원별 관리 상태·담당 없는 거래처 A~D) ---------- */
+  async function renderDiagnosis() {
+    const d = await safe('portfolio', { target: '전체' });
+    if (d.__error) return screenShell(errCard(d.__error));
+    let h = '<b class="hd">거래처 진단</b><span class="mu">' + esc(d.rule) + '</span>';
+    h += '<div class="cd">' + cardLabel('사원별') + d.reps.map((r) => '<div class="row"><span><b>' + esc(r.rep) + '</b> ' + r.total + '곳 · 올해 ' + esc(r.thisYearText) + '<br><span class="mu">잘 관리 ' + r.good + ' · 주의 ' + r.caution + ' · 못 돌봄 ' + r.neglected + ' · 원장 정보 없음 ' + r.noDirectorInfo + '</span></span><span class="tg' + (r.review ? ' rd' : '') + '">회수 검토 ' + r.review + '</span></div>').join('') + '</div>';
+    const u = d.unassigned;
+    h += '<div class="cd red">' + cardLabel('담당 없는 거래처 ' + u.count + '곳 · 예전 매출 ' + u.totalText, true) + '<span>A ' + u.grades.A + ' · B ' + u.grades.B + ' · C ' + u.grades.C + ' · D ' + u.grades.D + '</span>' +
+      u.top.map((m) => '<div class="row"><span>' + esc(m.client) + '<br><span class="mu">' + esc([m.formerRep ? '전 담당 ' + m.formerRep : '', m.lastOrder ? '마지막 ' + m.lastOrder : ''].filter(Boolean).join(' · ')) + '</span></span><span class="tg' + (m.grade <= 'B' ? ' rd' : '') + '">' + esc(m.grade) + '</span></div>').join('') + '</div>';
+    h += '<p class="mu">데이터 기준 ' + esc(d.dataAsOf) + '</p>';
+    screenShell(h);
+  }
+
+  const SCREENS = { today: renderToday, route: renderRoute, visit: renderVisit, record: renderRecord, proposal: renderProposal, portfolio: renderPortfolio, more: renderMore, area: renderArea, status: renderStatus, diagnosis: renderDiagnosis, stock: renderStock, ship: renderShip };
+
+
+  /* ---------- 탭·로그인 ---------- */
+  function setTab(t) {
+    S.tab = t;
+    const navTab = $('#nav button[data-tab="' + t + '"]') ? t : SUB[t] || t;
+    $$('#nav button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === navTab)));
+    if (t === 'alpha') { askAlpha(''); return; }
+    if (SCREENS[t]) SCREENS[t]();
+  }
+
+  // 휴대폰에서 브라우저를 닫았다 열어도 로그인이 유지되도록 localStorage에 둔다(토큰은 서버에서 12시간 뒤 만료).
+  function store(k, v) {
+    [window.localStorage, window.sessionStorage].forEach((st) => {
+      try {
+        if (v === null) st.removeItem(k); else st.setItem(k, v);
+      } catch { /* 저장이 막힌 브라우저: 이번 화면에서만 로그인 유지 */ }
+    });
+  }
+  function stored(k) {
+    for (const st of [window.localStorage, window.sessionStorage]) {
+      try { const v = st.getItem(k); if (v) return v; } catch { /* 다음 저장소 */ }
+    }
+    return null;
+  }
+
+  function showMain() {
+    $('#login').hidden = true;
+    $('#main').hidden = false;
+    $('#who').textContent = S.rep.name + ' ' + S.rep.role;
+    setTab('today');
+  }
+  function logout() {
+    S.rep = null;
+    S.token = '';
+    store('alphaToken', null);
+    $('#main').hidden = true;
+    $('#login').hidden = false;
+  }
+
+  async function login(ev) {
+    ev.preventDefault();
+    const name = $('#nameIn').value.trim();
+    const pin = $('#pinIn').value.trim();
+    $('#loginErr').textContent = '';
+    if (!name || !/^\d{6}$/.test(pin)) { $('#loginErr').textContent = '이름과 PIN 6자리를 넣어 주세요.'; return; }
+    $('#loginBtn').disabled = true;
+    try {
+      const r = await call('me', { rep: name, pin: pin });
+      if (!r.ok) throw new Error(r.error.message);
+      S.rep = r.data;
+      S.token = r.data.token;
+      store('alphaToken', S.token);
+      store('alphaName', name);
+      $('#pinIn').value = '';
+      showMain();
+    } catch (e) {
+      $('#loginErr').textContent = e.message.replace(/^[A-Z_]+: /, '');
+    } finally {
+      $('#loginBtn').disabled = false;
+    }
+  }
+
+  function setupDictation() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return;
+    let rec = null;
+    S.dict = {
+      start() {
+        return new Promise((resolve, reject) => {
+          try {
+            rec = new SR();
+            rec.lang = 'ko-KR';
+            rec.continuous = true;
+            const el = $(S.dictTarget);
+            const base = el ? el.value.trim() : '';
+            let said = '';
+            rec.onresult = (e) => {
+              for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) said += e.results[i][0].transcript + ' ';
+              const t = $(S.dictTarget);
+              if (t) t.value = (base ? base + ' ' : '') + said.trim();
+            };
+            rec.onend = () => { const m = $('#rMic'); if (m) m.classList.remove('on'); };
+            rec.onerror = () => { toast('마이크를 쓸 수 없습니다. 적어 주세요.'); };
+            rec.start();
+            const m = $('#rMic');
+            if (m) m.classList.add('on');
+            resolve();
+          } catch (e) { reject(e); }
+        });
+      },
+      stop() { if (rec) rec.stop(); },
+    };
+  }
+
+  async function boot() {
+    $$('#nav button').forEach((b) => { b.onclick = () => { S.arg = ''; setTab(b.dataset.tab); window.scrollTo(0, 0); }; });
+    $('#homeBtn').onclick = () => { S.arg = ''; setTab('today'); window.scrollTo(0, 0); };
+    $('#loginForm').onsubmit = login;
+    $('#outBtn').onclick = logout;
+    setupDictation();
+    const tok = stored('alphaToken');
+    if (tok) {
+      try {
+        const r = await call('me', { token: tok });
+        if (r.ok) {
+          S.rep = r.data;
+          S.token = r.data.token || tok;
+          $('#boot').hidden = true;
+          showMain();
+          return;
+        }
+      } catch { /* 다시 로그인 */ }
+    }
+    $('#boot').hidden = true;
+    $('#login').hidden = false;
+    const last = stored('alphaName');
+    if (last) { $('#nameIn').value = last; $('#pinIn').focus(); }
+  }
+  boot();
+})();
+
+</script>
+</body>
+</html>
