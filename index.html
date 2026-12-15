@@ -305,6 +305,11 @@ header .who{margin-left:auto;font-size:14px;font-weight:600;color:var(--mut);tex
 .rrb span{font-size:14.5px}
 .chip .cnt{font-size:12px;font-weight:800;color:var(--redt)}
 
+/* 직전 결과 먼저 보여 주기: 맨 위 작은 글씨 '○분 전 자료, 새로 불러오는 중' */
+.stale{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mut)}
+.stale .wave{transform:scale(.8)}
+.stale .lnk{border:0;background:none;padding:0;font:inherit;font-weight:700;color:var(--redt);text-decoration:underline;cursor:pointer}
+
 </style>
 </head>
 <body>
@@ -392,9 +397,13 @@ const GPT_URL = "";
     if (busyN && el.hidden && !busyT) busyT = setTimeout(() => { busyT = null; if (busyN) el.hidden = false; }, 120);
     if (!busyN) { clearTimeout(busyT); busyT = null; el.hidden = true; }
   }
+  // 응답 속도 측정: 요청~응답 전체 대기를 재어 두었다가 다음 요청에 '기능:밀리초'(_w)로 함께 보낸다(서버 감사로그 '휴대폰 대기ms')
   function call(op, params) {
     busy(1, op);
-    return callServer(op, params).finally(() => busy(-1));
+    const p = Object.assign({}, params || {});
+    if (S.lastWait) { p._w = S.lastWait; S.lastWait = ''; }
+    const t0 = Date.now();
+    return callServer(op, p).then((r) => { S.lastWait = op + ':' + Math.min(Date.now() - t0, 9999999); return r; }).finally(() => busy(-1));
   }
   function callServer(op, params) {
     // 바깥 주소(웹 페이지)에서 열면 구글 로그인과 상관없이 서버 주소로 직접 부른다(구글 계정이 여러 개인 휴대폰에서 '파일을 열 수 없습니다' 방지).
@@ -493,6 +502,51 @@ const GPT_URL = "";
       try { return await fn.apply(this, arguments); } finally { clearTimeout(tm); }
     };
   }
+  /* ---------- 직전 결과 먼저 보여 주기: 휴대폰에 저장한 마지막 결과를 바로 그리고, 새 결과가 오면 바꾼다 ----------
+     사원(보는 사람)별로 저장하고 로그아웃하면 지운다(host의 logout이 alphaLast: 로 시작하는 값을 모두 지움). 최근 30개까지만 둔다. */
+  const LAST_MAX = 30;
+  const lastKey = (op, input) => 'alphaLast:' + ((S.rep && (S.rep.id || S.rep.name)) || '') + ':' + (S.viewAs || '') + ':' + op + ':' + JSON.stringify(input || {});
+  function lastPut(op, input, data) {
+    const k = lastKey(op, input);
+    lsSet(k, { at: Date.now(), data: data });
+    const idx = lsGet('alphaLastKeys', []).filter((x) => x !== k).concat([k]);
+    while (idx.length > LAST_MAX) { try { localStorage.removeItem(idx.shift()); } catch { /* 무시 */ } }
+    lsSet('alphaLastKeys', idx);
+  }
+  const agoText = (at) => { const m = Math.floor((Date.now() - at) / 60000); return m < 1 ? '방금' : m < 60 ? m + '분 전' : m < 1440 ? Math.floor(m / 60) + '시간 전' : Math.floor(m / 1440) + '일 전'; };
+  function staleNote(html) {
+    let el = $('#stale');
+    if (!el) {
+      const sc = $('.sc', scr());
+      if (!sc) return null;
+      sc.insertAdjacentHTML('afterbegin', '<span class="stale" id="stale" role="status"></span>');
+      el = $('#stale');
+    }
+    el.innerHTML = html;
+    return el;
+  }
+  const staleDone = () => { const el = $('#stale'); if (el) el.remove(); };
+  // paint(data): 화면을 그린다(data.__error도 paint가 처리). fresh: 새 결과를 받는 함수(없으면 op를 부름)
+  async function lastFirst(op, input, paint, fresh) {
+    const my = paintSeq;
+    const old = lsGet(lastKey(op, input), null);
+    const has = !!(old && old.at && old.data);
+    if (has) { paint(old.data); staleNote(esc(agoText(old.at)) + ' 자료 · 새로 불러오는 중' + WAVE); }
+    const d = await (fresh ? fresh() : safe(op, input));
+    if (my !== paintSeq) return; // 그사이 다른 화면으로 옮김
+    if (d.__error && has) { staleNote(esc(agoText(old.at)) + ' 자료 · 새 자료를 받지 못했습니다(' + esc(d.__error) + ')'); return; }
+    if (!d.__error) lastPut(op, input, d);
+    if (has && JSON.stringify(old.data) === JSON.stringify(d)) { staleDone(); return; }
+    // 고르거나 적는 중이면 화면을 갑자기 바꾸지 않고 눌러서 바꾸게 한다
+    const a = document.activeElement;
+    if (has && a && scr().contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.value) {
+      const el = staleNote(esc(agoText(old.at)) + ' 자료 · <button class="lnk" id="staleGo">새 자료로 바꾸기</button>');
+      if (el) $('#staleGo').onclick = () => { paint(d); staleDone(); };
+      return;
+    }
+    paint(d);
+    staleDone();
+  }
   const errCard = (e) => '<div class="cd"><span class="mu">' + esc(e) + '</span></div>';
   const cardLabel = (t, red) => '<span class="lb' + (red ? ' red' : '') + '">' + esc(t) + '</span>';
 
@@ -508,15 +562,16 @@ const GPT_URL = "";
   const spTitle = (x) => (x.name + (x.spec && String(x.name).indexOf(x.spec) < 0 ? ' ' + x.spec : '')).trim();
   // 포스터: 드라이브 파일을 서버가 읽어 준다(한 번 받은 그림은 이 화면을 여는 동안 기억)
   const posterCache = {};
+  // 포스터 여러 장은 한꺼번에 요청한다(한 장씩 기다리지 않게). 같은 특판은 한 번만 받는다
   async function loadPosters(root) {
-    for (const el of $$('[data-poster]', root)) {
-      const id = el.dataset.poster;
-      if (!(id in posterCache)) {
-        const r = await safe('products', { special: id, image: 'Y' });
-        posterCache[id] = r.__error ? null : r.image;
-      }
-      if (posterCache[id] && el.isConnected) el.innerHTML = '<img src="' + esc(posterCache[id]) + '" alt="' + esc(el.dataset.alt || '특판 포스터') + '">';
-    }
+    const els = $$('[data-poster]', root);
+    const ids = els.map((el) => el.dataset.poster).filter((id, i, a) => a.indexOf(id) === i && !(id in posterCache));
+    ids.forEach((id) => { posterCache[id] = safe('products', { special: id, image: 'Y' }).then((r) => (posterCache[id] = r.__error ? null : r.image)); });
+    await Promise.all(els.map((el) => posterCache[el.dataset.poster])); // 다른 화면이 받는 중인 그림도 기다린다
+    els.forEach((el) => {
+      const src = posterCache[el.dataset.poster];
+      if (src && typeof src === 'string' && el.isConnected) el.innerHTML = '<img src="' + esc(src) + '" alt="' + esc(el.dataset.alt || '특판 포스터') + '">';
+    });
   }
   const spPoster = (x, cls) => '<div class="' + cls + '"' + (x.hasImage ? ' data-poster="' + esc(x.id) + '" data-alt="' + esc(spTitle(x)) + ' 포스터"' : '') + '>' + IC.box + '</div>';
   // 홈 맨 위 가로 카드: 포스터·특가·마감·남은 수량. 누르면 상세
@@ -526,9 +581,13 @@ const GPT_URL = "";
   const spWire = (root) => { $$('[data-sp]', root).forEach((b) => { b.onclick = () => go('special', b.dataset.sp); }); loadPosters(root); };
 
   /* ---------- 1. 홈(출근 전): 재고 검색이 맨 위, 오늘 동선, 바로가기, 알림 ---------- */
-  async function renderToday() {
-    const b = S.prefetch || await safe('briefing', {}); // 로그인 응답에 함께 온 첫 화면은 한 번만 쓴다
+  function renderToday() {
+    // 로그인 응답에 함께 온 첫 화면(또는 받는 중인 약속)은 한 번만 쓴다
+    const pre = S.prefetch;
     S.prefetch = null;
+    return lastFirst('briefing', {}, paintToday, pre ? () => Promise.resolve(pre).then((x) => x || safe('briefing', {})) : null);
+  }
+  function paintToday(b) {
     if (b.__error) return screenShell(errCard(b.__error));
     const region = (b.mainRegion || '').split(' ').pop();
     const pf = b.performance || {};
@@ -1030,10 +1089,12 @@ const GPT_URL = "";
   }
 
   /* ---------- 3. 방문 직전 브리핑 ---------- */
-  async function renderVisit() {
+  function renderVisit() {
     const name = S.arg;
     if (!name) return go('route');
-    const c = await safe('client', { name: name });
+    return lastFirst('client', { name: name }, paintVisit);
+  }
+  function paintVisit(c) {
     if (c.__error) return screenShell(errCard(c.__error));
     if (c.needChoice) return screenShell('<b class="hd">어느 거래처인가요?</b>' + c.candidates.map((n) => '<button class="row lk" data-go="visit" data-arg="' + esc(n) + '"><span>' + esc(n) + '</span></button>').join(''));
     let h = '<div class="row">' + tagHtml(c.tag) + '<span class="mu">' + esc([c.since ? '거래 ' + c.since : '', c.lastVisit ? '마지막 방문 ' + c.lastVisit : '방문 기록 없음'].filter(Boolean).join(' · ')) + '</span></div>';
@@ -1138,8 +1199,10 @@ const GPT_URL = "";
   }
 
   /* ---------- 6. 내 거래처 정리(주간) ---------- */
-  async function renderPortfolio() {
-    const p = await safe('portfolio', {});
+  function renderPortfolio() {
+    return lastFirst('portfolio', {}, paintPortfolio);
+  }
+  function paintPortfolio(p) {
     if (p.__error) return screenShell(errCard(p.__error));
     const w = (n) => (p.total ? Math.round((n / p.total) * 100) : 0);
     let h = '<b class="hd">내 거래처 ' + p.total + '곳</b><div class="stack"><div style="width:' + w(p.good) + '%;background:var(--ink)"></div><div style="width:' + w(p.caution) + '%;background:#8A8790"></div><div style="width:' + w(p.neglected) + '%;background:var(--red)"></div></div>';
@@ -1229,6 +1292,19 @@ const GPT_URL = "";
     $$('[data-go]', $('#aOut')).forEach((b) => { b.onclick = () => go(b.dataset.go, b.dataset.arg); });
   }
 
+  // 특판·재고 탭 맨 위: 진행 중 특판(빨리 팔 제품). 없거나 못 읽으면 검색 안내만
+  function paintSpecialList(box, sp) {
+    if (!box.isConnected) return;
+    if (sp.__error || !sp.specials || !sp.specials.length) { if (!sp.__error) spBadge(0); box.hidden = true; return; }
+    box.hidden = false;
+    spBadge(sp.specials.length);
+    box.innerHTML = cardLabel('진행 중 특판 ' + sp.specials.length, true) + sp.specials.map((x) => '<button class="cd stk spr" data-sp="' + esc(x.id) + '"><div class="row">' + spPoster(x, 'spimg sm') +
+      '<span class="nm">' + esc(spTitle(x)) + (x.gift ? '<br><span class="sp">' + esc(x.gift) + ' 증정</span>' : '') + '</span><span class="tg rd">' + esc(spDday(x)) + '</span></div>' +
+      '<div class="row"><b>' + (x.audience === '업체' ? '업체 공급가 ' + esc(x.partnerPriceText || x.priceText) : '치과 특가 ' + esc(x.priceText)) + '</b>' + (x.listPriceText && x.discountPct ? '<span class="mu">정상가 ' + esc(x.listPriceText) + ' · ' + esc(x.discountPct) + '% 낮음</span>' : '') + '</div>' +
+      '<span class="mu">' + (x.qty !== null ? esc(x.qty) + '개 한정 · ' : '') + esc(x.endText) + ' · 지금 재고 ' + esc(x.stockText) + '</span><span class="mu">눌러서 조건·카톡 안내문·주문 요청 ›</span></button>').join('');
+    spWire(box);
+  }
+
   /* ---------- 11. 특판·재고(조회만, 물류팀 전화 없이) — 하단 탭 '특판·재고': 특판 목록이 맨 위, 검색은 그 아래 ---------- */
   async function renderStock() {
     const q = String(S.arg || '').trim();
@@ -1255,15 +1331,7 @@ const GPT_URL = "";
       $('#sOut').innerHTML = '<div class="empty">' + IC.box + '<b>어떤 제품을 찾을까요?</b><span>이름 일부(예: 헤모, 1.0)로 찾으면 창고별 수량과 입고 예정까지 보여 드립니다.</span></div>';
       // 맨 위: 진행 중 특판(빨리 팔 제품). 없거나 못 읽으면 검색 안내만
       const box = $('#spList');
-      const sp = await safe('products', {});
-      if (!box.isConnected) return;
-      if (sp.__error || !sp.specials || !sp.specials.length) { if (!sp.__error) spBadge(0); box.hidden = true; return; }
-      spBadge(sp.specials.length);
-      box.innerHTML = cardLabel('진행 중 특판 ' + sp.specials.length, true) + sp.specials.map((x) => '<button class="cd stk spr" data-sp="' + esc(x.id) + '"><div class="row">' + spPoster(x, 'spimg sm') +
-        '<span class="nm">' + esc(spTitle(x)) + (x.gift ? '<br><span class="sp">' + esc(x.gift) + ' 증정</span>' : '') + '</span><span class="tg rd">' + esc(spDday(x)) + '</span></div>' +
-        '<div class="row"><b>' + (x.audience === '업체' ? '업체 공급가 ' + esc(x.partnerPriceText || x.priceText) : '치과 특가 ' + esc(x.priceText)) + '</b>' + (x.listPriceText && x.discountPct ? '<span class="mu">정상가 ' + esc(x.listPriceText) + ' · ' + esc(x.discountPct) + '% 낮음</span>' : '') + '</div>' +
-        '<span class="mu">' + (x.qty !== null ? esc(x.qty) + '개 한정 · ' : '') + esc(x.endText) + ' · 지금 재고 ' + esc(x.stockText) + '</span><span class="mu">눌러서 조건·카톡 안내문·주문 요청 ›</span></button>').join('');
-      spWire(box);
+      await lastFirst('products', {}, (sp) => paintSpecialList(box, sp));
       return;
     }
     lsSet('alphaStockRecent', [q].concat(recent.filter((r) => r !== q)).slice(0, 6));
@@ -1485,10 +1553,23 @@ const GPT_URL = "";
       setTab(S.tab === 'more' ? 'more' : S.tab);
     };
   }
+  // 다음에 열 때 서버 답을 기다리지 않고 바로 화면을 띄우려고 내 정보(토큰·첫 화면 제외)를 이 기기에 둔다
+  function storeRep(d) {
+    const p = Object.assign({}, d);
+    delete p.token;
+    delete p.home;
+    store('alphaRep', JSON.stringify(p));
+  }
+  function storedRep() {
+    try { return JSON.parse(stored('alphaRep') || 'null'); } catch { return null; }
+  }
   function logout() {
     S.rep = null;
     S.token = '';
     store('alphaToken', null);
+    store('alphaRep', null);
+    // 화면에 먼저 보여 주던 직전 결과(alphaLast:…)도 지운다
+    try { Object.keys(localStorage).filter((k) => k.indexOf('alphaLast') === 0).forEach((k) => localStorage.removeItem(k)); } catch { /* 저장이 막힌 브라우저 */ }
     S.viewAs = '';
     S.prefetch = null;
     $('#main').hidden = true;
@@ -1512,6 +1593,7 @@ const GPT_URL = "";
       S.prefetch = r.data.home || null;
       store('alphaToken', S.token);
       store('alphaName', name);
+      storeRep(r.data);
       $('#pinIn').value = '';
       showMain();
     } catch (e) {
@@ -1590,6 +1672,32 @@ const GPT_URL = "";
     $('#outBtn').onclick = logout;
     setupDictation();
     const tok = stored('alphaToken');
+    const prof = storedRep();
+    if (tok && prof && prof.name) {
+      // 바로 열기: 저장한 내 정보로 화면을 먼저 띄우고(홈은 직전 결과), 로그인 확인과 새 첫 화면은 뒤에서 받는다
+      S.viewAs = stored('alphaViewAs') || '';
+      S.rep = prof;
+      S.token = tok;
+      const me = call('me', { token: tok, home: 'Y', viewAs: S.viewAs }).catch(() => null);
+      S.prefetch = me.then((r) => (r && r.ok ? r.data.home || null : null));
+      $('#boot').hidden = true;
+      showMain();
+      const r = await me;
+      if (r && r.ok) {
+        S.rep = r.data;
+        S.token = r.data.token || tok;
+        store('alphaToken', S.token);
+        storeRep(r.data);
+        if (!isMgr()) $('#who').textContent = S.rep.name + ' ' + S.rep.role;
+      } else if (r && r.error && r.error.code === 'AUTH') {
+        logout(); // 로그인이 만료됨 → 로그인 화면
+        const last = stored('alphaName');
+        if (last) { $('#nameIn').value = last; $('#pinIn').focus(); }
+      } else {
+        toast('서버에 연결하지 못했습니다. 저장된 자료를 보여 드립니다.'); // 연결 오류·서버 오류: 화면은 그대로 두고 다음 조회 때 다시 시도
+      }
+      return;
+    }
     if (tok) {
       try {
         S.viewAs = stored('alphaViewAs') || '';
@@ -1598,6 +1706,7 @@ const GPT_URL = "";
           S.rep = r.data;
           S.token = r.data.token || tok;
           S.prefetch = r.data.home || null;
+          storeRep(r.data);
           $('#boot').hidden = true;
           showMain();
           return;
