@@ -69,6 +69,7 @@ header .who{margin-left:auto;font-size:14px;font-weight:600;color:var(--mut);tex
 #nav button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0 5px;min-height:58px;font-size:12px;font-weight:700;color:var(--mut);border-radius:18px}
 #nav button .pill{width:52px;height:30px;border-radius:15px;display:flex;align-items:center;justify-content:center;transition:background .2s}
 #nav button svg{width:23px;height:23px}
+#nav button .pill{position:relative}#nav .nb{position:absolute;top:-4px;right:4px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;font-weight:800;line-height:18px;text-align:center}
 #nav button[aria-selected=true]{color:var(--ink)}
 #nav button[aria-selected=true] .pill{background:var(--redbg);color:var(--redt)}
 #nav button:focus-visible{outline:2.5px solid var(--acc);outline-offset:-2px}
@@ -285,6 +286,25 @@ header .who{margin-left:auto;font-size:14px;font-weight:600;color:var(--mut);tex
 .exitov{position:fixed;inset:0;z-index:60;background:rgba(5,10,20,.55);display:flex;align-items:center;justify-content:center;padding:24px}
 .exitbox{width:100%;max-width:340px;background:var(--card);color:var(--ink);border-radius:var(--r-md);padding:22px 20px 18px;display:flex;flex-direction:column;gap:18px;font-family:var(--font);font-size:18px}
 
+/* 특판(빨리 팔 제품): 홈 맨 위 가로 카드, 특판·재고 탭 목록, 상세 포스터 */
+.sphd{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.spstrip{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 6px;margin:0 -2px}
+.spc{flex:0 0 72%;max-width:260px;scroll-snap-align:start;border:1px solid var(--line);border-radius:var(--r-md);background:var(--card);box-shadow:var(--shadow);padding:12px;display:flex;flex-direction:column;gap:6px;text-align:left;font-family:var(--font);color:var(--ink)}
+.spc b{font-size:16px;line-height:1.35}
+.spc .spp{font-size:20px;font-weight:800;color:var(--redt)}
+.spimg{width:100%;aspect-ratio:4/3;border-radius:12px;background:var(--bg2);display:flex;align-items:center;justify-content:center;overflow:hidden;color:var(--mut)}
+.spimg img{width:100%;height:100%;object-fit:contain;background:#fff}
+.spimg.sm{flex:0 0 64px;width:64px;height:64px;aspect-ratio:auto}
+.spimg.big{aspect-ratio:auto;min-height:120px}.spimg.big img{height:auto}
+.splist{display:flex;flex-direction:column;gap:10px}
+.spr{font-family:var(--font);color:var(--ink);width:100%}
+.spr .row{gap:10px;align-items:center}
+
+/* 동선: 최근 다닌 동선·자주 가는 곳 횟수 */
+.rrb{border:0;background:none;padding:0;text-align:left;font:inherit;color:inherit;flex:1;min-width:0}
+.rrb span{font-size:14.5px}
+.chip .cnt{font-size:12px;font-weight:800;color:var(--redt)}
+
 </style>
 </head>
 <body>
@@ -313,7 +333,7 @@ header .who{margin-left:auto;font-size:14px;font-weight:600;color:var(--mut);tex
   <section id="pane-screen"></section>
   <nav id="nav" role="tablist" aria-label="화면">
     <button data-tab="today" aria-selected="true"><span class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span>홈</button>
-    <button data-tab="stock"><span class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></span>재고</button>
+    <button data-tab="stock"><span class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg><span class="nb" id="spBadge" hidden></span></span>특판·재고</button>
     <button data-tab="route"><span class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H16a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7.5"/></svg></span>동선</button>
     <button data-tab="portfolio"><span class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V7l6-4 6 4v14"/><path d="M15 11h6v10H3M8 9h2M8 13h2M8 17h2"/></svg></span>거래처</button>
     <button data-tab="more"><span class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></span>더보기</button>
@@ -428,7 +448,7 @@ const GPT_URL = "";
   const TAG_LABEL = { OLD: '매출 감소', DORMANT: '끊긴 거래처', NEW: '새 거래처', GROWTH: '더 팔 제품 있음', CORE: '꾸준히 주문' };
   const tagHtml = (t) => (t ? '<span class="tg ' + (TAG_CLASS[t] || '') + '">' + esc(TAG_LABEL[t] || t) + '</span>' : '');
   const scr = () => $('#pane-screen');
-  const SUB = { visit: 'route', area: 'route', proposal: 'portfolio', status: 'more', diagnosis: 'more', ship: 'more', record: 'today' };
+  const SUB = { visit: 'route', area: 'route', proposal: 'portfolio', status: 'more', diagnosis: 'more', ship: 'more', record: 'today', special: 'stock', kakao: 'more' };
   const svg = (d) => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
   const IC = {
     search: svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),
@@ -464,7 +484,7 @@ const GPT_URL = "";
   // 목록 줄은 눌러도 넘어가지 않고, 오른쪽 '브리핑' 버튼을 눌러야 방문 브리핑을 연다(불러오기가 길어 잘못 누르면 기다려야 하므로)
   const briefRow = (client, inner, tag, cls) => '<div class="row lk' + (cls || '') + '"><span>' + inner + '</span><span class="rowr">' + (tag || '') + '<button class="bt sm bo" data-go="visit" data-arg="' + esc(client) + '">브리핑</button></span></div>';
   const SCREEN_WAIT = { today: '오늘 일정 정리하는 중', route: '오늘 동선 준비하는 중', visit: '방문 브리핑 준비하는 중', record: '방문 기록 여는 중', proposal: '제안 자료 만드는 중', portfolio: '내 거래처 관리 상태 보는 중',
-    more: '메뉴 여는 중', area: '지역 거래처 고르는 중', status: '자료 상태 확인하는 중', diagnosis: '거래처 진단하는 중', stock: '재고 화면 여는 중', ship: '배송 조회 여는 중' };
+    more: '메뉴 여는 중', area: '지역 거래처 고르는 중', status: '자료 상태 확인하는 중', diagnosis: '거래처 진단하는 중', stock: '재고 화면 여는 중', ship: '배송 조회 여는 중', special: '특판 자세히 여는 중', kakao: '카톡 붙여넣기 여는 중' };
   const skel = (n, label) => '<div class="sk-wrap" role="status" aria-label="' + esc(label || '준비하는 중') + '"><i class="sk sk-h"></i>' + '<i class="sk sk-c"></i>'.repeat(n || 3) + waitHtml(label || '준비하는 중') + '</div>';
   function withLoading(fn, label) {
     return async function () {
@@ -476,6 +496,35 @@ const GPT_URL = "";
   const errCard = (e) => '<div class="cd"><span class="mu">' + esc(e) + '</span></div>';
   const cardLabel = (t, red) => '<span class="lb' + (red ? ' red' : '') + '">' + esc(t) + '</span>';
 
+  /* ---------- 특판(빨리 팔 제품): 홈 가로 카드·특판·재고 탭 목록·상세가 함께 쓴다 ---------- */
+  // 하단 탭 '특판·재고'의 숫자 배지(진행 중 특판 건수). 검증판처럼 배지가 없는 화면에서는 아무것도 하지 않는다
+  function spBadge(n) {
+    const el = document.getElementById('spBadge');
+    if (!el) return;
+    el.textContent = n > 9 ? '9+' : String(n || '');
+    el.hidden = !n;
+  }
+  const spDday = (x) => (x.endDays !== null && x.endDays !== undefined ? (x.endDays ? '마감 D-' + x.endDays : '오늘 마감') : x.expiryDays !== null && x.expiryDays !== undefined ? '유효기간 D-' + x.expiryDays : '소진 시까지');
+  const spTitle = (x) => (x.name + (x.spec && String(x.name).indexOf(x.spec) < 0 ? ' ' + x.spec : '')).trim();
+  // 포스터: 드라이브 파일을 서버가 읽어 준다(한 번 받은 그림은 이 화면을 여는 동안 기억)
+  const posterCache = {};
+  async function loadPosters(root) {
+    for (const el of $$('[data-poster]', root)) {
+      const id = el.dataset.poster;
+      if (!(id in posterCache)) {
+        const r = await safe('products', { special: id, image: 'Y' });
+        posterCache[id] = r.__error ? null : r.image;
+      }
+      if (posterCache[id] && el.isConnected) el.innerHTML = '<img src="' + esc(posterCache[id]) + '" alt="' + esc(el.dataset.alt || '특판 포스터') + '">';
+    }
+  }
+  const spPoster = (x, cls) => '<div class="' + cls + '"' + (x.hasImage ? ' data-poster="' + esc(x.id) + '" data-alt="' + esc(spTitle(x)) + ' 포스터"' : '') + '>' + IC.box + '</div>';
+  // 홈 맨 위 가로 카드: 포스터·특가·마감·남은 수량. 누르면 상세
+  const spStrip = (list) => '<div class="spstrip" role="list" aria-label="진행 중 특판">' + list.map((x) => '<button class="spc" role="listitem" data-sp="' + esc(x.id) + '">' + (x.hasImage ? spPoster(x, 'spimg') : '') +
+    '<span class="tg rd">' + esc(spDday(x)) + '</span><b>' + esc(spTitle(x)) + '</b><span class="spp">' + esc(x.priceText) + '</span>' +
+    '<span class="mu">' + (x.qty !== null && x.qty !== undefined ? esc(x.qty) + '개 남음' : esc(x.endText)) + (x.gift ? ' · ' + esc(x.gift) + ' 증정' : '') + '</span></button>').join('') + '</div>';
+  const spWire = (root) => { $$('[data-sp]', root).forEach((b) => { b.onclick = () => go('special', b.dataset.sp); }); loadPosters(root); };
+
   /* ---------- 1. 홈(출근 전): 재고 검색이 맨 위, 오늘 동선, 바로가기, 알림 ---------- */
   async function renderToday() {
     const b = S.prefetch || await safe('briefing', {}); // 로그인 응답에 함께 온 첫 화면은 한 번만 쓴다
@@ -484,13 +533,16 @@ const GPT_URL = "";
     const region = (b.mainRegion || '').split(' ').pop();
     const pf = b.performance || {};
     let h = '<div class="hello"><span class="mu">' + esc(b.date) + '</span><b class="hd">' + esc(S.rep.name) + ' 님,<br>' + (region ? '오늘은 ' + esc(region) + '입니다' : '오늘 일정을 정리했습니다') + '</b></div>';
+    spBadge(b.specialCount || 0);
+    if (b.specials && b.specials.length) h += '<div class="sphd">' + cardLabel('진행 중 특판 ' + (b.specialCount || b.specials.length), true) + '<button class="bt sm bo" data-go="stock">모두 보기</button></div>' + spStrip(b.specials);
     h += '<form class="search" id="hSearch" role="search">' + IC.search + '<input id="hQ" placeholder="재고 찾기 — 제품 이름" aria-label="재고 찾기" enterkeyhint="search"><button class="bt red">찾기</button></form>';
     h += '<div class="cd dark">' + cardLabel('오늘 동선', true) + '<b class="big">방문 ' + b.route.length + '곳</b><span class="mu2">' +
       esc(b.route.map((r) => (r.time ? r.time + ' ' : '') + shortName(r.client)).slice(0, 4).join(' → ') || '등록된 방문 없음 — 꼭 갈 곳을 고르면 순서를 짜 드립니다') +
       '</span><button class="bt red" data-go="route">' + IC.nav + '동선 짜기</button></div>';
     h += '<div class="quick"><button data-go="record"><span class="qi">' + IC.pen + '</span>방문 기록</button><button data-go="ship"><span class="qi">' + IC.truck + '</span>배송 조회</button>' +
       '<button data-go="area"><span class="qi">' + IC.pin + '</span>지역 리스트</button><button data-ask=""><span class="qi">' + IC.chat + '</span>알파에게</button></div>';
-    if (b.carry && b.carry.length) h += '<div class="cd">' + cardLabel('차에 꼭 실을 것') + b.carry.map((c) => '<span>' + (c.client ? esc(shortName(c.client)) + ' · ' : '') + esc(c.item) + '</span>').join('') + '</div>';
+    const carry = (b.carry || []).filter((c) => c.from !== '특판'); // 특판은 맨 위 카드로 보여 준다
+    if (carry.length) h += '<div class="cd">' + cardLabel('차에 꼭 실을 것') + carry.map((c) => '<span>' + (c.client ? esc(shortName(c.client)) + ' · ' : '') + esc(c.item) + '</span>').join('') + '</div>';
     if (b.alerts && b.alerts.length) {
       h += '<div class="cd">' + cardLabel('챙길 거래처 ' + b.alerts.length) + '<div class="list">' + b.alerts.map((a) => briefRow(a.client, esc(a.client) + '<br><span class="mu">' + esc(a.text) + '</span>', tagHtml(a.tag))).join('') + '</div></div>';
     }
@@ -506,6 +558,7 @@ const GPT_URL = "";
     h += '<p class="mu">' + esc('데이터 기준 ' + b.dataAsOf) + '</p>';
     screenShell(h);
     $('#hSearch').onsubmit = (e) => { e.preventDefault(); const v = $('#hQ').value.trim(); go('stock', v); };
+    spWire(scr());
     weeklyWire();
   }
 
@@ -565,12 +618,23 @@ const GPT_URL = "";
     (b.alerts || []).forEach((a) => { tags[a.client] = a.tag; });
     S.must = lsGet(mustKey(), S.must && S.must.length ? S.must : []);
     S.home = b.homeStart || null; // 기본 출발지(본사)
+    // 고르기 목록: 자주 가는 곳(최근 30일 방문 횟수)이 먼저, 그다음 오늘 일정·챙길 곳
     const pool = [];
+    const why = {};
+    (b.frequentClients || []).forEach((f) => { if (pool.indexOf(f.client) < 0) { pool.push(f.client); why[f.client] = f.count + '회'; } });
     b.route.concat(b.alerts || []).forEach((r) => { if (r.client && pool.indexOf(r.client) < 0) pool.push(r.client); });
+    const recent = b.recentRoutes || [];
     let h = '<b class="hd">오늘 동선</b><span class="sub">꼭 갈 곳을 고르면 실시간 교통으로 순서와 도착 시각을 짜고, 가는 길에 들를 곳을 추천합니다.</span>';
+    // 최근 다닌 동선(방문 기록 순서): 누르면 그 곳들이 꼭 갈 곳에 순서대로 들어간다(계산은 '다시 조회'를 눌러서)
+    if (recent.length) {
+      h += '<div class="cd">' + cardLabel('최근 다닌 동선') + '<div class="list">' + recent.map((r, i) => '<div class="row lk rr"><button class="rrb" data-rr="' + i + '"><b class="mono">' + esc(r.label) + '</b><br><span>' +
+        esc(r.stops.map((x) => (x.fromOffice ? '(사무실) ' : '') + shortName(x.client)).join(' → ')) + '</span></button>' + (r.stops.length >= 2 ? '<span class="rowr"><button class="bt sm bo" data-rck="' + i + '">점검</button></span>' : '') + '</div><span class="mu" id="rck' + i + '" hidden></span>').join('') +
+        '</div><span class="mu">날짜를 누르면 그 곳들이 꼭 갈 곳에 순서대로 들어갑니다. 점검은 다닌 순서와 추천 순서의 운전 시간을 비교합니다.</span></div>';
+    }
     h += '<div class="cd">' + cardLabel('오늘 꼭 갈 곳') + '<div class="picked" id="mPicked"></div>' +
       '<div class="btns2"><input id="mQ" placeholder="거래처 이름으로 추가" autocomplete="off"><button class="bt" id="mAdd" style="flex:0 0 auto">' + IC.plus + '추가</button></div><div class="sugg" id="mSug" hidden></div>' +
-      (pool.length ? '<span class="mu">오늘 일정·챙길 곳에서 고르기</span><div class="btns" id="mPool">' + pool.slice(0, 10).map((c) => '<button class="chip" data-c="' + esc(c) + '">' + esc(shortName(c)) + '</button>').join('') + '</div>' : '') +
+      (pool.length ? '<span class="mu">' + (Object.keys(why).length ? '자주 가는 곳(최근 30일 방문 횟수)·오늘 일정·챙길 곳에서 고르기' : '오늘 일정·챙길 곳에서 고르기') + '</span><div class="btns" id="mPool">' +
+        pool.slice(0, 12).map((c) => '<button class="chip" data-c="' + esc(c) + '"' + (why[c] ? ' title="자주 가는 곳 · ' + esc(why[c]) + '"' : '') + '>' + esc(shortName(c)) + (why[c] ? ' <span class="cnt">' + esc(why[c]) + '</span>' : '') + '</button>').join('') + '</div>' : '') +
       '<span class="mu">출발</span><div class="btns" id="mMode"><button class="chip" data-m="place">' + esc(S.home ? S.home.name : '본사') + '·다른 곳에서</button><button class="chip" data-m="site">현장에서 바로 출발</button></div>' +
       '<div id="mStartWrap"><div class="btns2"><input id="mStart" placeholder="출발지: 거래처·본사 이름이나 주소" autocomplete="off" value="' + esc(lsGet('alphaStart', '') || (S.home ? S.home.name : '')) + '"><button class="bt" id="mStartFind" style="flex:0 0 auto">' + IC.search + '주소 검색</button></div>' +
       '<div class="sugg" id="mStartSug" hidden></div><span class="mu" id="mStartAddr"></span>' +
@@ -602,6 +666,38 @@ const GPT_URL = "";
     };
     paint();
     $$('#mPool [data-c]').forEach((x) => { x.onclick = () => add(x.dataset.c); });
+    $$('[data-rr]').forEach((x) => {
+      x.onclick = () => {
+        const r = recent[+x.dataset.rr];
+        S.must = r.stops.map((z) => z.client).filter((c, i, a) => a.indexOf(c) === i).slice(0, 15);
+        lsSet(mustKey(), S.must);
+        if (r.viaOffice) { lsSet('alphaStartMode', 'place'); if (S.home) $('#mStart').value = S.home.name; mode(); }
+        paint();
+        routeStale();
+        toast(r.label + ' 다닌 곳 ' + S.must.length + '곳을 꼭 갈 곳에 넣었습니다. 동선 짜기를 눌러 주세요.');
+        $('#mPicked').scrollIntoView({ block: 'center' });
+      };
+    });
+    $$('[data-rck]').forEach((x) => {
+      x.onclick = async () => {
+        const i = +x.dataset.rck;
+        const r = recent[i];
+        const box = $('#rck' + i);
+        // 사무실에서 다시 나간 날: 사무실 출발 뒤 방문만 본사에서 출발한 것으로 본다
+        let k = -1;
+        r.stops.forEach((z, j) => { if (z.fromOffice) k = j; });
+        const stops = (k >= 0 ? r.stops.slice(k) : r.stops).map((z) => z.client).filter((c, j, a) => a.indexOf(c) === j).slice(0, 15);
+        box.hidden = false;
+        if (stops.length < 2 && k < 0) { box.textContent = '두 곳 이상 다닌 날만 점검할 수 있습니다.'; return; }
+        x.disabled = true;
+        box.textContent = '다닌 순서와 추천 순서를 계산하는 중…';
+        const res = await safe('visit_list', { must: stops.join('|'), start: k >= 0 ? '본사' : '', back: 'false', check: 'Y' });
+        x.disabled = false;
+        if (res.__error) { box.textContent = res.__error; return; }
+        box.textContent = res.check ? (k >= 0 ? '사무실 출발 뒤 ' + stops.length + '곳 기준: ' : '') + res.check.text + (res.check.savedMin >= 5 ? ' 추천 순서: ' + res.check.bestOrder.map(shortName).join(' → ') : '')
+          : (res.note || '실시간 교통 계산을 쓸 수 없어 점검하지 못했습니다.');
+      };
+    });
     $('#mAdd').onclick = () => add($('#mQ').value);
     let tm = null;
     $('#mQ').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); add($('#mQ').value); } };
@@ -1072,10 +1168,40 @@ const GPT_URL = "";
     ];
     h += '<span class="lb">알파에게 바로 묻기</span><div class="grid2">' + items.map((i) => '<button class="cd lk" data-ask="' + esc(i[1]) + '"><b>' + esc(i[0]) + '</b></button>').join('') + '</div>';
     h += '<div class="cd"><div class="list">' + row('data-go="status"', IC.grid, '데이터 상태', '들어온 자료와 켜진 기능') +
+      (isMgr() ? row('data-go="kakao"', IC.chat, '카톡 붙여넣기(본부장·관리자)', '단톡방 대화를 복사해 붙이면 방문 기록·특판으로') : '') +
       (isMgr() ? row('data-go="diagnosis"', IC.grid, '거래처 진단(본부장)', '사원별 관리 상태·담당 없는 거래처') : '') + '</div></div>';
     const admin = moreAdmin();
     if (admin.length) h += '<div class="cd">' + cardLabel('관리') + '<div class="btns2">' + admin.map((a) => '<button class="bt bo" data-go="' + esc(a[0]) + '">' + esc(a[1]) + '</button>').join('') + '</div></div>';
     screenShell(h);
+  }
+
+  /* ---------- 10-1. 카톡 붙여넣기(본부장·관리자): 단톡방 대화를 복사해 붙이면 방문 기록·특판 공지로 저장 ---------- */
+  function renderKakao() {
+    if (!isMgr()) return go('more');
+    let h = '<b class="hd">카톡 붙여넣기</b><span class="sub">단톡방 대화창에서 길게 눌러 복사한 글이나 \'대화 내보내기\' 글을 그대로 붙여 넣으세요. 같은 글을 여러 번 붙여도 한 번만 저장됩니다.</span>';
+    h += '<textarea id="kText" rows="10" placeholder="[홍길동] [오후 12:15] ○○치과&#10;원장님 상담 …"></textarea>';
+    h += '<label class="mu">날짜 줄이 없는 글의 날짜<input id="kDate" type="date" value="' + fmtDate_(now_(), 'yyyy-MM-dd') + '"></label>';
+    h += '<button class="bt red" id="kGo">반영</button><div id="kOut"></div>';
+    screenShell(h);
+    $('#kGo').onclick = async () => {
+      const text = $('#kText').value.trim();
+      if (!text) { toast('붙여 넣은 글이 없습니다.'); return; }
+      $('#kGo').disabled = true;
+      $('#kOut').innerHTML = '<div class="cd"><span class="mu">방문 기록으로 나누는 중…</span></div>';
+      try {
+        const r = await runOp('journal_create', { kakao: text, visitDate: $('#kDate').value });
+        const kv = (k, v) => '<div class="row"><span>' + esc(k) + '</span><b class="num">' + esc(v) + '</b></div>';
+        $('#kOut').innerHTML = '<div class="cd">' + cardLabel('반영 결과', true) + kv('새로 저장한 방문 기록', r.saved + '건') + (r.already ? kv('이미 있던 기록', r.already + '건') : '') +
+          Object.keys(r.byRep || {}).map((n) => kv(' · ' + n, r.byRep[n] + '건')).join('') +
+          (r.specialsSaved || r.specialsUpdated ? kv('특판(바로 보임)', r.specialsSaved + '건' + (r.specialsUpdated ? ' · 고침 ' + r.specialsUpdated + '건' : '')) : '') +
+          (r.specialsCheck ? kv('특판 확인 필요', r.specialsCheck + '건') : '') +
+          (r.unknownAuthors && r.unknownAuthors.length ? '<span class="note">누구인지 모르는 이름: ' + esc(r.unknownAuthors.map((x) => x.name + '(' + x.reports + '건)').join(', ')) + " — 설정 '카톡 이름 맞춤'에 넣은 뒤 다시 붙여 넣으세요.</span>" : '') +
+          (r.unmatchedClients && r.unmatchedClients.length ? '<span class="note">거래처 확인 필요: ' + esc(r.unmatchedClients.join(', ')) + '</span>' : '') +
+          '<span class="mu">' + esc(r.summary) + '</span></div>';
+      } catch (e) {
+        $('#kOut').innerHTML = errCard(e.message.replace(/^[A-Z_]+: /, ''));
+      } finally { $('#kGo').disabled = false; }
+    };
   }
 
   /* ---------- 8. 지역 방문 리스트(주간 지역 → 그 지역 거래처·방문할 곳) ---------- */
@@ -1103,11 +1229,13 @@ const GPT_URL = "";
     $$('[data-go]', $('#aOut')).forEach((b) => { b.onclick = () => go(b.dataset.go, b.dataset.arg); });
   }
 
-  /* ---------- 11. 재고 확인(조회만, 물류팀 전화 없이) — 하단 탭 '재고' ---------- */
+  /* ---------- 11. 특판·재고(조회만, 물류팀 전화 없이) — 하단 탭 '특판·재고': 특판 목록이 맨 위, 검색은 그 아래 ---------- */
   async function renderStock() {
     const q = String(S.arg || '').trim();
     const recent = lsGet('alphaStockRecent', []);
-    let h = '<b class="hd">재고 확인</b><span class="sub">제품 이름 일부만 넣어도 됩니다. 숫자는 조회만 되고 고칠 수 없습니다.</span>';
+    let h = '<b class="hd">특판·재고</b>';
+    if (!q) h += '<div id="spList" class="splist"></div>';
+    h += '<span class="sub">재고는 제품 이름 일부만 넣어도 찾습니다. 숫자는 조회만 되고 고칠 수 없습니다.</span>';
     h += '<div class="sticky"><form class="search" id="sForm" role="search">' + IC.search + '<input id="sQ" placeholder="예: 리뉴오스 1.0, 헤모스폰지" aria-label="제품 이름" enterkeyhint="search" value="' + esc(q) + '"><button class="bt red" id="sGo">찾기</button></form></div>';
     if (recent.length) h += '<div class="btns" id="sRecent">' + recent.map((r) => '<span class="rc"><button class="chip' + (r === q ? ' on' : '') + '" data-q="' + esc(r) + '">' + esc(r) + '</button><button class="rx" data-del="' + esc(r) + '" aria-label="' + esc(r) + ' 검색 기록 지우기">×</button></span>').join('') + '</div>';
     h += '<div id="sOut" style="display:flex;flex-direction:column;gap:12px"></div>';
@@ -1125,19 +1253,17 @@ const GPT_URL = "";
     });
     if (!q) {
       $('#sOut').innerHTML = '<div class="empty">' + IC.box + '<b>어떤 제품을 찾을까요?</b><span>이름 일부(예: 헤모, 1.0)로 찾으면 창고별 수량과 입고 예정까지 보여 드립니다.</span></div>';
-      if (!('ontouchstart' in window)) $('#sQ').focus();
-      // 기본 화면: 진행 중 특판(빨리 팔 제품). 없거나 못 읽으면 검색 안내 그대로
-      const out = $('#sOut');
+      // 맨 위: 진행 중 특판(빨리 팔 제품). 없거나 못 읽으면 검색 안내만
+      const box = $('#spList');
       const sp = await safe('products', {});
-      if (sp.__error || !sp.specials || !sp.specials.length || !out.isConnected) return;
-      out.innerHTML = '<b class="hd">지금 빨리 팔 제품</b>' + sp.specials.map((x) => '<div class="cd stk"><div class="row"><span class="nm">' + esc(x.name) + (x.spec ? '<br><span class="sp">' + esc(x.spec) + '</span>' : '') + '</span>' +
-        (x.expiryText ? '<span class="tg' + (x.expiryDays <= 90 ? ' rd' : '') + '">D-' + esc(x.expiryDays) + '</span>' : '') + '</div>' +
-        '<div class="row"><b>특판가 ' + esc(x.priceText) + '</b>' + (x.listPriceText ? '<span class="mu">정상가 ' + esc(x.listPriceText) + (x.discountPct ? ' · ' + esc(x.discountPct) + '% 낮음' : '') + '</span>' : '') + '</div>' +
-        (x.expiryText ? '<span class="asof">유효기간 ' + esc(x.expiryText) + '</span>' : '') +
-        '<span class="mu">' + (x.qty !== null ? '특판 수량 ' + esc(x.qty) + '개 · ' : '') + esc(x.endText) + ' · 지금 재고 ' + esc(x.stockText) + '</span>' +
-        (x.note ? '<span class="note">' + esc(x.note) + '</span>' : '') +
-        '<button class="bt sm bo" data-q="' + esc((x.name + ' ' + x.spec).trim()) + '">재고 자세히</button></div>').join('');
-      $$('[data-q]', out).forEach((b) => { b.onclick = () => go('stock', b.dataset.q); });
+      if (!box.isConnected) return;
+      if (sp.__error || !sp.specials || !sp.specials.length) { if (!sp.__error) spBadge(0); box.hidden = true; return; }
+      spBadge(sp.specials.length);
+      box.innerHTML = cardLabel('진행 중 특판 ' + sp.specials.length, true) + sp.specials.map((x) => '<button class="cd stk spr" data-sp="' + esc(x.id) + '"><div class="row">' + spPoster(x, 'spimg sm') +
+        '<span class="nm">' + esc(spTitle(x)) + (x.gift ? '<br><span class="sp">' + esc(x.gift) + ' 증정</span>' : '') + '</span><span class="tg rd">' + esc(spDday(x)) + '</span></div>' +
+        '<div class="row"><b>' + (x.audience === '업체' ? '업체 공급가 ' + esc(x.partnerPriceText || x.priceText) : '치과 특가 ' + esc(x.priceText)) + '</b>' + (x.listPriceText && x.discountPct ? '<span class="mu">정상가 ' + esc(x.listPriceText) + ' · ' + esc(x.discountPct) + '% 낮음</span>' : '') + '</div>' +
+        '<span class="mu">' + (x.qty !== null ? esc(x.qty) + '개 한정 · ' : '') + esc(x.endText) + ' · 지금 재고 ' + esc(x.stockText) + '</span><span class="mu">눌러서 조건·카톡 안내문·주문 요청 ›</span></button>').join('');
+      spWire(box);
       return;
     }
     lsSet('alphaStockRecent', [q].concat(recent.filter((r) => r !== q)).slice(0, 6));
@@ -1168,6 +1294,49 @@ const GPT_URL = "";
     if (r.fuzzy) $('#sOut').insertAdjacentHTML('afterbegin', '<span class="note">' + esc(r.message) + '</span>');
   }
 
+  /* ---------- 11-1. 특판 상세: 포스터·조건·파트너 공급가·재고 → 카톡 안내문 복사, 주문 요청, 권할 거래처 ---------- */
+  async function renderSpecial() {
+    const id = S.arg;
+    if (!id) return go('stock');
+    const x = await safe('products', { special: id });
+    if (x.__error) return screenShell(errCard(x.__error) + '<button class="bt bo wide" data-go="stock">특판 목록으로</button>');
+    const kv = (k, v) => (v ? '<div class="row"><span class="mu">' + esc(k) + '</span><b class="r">' + esc(v) + '</b></div>' : '');
+    let h = '<div class="row"><span class="tg rd">' + esc(spDday(x)) + '</span><span class="mu">' + esc(x.kind || '특판') + ' · 대상 ' + esc(x.audience) + '</span></div><b class="hd">' + esc(spTitle(x)) + '</b>';
+    if (x.hasImage) h += spPoster(x, 'spimg big');
+    h += '<div class="cd">' + cardLabel('조건', true) + kv('구성·증정', x.gift ? spTitle(x) + ' + ' + x.gift : '') + kv('치과 특가', x.audience === '업체' ? '' : x.priceText) +
+      kv('정상가', x.listPriceText ? x.listPriceText + (x.discountPct ? ' (' + x.discountPct + '% 낮음)' : '') : '') +
+      kv('파트너(업체) 공급가', x.partnerPriceText) + kv('수량 할인', x.tiers) + kv('한정 수량', x.qty !== null ? x.qty + '개' : '') + kv('기간', x.endText) + kv('유효기간', x.expiryText) +
+      kv('지금 재고', x.stockText) + (x.partnerPriceText ? '<span class="mu">파트너 공급가는 업체용입니다. 치과에는 알리지 않습니다.</span>' : '') + '</div>';
+    if (x.note) h += '<div class="cd">' + cardLabel('조건 원문') + '<span class="note">' + esc(x.note) + '</span></div>';
+    if (x.audience !== '업체') {
+      h += '<div class="cd">' + cardLabel('치과에 보낼 카톡 안내문') + '<div class="kt"><div class="kb">' + esc(x.kakaoText).replace(/\n/g, '<br>') + '</div></div>' +
+        '<button class="bt bo" id="spCopy">안내문 복사</button>' + (x.hasImage ? '<span class="mu">포스터는 그림을 길게 눌러 저장한 뒤 함께 보내 주세요.</span>' : '') + '</div>';
+    } else if (x.message) h += errCard(x.message);
+    h += '<div class="cd">' + cardLabel('주문 요청 넣기') + '<input id="spClient" placeholder="거래처 이름" autocomplete="off"><div class="btns2"><input id="spQty" type="number" min="1" value="1" aria-label="수량"><button class="bt red" id="spOrder">주문 요청</button></div>' +
+      '<span class="mu">' + esc(x.orderName + (x.orderSpec ? ' ' + x.orderSpec : '')) + ' · 특가 ' + esc(x.priceText) + '로 사무실에 접수합니다. 출고·납기는 사무실 확인 뒤 정해집니다.</span><div id="spOut"></div></div>';
+    h += '<div class="cd">' + cardLabel('권할 거래처') + (x.targets.length ? '<div class="list">' + x.targets.map((t) => '<div class="row lk"><span>' + esc(t.client) + '<br><span class="mu">' + esc(t.reason) + '</span></span><span class="rowr"><button class="bt sm bo" data-pick="' + esc(t.client) + '">주문에 넣기</button><button class="bt sm bo" data-go="visit" data-arg="' + esc(t.client) + '">브리핑</button></span></div>').join('') + '</div>' : '') +
+      '<span class="mu">' + esc(x.targetNote) + '</span></div>';
+    screenShell(h);
+    loadPosters(scr());
+    if ($('#spCopy')) {
+      $('#spCopy').onclick = async () => {
+        try { await navigator.clipboard.writeText(x.kakaoText); toast('안내문을 복사했습니다. 카톡에 붙여 넣으세요.'); } catch { toast('복사가 막혀 있습니다. 안내문을 길게 눌러 복사하세요.'); }
+      };
+    }
+    $$('[data-pick]').forEach((b) => { b.onclick = () => { $('#spClient').value = b.dataset.pick; $('#spClient').scrollIntoView({ block: 'center' }); }; });
+    $('#spOrder').onclick = async () => {
+      const client = $('#spClient').value.trim();
+      const qty = Number($('#spQty').value);
+      if (!client || !(qty > 0)) { toast('거래처와 수량을 넣어 주세요.'); return; }
+      $('#spOrder').disabled = true;
+      try {
+        const r = await runOp('order_create', { client: client, items: [{ product: x.orderName, spec: x.orderSpec, qty: qty }], memo: '특판 ' + spTitle(x) + ' 특가 ' + x.priceText + ' (' + x.id + ')' });
+        if (r.needChoice) { $('#spOut').innerHTML = '<span class="mu">어느 거래처인지: ' + esc(r.candidates.join(', ')) + '</span>'; return; }
+        if (r.needSpec) { $('#spOut').innerHTML = '<span class="mu">' + esc(r.message) + '</span>'; return; }
+        $('#spOut').innerHTML = '<span class="tg gn">접수됨</span><span class="mu">' + esc([r.message, (r.warnings || []).join(' '), r.note].filter(Boolean).join(' ')) + '</span>';
+      } catch (e) { toast(e.message.replace(/^[A-Z_]+: /, '')); } finally { $('#spOrder').disabled = false; }
+    };
+  }
   /* ---------- 12. 배송·송장 조회 ---------- */
   async function renderShip() {
     const q = S.arg || '';
@@ -1217,7 +1386,7 @@ const GPT_URL = "";
     screenShell(h);
   }
 
-  const SCREENS_RAW = { today: renderToday, route: renderRoute, visit: renderVisit, record: renderRecord, proposal: renderProposal, portfolio: renderPortfolio, more: renderMore, area: renderArea, status: renderStatus, diagnosis: renderDiagnosis, stock: renderStock, ship: renderShip };
+  const SCREENS_RAW = { today: renderToday, route: renderRoute, visit: renderVisit, record: renderRecord, proposal: renderProposal, portfolio: renderPortfolio, more: renderMore, area: renderArea, status: renderStatus, diagnosis: renderDiagnosis, stock: renderStock, ship: renderShip, special: renderSpecial, kakao: renderKakao };
   const SCREENS = {};
   Object.keys(SCREENS_RAW).forEach((k) => { SCREENS[k] = withLoading(SCREENS_RAW[k], SCREEN_WAIT[k]); });
 
