@@ -306,6 +306,7 @@ header .who{margin-left:auto;font-size:14px;font-weight:600;color:var(--mut);tex
 .stale .wave{transform:scale(.8)}
 .stale .lnk{font-size:13px;text-decoration:underline}
 .mu.sm{font-size:13.5px}
+.tg.spt{border:0;cursor:pointer;font-family:var(--font)}
 
 </style>
 </head>
@@ -1394,7 +1395,11 @@ const GPT_URL = "";
         const r = await runOp('order_create', { client: client, items: [{ product: x.orderName, spec: x.orderSpec, qty: qty }], memo: '특판 ' + spTitle(x) + ' 특가 ' + x.priceText + ' (' + x.id + ')' });
         if (r.needChoice) { $('#spOut').innerHTML = '<span class="mu">어느 거래처인지: ' + esc(r.candidates.join(', ')) + '</span>'; return; }
         if (r.needSpec) { $('#spOut').innerHTML = '<span class="mu">' + esc(r.message) + '</span>'; return; }
-        $('#spOut').innerHTML = '<span class="tg gn">접수됨</span><span class="mu">' + esc([r.message, (r.warnings || []).join(' '), r.note].filter(Boolean).join(' ')) + '</span>';
+        // 주문 확인: 품목 줄마다 진행 중 특판이 걸렸으면 옆에 작은 '특판' 표시 하나(누르면 특판 상세). 특판가는 자동 적용되지 않으므로 확인 문구(warnings)를 함께 보여 준다
+        $('#spOut').innerHTML = '<span class="tg gn">접수됨</span><div class="list">' + (r.items || []).map((o) => '<div class="row"><span>' + esc((o.product + ' ' + o.spec).trim() + ' ' + o.qty + '개') + '</span>' +
+          (o.specialId ? '<button class="tg spt" data-sp="' + esc(o.specialId) + '" aria-label="진행 중 특판 자세히">특판</button>' : '') + '</div>').join('') + '</div>' +
+          '<span class="mu">' + esc([r.message, (r.warnings || []).join(' '), r.note].filter(Boolean).join(' ')) + '</span>';
+        $$('#spOut [data-sp]').forEach((t) => { t.onclick = () => go('special', t.dataset.sp); });
       } catch (e) { toast(e.message.replace(/^[A-Z_]+: /, '')); } finally { $('#spOrder').disabled = false; }
     };
   }
