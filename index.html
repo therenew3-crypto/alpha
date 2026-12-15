@@ -69,7 +69,7 @@ header .who{margin-left:auto;font-size:14px;font-weight:600;color:var(--mut);tex
 #nav button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0 5px;min-height:58px;font-size:12px;font-weight:700;color:var(--mut);border-radius:18px}
 #nav button .pill{width:52px;height:30px;border-radius:15px;display:flex;align-items:center;justify-content:center;transition:background .2s}
 #nav button svg{width:23px;height:23px}
-#nav button .pill{position:relative}#nav .nb{position:absolute;top:-4px;right:4px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;font-weight:800;line-height:18px;text-align:center}
+#nav button .pill{position:relative}#nav .nb{position:absolute;top:-2px;right:2px;min-width:15px;height:15px;padding:0 4px;border-radius:8px;background:var(--bg2,#EEF0F3);color:var(--mut,#6B7280);font-size:10px;font-weight:700;line-height:15px;text-align:center}
 #nav button[aria-selected=true]{color:var(--ink)}
 #nav button[aria-selected=true] .pill{background:var(--redbg);color:var(--redt)}
 #nav button:focus-visible{outline:2.5px solid var(--acc);outline-offset:-2px}
@@ -286,19 +286,15 @@ header .who{margin-left:auto;font-size:14px;font-weight:600;color:var(--mut);tex
 .exitov{position:fixed;inset:0;z-index:60;background:rgba(5,10,20,.55);display:flex;align-items:center;justify-content:center;padding:24px}
 .exitbox{width:100%;max-width:340px;background:var(--card);color:var(--ink);border-radius:var(--r-md);padding:22px 20px 18px;display:flex;flex-direction:column;gap:18px;font-family:var(--font);font-size:18px}
 
-/* 특판(빨리 팔 제품): 홈 맨 위 가로 카드, 특판·재고 탭 목록, 상세 포스터 */
-.sphd{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.spstrip{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 6px;margin:0 -2px}
-.spc{flex:0 0 72%;max-width:260px;scroll-snap-align:start;border:1px solid var(--line);border-radius:var(--r-md);background:var(--card);box-shadow:var(--shadow);padding:12px;display:flex;flex-direction:column;gap:6px;text-align:left;font-family:var(--font);color:var(--ink)}
-.spc b{font-size:16px;line-height:1.35}
-.spc .spp{font-size:20px;font-weight:800;color:var(--redt)}
+/* 특판(빨리 팔 제품): 홈·특판·재고 탭은 한 줄 목록, 포스터는 상세에서만 */
+.spl{font-family:var(--font);color:var(--ink);gap:10px}
+.spl .nm{flex:1;min-width:0;text-align:left}
+.spl .rowr{display:flex;flex-direction:column;align-items:flex-end;gap:0;flex:none}
+.spl .rowr .mu{font-size:13px}
+.lnk{border:0;background:none;padding:0;font:inherit;font-size:14px;font-weight:700;color:var(--mut);cursor:pointer}
 .spimg{width:100%;aspect-ratio:4/3;border-radius:12px;background:var(--bg2);display:flex;align-items:center;justify-content:center;overflow:hidden;color:var(--mut)}
 .spimg img{width:100%;height:100%;object-fit:contain;background:#fff}
-.spimg.sm{flex:0 0 64px;width:64px;height:64px;aspect-ratio:auto}
 .spimg.big{aspect-ratio:auto;min-height:120px}.spimg.big img{height:auto}
-.splist{display:flex;flex-direction:column;gap:10px}
-.spr{font-family:var(--font);color:var(--ink);width:100%}
-.spr .row{gap:10px;align-items:center}
 
 /* 동선: 최근 다닌 동선·자주 가는 곳 횟수 */
 .rrb{border:0;background:none;padding:0;text-align:left;font:inherit;color:inherit;flex:1;min-width:0}
@@ -308,7 +304,8 @@ header .who{margin-left:auto;font-size:14px;font-weight:600;color:var(--mut);tex
 /* 직전 결과 먼저 보여 주기: 맨 위 작은 글씨 '○분 전 자료, 새로 불러오는 중' */
 .stale{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mut)}
 .stale .wave{transform:scale(.8)}
-.stale .lnk{border:0;background:none;padding:0;font:inherit;font-weight:700;color:var(--redt);text-decoration:underline;cursor:pointer}
+.stale .lnk{font-size:13px;text-decoration:underline}
+.mu.sm{font-size:13.5px}
 
 </style>
 </head>
@@ -560,9 +557,8 @@ const GPT_URL = "";
   }
   const spDday = (x) => (x.endDays !== null && x.endDays !== undefined ? (x.endDays ? '마감 D-' + x.endDays : '오늘 마감') : x.expiryDays !== null && x.expiryDays !== undefined ? '유효기간 D-' + x.expiryDays : '소진 시까지');
   const spTitle = (x) => (x.name + (x.spec && String(x.name).indexOf(x.spec) < 0 ? ' ' + x.spec : '')).trim();
-  // 포스터: 드라이브 파일을 서버가 읽어 준다(한 번 받은 그림은 이 화면을 여는 동안 기억)
+  // 포스터: 드라이브 파일을 서버가 읽어 준다(상세 화면에서만 보인다). 한 번 받은 그림은 이 화면을 여는 동안 기억
   const posterCache = {};
-  // 포스터 여러 장은 한꺼번에 요청한다(한 장씩 기다리지 않게). 같은 특판은 한 번만 받는다
   async function loadPosters(root) {
     const els = $$('[data-poster]', root);
     const ids = els.map((el) => el.dataset.poster).filter((id, i, a) => a.indexOf(id) === i && !(id in posterCache));
@@ -574,10 +570,9 @@ const GPT_URL = "";
     });
   }
   const spPoster = (x, cls) => '<div class="' + cls + '"' + (x.hasImage ? ' data-poster="' + esc(x.id) + '" data-alt="' + esc(spTitle(x)) + ' 포스터"' : '') + '>' + IC.box + '</div>';
-  // 홈 맨 위 가로 카드: 포스터·특가·마감·남은 수량. 누르면 상세
-  const spStrip = (list) => '<div class="spstrip" role="list" aria-label="진행 중 특판">' + list.map((x) => '<button class="spc" role="listitem" data-sp="' + esc(x.id) + '">' + (x.hasImage ? spPoster(x, 'spimg') : '') +
-    '<span class="tg rd">' + esc(spDday(x)) + '</span><b>' + esc(spTitle(x)) + '</b><span class="spp">' + esc(x.priceText) + '</span>' +
-    '<span class="mu">' + (x.qty !== null && x.qty !== undefined ? esc(x.qty) + '개 남음' : esc(x.endText)) + (x.gift ? ' · ' + esc(x.gift) + ' 증정' : '') + '</span></button>').join('') + '</div>';
+  // 홈·특판·재고 탭의 특판 목록(이슈 #14): 한 줄에 품명·특가·마감만, 누르면 상세(포스터·조건·카톡 안내문·주문·권할 거래처)
+  const spHead = (n, more) => '<div class="row">' + cardLabel('진행 중 특판 ' + n) + (more ? '<button class="lnk" data-go="stock">전체 보기 ›</button>' : '') + '</div>';
+  const spRows = (list) => '<div class="list">' + list.map((x) => '<button class="row lk spl" data-sp="' + esc(x.id) + '"><span class="nm">' + esc(spTitle(x)) + '</span><span class="rowr"><b class="num">' + esc(x.priceText) + '</b><span class="mu">' + esc(spDday(x)) + '</span></span></button>').join('') + '</div>';
   const spWire = (root) => { $$('[data-sp]', root).forEach((b) => { b.onclick = () => go('special', b.dataset.sp); }); loadPosters(root); };
 
   /* ---------- 1. 홈(출근 전): 재고 검색이 맨 위, 오늘 동선, 바로가기, 알림 ---------- */
@@ -593,19 +588,19 @@ const GPT_URL = "";
     const pf = b.performance || {};
     let h = '<div class="hello"><span class="mu">' + esc(b.date) + '</span><b class="hd">' + esc(S.rep.name) + ' 님,<br>' + (region ? '오늘은 ' + esc(region) + '입니다' : '오늘 일정을 정리했습니다') + '</b></div>';
     spBadge(b.specialCount || 0);
-    if (b.specials && b.specials.length) h += '<div class="sphd">' + cardLabel('진행 중 특판 ' + (b.specialCount || b.specials.length), true) + '<button class="bt sm bo" data-go="stock">모두 보기</button></div>' + spStrip(b.specials);
-    h += '<form class="search" id="hSearch" role="search">' + IC.search + '<input id="hQ" placeholder="재고 찾기 — 제품 이름" aria-label="재고 찾기" enterkeyhint="search"><button class="bt red">찾기</button></form>';
+    // 순서(이슈 #14): 오늘 동선 → 챙길 거래처 → 진행 중 특판(간단한 목록) → 그 밖의 카드. 재고 검색은 특판·재고 탭에서만
     h += '<div class="cd dark">' + cardLabel('오늘 동선', true) + '<b class="big">방문 ' + b.route.length + '곳</b><span class="mu2">' +
       esc(b.route.map((r) => (r.time ? r.time + ' ' : '') + shortName(r.client)).slice(0, 4).join(' → ') || '등록된 방문 없음 — 꼭 갈 곳을 고르면 순서를 짜 드립니다') +
       '</span><button class="bt red" data-go="route">' + IC.nav + '동선 짜기</button></div>';
-    h += '<div class="quick"><button data-go="record"><span class="qi">' + IC.pen + '</span>방문 기록</button><button data-go="ship"><span class="qi">' + IC.truck + '</span>배송 조회</button>' +
-      '<button data-go="area"><span class="qi">' + IC.pin + '</span>지역 리스트</button><button data-ask=""><span class="qi">' + IC.chat + '</span>알파에게</button></div>';
-    const carry = (b.carry || []).filter((c) => c.from !== '특판'); // 특판은 맨 위 카드로 보여 준다
-    if (carry.length) h += '<div class="cd">' + cardLabel('차에 꼭 실을 것') + carry.map((c) => '<span>' + (c.client ? esc(shortName(c.client)) + ' · ' : '') + esc(c.item) + '</span>').join('') + '</div>';
     if (b.alerts && b.alerts.length) {
       h += '<div class="cd">' + cardLabel('챙길 거래처 ' + b.alerts.length) + '<div class="list">' + b.alerts.map((a) => briefRow(a.client, esc(a.client) + '<br><span class="mu">' + esc(a.text) + '</span>', tagHtml(a.tag))).join('') + '</div></div>';
     }
-    if (b.receivableAlerts && b.receivableAlerts.length) h += '<div class="cd red">' + cardLabel('먼저 챙길 미수', true) + b.receivableAlerts.map((r) => '<div class="row"><span>' + esc(r.client) + '<br><span class="mu">' + esc(r.daysSincePaid) + '일째</span></span><b class="num">' + esc(r.amountText) + '</b></div>').join('') + '</div>';
+    if (b.specials && b.specials.length) h += '<div class="cd">' + spHead(b.specialCount || b.specials.length, true) + spRows(b.specials.slice(0, 3)) + '</div>';
+    h += '<div class="quick"><button data-go="record"><span class="qi">' + IC.pen + '</span>방문 기록</button><button data-go="ship"><span class="qi">' + IC.truck + '</span>배송 조회</button>' +
+      '<button data-go="area"><span class="qi">' + IC.pin + '</span>지역 리스트</button><button data-ask=""><span class="qi">' + IC.chat + '</span>알파에게</button></div>';
+    const carry = (b.carry || []).filter((c) => c.from !== '특판'); // 예전 서버 응답에 섞여 올 수 있는 특판 줄은 뺀다
+    if (carry.length) h += '<div class="cd">' + cardLabel('차에 꼭 실을 것') + carry.map((c) => '<span>' + (c.client ? esc(shortName(c.client)) + ' · ' : '') + esc(c.item) + '</span>').join('') + '</div>';
+    if (b.receivableAlerts && b.receivableAlerts.length) h += '<div class="cd">' + cardLabel('먼저 챙길 미수') + b.receivableAlerts.map((r) => '<div class="row"><span>' + esc(r.client) + '<br><span class="mu">' + esc(r.daysSincePaid) + '일째</span></span><b class="num">' + esc(r.amountText) + '</b></div>').join('') + '</div>';
     if (pf.achievementPct !== undefined || pf.monthText) {
       const pct = Math.max(0, Math.min(100, Number(pf.achievementPct) || 0));
       h += '<div class="cd"><div class="row">' + cardLabel('이번 달 목표') + '<b class="num">' + (pf.achievementPct !== undefined ? esc(pf.achievementPct) + '%' : '') + '</b></div><div class="bar"><div style="width:' + pct + '%"></div></div><span class="mu">' +
@@ -616,7 +611,6 @@ const GPT_URL = "";
     if (b.weeklyFocus && b.weeklyFocus.length) h += '<div class="cd">' + cardLabel('이번 주 방향') + '<div class="wf">' + b.weeklyFocus.map(weeklyItem).join('') + '</div><span class="mu">항목을 누르면 할 일과 바로가기가 나옵니다.</span></div>';
     h += '<p class="mu">' + esc('데이터 기준 ' + b.dataAsOf) + '</p>';
     screenShell(h);
-    $('#hSearch').onsubmit = (e) => { e.preventDefault(); const v = $('#hQ').value.trim(); go('stock', v); };
     spWire(scr());
     weeklyWire();
   }
@@ -683,12 +677,12 @@ const GPT_URL = "";
     (b.frequentClients || []).forEach((f) => { if (pool.indexOf(f.client) < 0) { pool.push(f.client); why[f.client] = f.count + '회'; } });
     b.route.concat(b.alerts || []).forEach((r) => { if (r.client && pool.indexOf(r.client) < 0) pool.push(r.client); });
     const recent = b.recentRoutes || [];
-    let h = '<b class="hd">오늘 동선</b><span class="sub">꼭 갈 곳을 고르면 실시간 교통으로 순서와 도착 시각을 짜고, 가는 길에 들를 곳을 추천합니다.</span>';
+    let h = '<b class="hd">오늘 동선</b>';
     // 최근 다닌 동선(방문 기록 순서): 누르면 그 곳들이 꼭 갈 곳에 순서대로 들어간다(계산은 '다시 조회'를 눌러서)
     if (recent.length) {
       h += '<div class="cd">' + cardLabel('최근 다닌 동선') + '<div class="list">' + recent.map((r, i) => '<div class="row lk rr"><button class="rrb" data-rr="' + i + '"><b class="mono">' + esc(r.label) + '</b><br><span>' +
         esc(r.stops.map((x) => (x.fromOffice ? '(사무실) ' : '') + shortName(x.client)).join(' → ')) + '</span></button>' + (r.stops.length >= 2 ? '<span class="rowr"><button class="bt sm bo" data-rck="' + i + '">점검</button></span>' : '') + '</div><span class="mu" id="rck' + i + '" hidden></span>').join('') +
-        '</div><span class="mu">날짜를 누르면 그 곳들이 꼭 갈 곳에 순서대로 들어갑니다. 점검은 다닌 순서와 추천 순서의 운전 시간을 비교합니다.</span></div>';
+        '</div><span class="mu sm">날짜를 누르면 꼭 갈 곳에 넣고, 점검은 추천 순서와 운전 시간을 비교합니다.</span></div>';
     }
     h += '<div class="cd">' + cardLabel('오늘 꼭 갈 곳') + '<div class="picked" id="mPicked"></div>' +
       '<div class="btns2"><input id="mQ" placeholder="거래처 이름으로 추가" autocomplete="off"><button class="bt" id="mAdd" style="flex:0 0 auto">' + IC.plus + '추가</button></div><div class="sugg" id="mSug" hidden></div>' +
@@ -1292,28 +1286,27 @@ const GPT_URL = "";
     $$('[data-go]', $('#aOut')).forEach((b) => { b.onclick = () => go(b.dataset.go, b.dataset.arg); });
   }
 
-  // 특판·재고 탭 맨 위: 진행 중 특판(빨리 팔 제품). 없거나 못 읽으면 검색 안내만
+  // 특판·재고 탭: 검색창 아래 진행 중 특판 목록(한 줄에 품명·특가·마감). 없으면 검색 안내만
   function paintSpecialList(box, sp) {
     if (!box.isConnected) return;
-    if (sp.__error || !sp.specials || !sp.specials.length) { if (!sp.__error) spBadge(0); box.hidden = true; return; }
+    const none = sp.__error || !sp.specials || !sp.specials.length;
+    if (!sp.__error) spBadge(none ? 0 : sp.specials.length);
+    const empty = $('#sEmpty');
+    if (empty) empty.hidden = !none;
+    if (none) { box.hidden = true; return; }
     box.hidden = false;
-    spBadge(sp.specials.length);
-    box.innerHTML = cardLabel('진행 중 특판 ' + sp.specials.length, true) + sp.specials.map((x) => '<button class="cd stk spr" data-sp="' + esc(x.id) + '"><div class="row">' + spPoster(x, 'spimg sm') +
-      '<span class="nm">' + esc(spTitle(x)) + (x.gift ? '<br><span class="sp">' + esc(x.gift) + ' 증정</span>' : '') + '</span><span class="tg rd">' + esc(spDday(x)) + '</span></div>' +
-      '<div class="row"><b>' + (x.audience === '업체' ? '업체 공급가 ' + esc(x.partnerPriceText || x.priceText) : '치과 특가 ' + esc(x.priceText)) + '</b>' + (x.listPriceText && x.discountPct ? '<span class="mu">정상가 ' + esc(x.listPriceText) + ' · ' + esc(x.discountPct) + '% 낮음</span>' : '') + '</div>' +
-      '<span class="mu">' + (x.qty !== null ? esc(x.qty) + '개 한정 · ' : '') + esc(x.endText) + ' · 지금 재고 ' + esc(x.stockText) + '</span><span class="mu">눌러서 조건·카톡 안내문·주문 요청 ›</span></button>').join('');
+    box.innerHTML = spHead(sp.specials.length) + spRows(sp.specials);
     spWire(box);
   }
 
-  /* ---------- 11. 특판·재고(조회만, 물류팀 전화 없이) — 하단 탭 '특판·재고': 특판 목록이 맨 위, 검색은 그 아래 ---------- */
+  /* ---------- 11. 특판·재고(조회만, 물류팀 전화 없이) — 하단 탭 '특판·재고': 검색창 → 진행 중 특판 목록 → 검색 결과(이슈 #14) ---------- */
   async function renderStock() {
     const q = String(S.arg || '').trim();
     const recent = lsGet('alphaStockRecent', []);
     let h = '<b class="hd">특판·재고</b>';
-    if (!q) h += '<div id="spList" class="splist"></div>';
-    h += '<span class="sub">재고는 제품 이름 일부만 넣어도 찾습니다. 숫자는 조회만 되고 고칠 수 없습니다.</span>';
-    h += '<div class="sticky"><form class="search" id="sForm" role="search">' + IC.search + '<input id="sQ" placeholder="예: 리뉴오스 1.0, 헤모스폰지" aria-label="제품 이름" enterkeyhint="search" value="' + esc(q) + '"><button class="bt red" id="sGo">찾기</button></form></div>';
+    h += '<div class="sticky"><form class="search" id="sForm" role="search">' + IC.search + '<input id="sQ" placeholder="제품 이름 일부(예: 리뉴오스 1.0)" aria-label="제품 이름" enterkeyhint="search" value="' + esc(q) + '"><button class="bt red" id="sGo">찾기</button></form></div>';
     if (recent.length) h += '<div class="btns" id="sRecent">' + recent.map((r) => '<span class="rc"><button class="chip' + (r === q ? ' on' : '') + '" data-q="' + esc(r) + '">' + esc(r) + '</button><button class="rx" data-del="' + esc(r) + '" aria-label="' + esc(r) + ' 검색 기록 지우기">×</button></span>').join('') + '</div>';
+    if (!q) h += '<div id="spList" class="cd" hidden></div>';
     h += '<div id="sOut" style="display:flex;flex-direction:column;gap:12px"></div>';
     screenShell(h);
     const run = () => { const v = $('#sQ').value.trim(); if (v) go('stock', v); };
@@ -1328,8 +1321,8 @@ const GPT_URL = "";
       };
     });
     if (!q) {
-      $('#sOut').innerHTML = '<div class="empty">' + IC.box + '<b>어떤 제품을 찾을까요?</b><span>이름 일부(예: 헤모, 1.0)로 찾으면 창고별 수량과 입고 예정까지 보여 드립니다.</span></div>';
-      // 맨 위: 진행 중 특판(빨리 팔 제품). 없거나 못 읽으면 검색 안내만
+      $('#sOut').innerHTML = '<div class="empty" id="sEmpty" hidden>' + IC.box + '<b>어떤 제품을 찾을까요?</b><span>이름 일부(예: 헤모, 1.0)로 찾으면 창고별 수량과 입고 예정까지 보여 드립니다. 숫자는 조회만 됩니다.</span></div>';
+      // 검색창 아래: 진행 중 특판(빨리 팔 제품). 없거나 못 읽으면 검색 안내만
       const box = $('#spList');
       await lastFirst('products', {}, (sp) => paintSpecialList(box, sp));
       return;
