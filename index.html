@@ -397,28 +397,39 @@ const GPT_URL = "";
     if (!busyN) { clearTimeout(busyT); busyT = null; el.hidden = true; }
   }
   // 응답 속도 측정: 요청~응답 전체 대기를 재어 두었다가 다음 요청에 '기능:밀리초'(_w)로 함께 보낸다(서버 감사로그 '휴대폰 대기ms')
-  function call(op, params) {
+  // 같은 요청이 아직 답을 기다리는 중이면 새로 보내지 않고 그 답을 함께 쓴다(이슈 #29: 로그인 요청이 두 번 나가던 것)
+  const inflight = {};
+  function call(op, params, why) {
+    const k = op + '|' + JSON.stringify(params || {});
+    if (inflight[k]) return inflight[k];
     busy(1, op);
     const p = Object.assign({}, params || {});
     if (S.lastWait) { p._w = S.lastWait; S.lastWait = ''; }
     const t0 = Date.now();
-    return callServer(op, p).then((r) => { S.lastWait = op + ':' + Math.min(Date.now() - t0, 9999999); return r; }).finally(() => busy(-1));
+    inflight[k] = callServer(op, p, why).then((r) => { S.lastWait = op + ':' + Math.min(Date.now() - t0, 9999999); return r; }).finally(() => { delete inflight[k]; busy(-1); });
+    return inflight[k];
   }
   // 빠른 조회 서버(이슈 #24): 미리 계산해 둔 화면(로그인 첫 화면·홈·내 거래처·특판 목록)은 Cloudflare 사본에 먼저 묻는다.
   // 사본이 없거나(miss)·2.5초 안에 답이 없거나·오류면 지금처럼 앱스 스크립트에 묻는다.
+  // 앱스 스크립트로 넘어갈 때는 어느 화면(web 바깥 주소·gas 구글 주소)에서·왜(login·boot)·빠른 서버를 왜 놓쳤는지를 _f로 함께 보내 감사로그 메모에 남긴다(이슈 #29).
   const FAST_OPS = { me: 1, briefing: 1, portfolio: 1, products: 1 };
-  function callServer(op, params) {
-    if (typeof API_URL === 'string' && API_URL && FAST_OPS[op] && params.token && !params.pin) {
-      return fastCall(op, params).then((r) => r || slowCall(op, params));
-    }
-    return slowCall(op, params);
+  function callServer(op, params, why) {
+    if (!FAST_OPS[op]) return slowCall(op, params);
+    const tag = (typeof EXEC_URL === 'string' && EXEC_URL ? 'web' : 'gas') + (why ? ' ' + why : '');
+    const slow = (miss) => slowCall(op, Object.assign({}, params, { _f: tag + ' ' + miss }));
+    if (!(typeof API_URL === 'string' && API_URL)) return slow('서버주소 없음');
+    if (!params.token || params.pin) return slow('PIN 로그인');
+    return fastCall(op, params).then((r) => (r.ok ? r : slow('놓침:' + r.why)));
   }
   function fastCall(op, params) {
     const ctl = typeof AbortController === 'function' ? new AbortController() : null;
     const t = ctl ? setTimeout(() => ctl.abort(), 2500) : null;
     return fetch(API_URL + '/app/q?op=' + encodeURIComponent(op), {
       method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(params), signal: ctl ? ctl.signal : undefined,
-    }).then((r) => r.json()).then((r) => (r && r.ok && r.data ? r : null)).catch(() => null).finally(() => clearTimeout(t));
+    }).then((r) => r.json())
+      .then((r) => (r && r.ok && r.data ? r : { ok: false, why: (r && r.why) || '답 형식' }))
+      .catch((e) => ({ ok: false, why: e && e.name === 'AbortError' ? '2.5초 넘김' : '연결 실패' }))
+      .finally(() => clearTimeout(t));
   }
   function slowCall(op, params) {
     // 바깥 주소(웹 페이지)에서 열면 구글 로그인과 상관없이 서버 주소로 직접 부른다(구글 계정이 여러 개인 휴대폰에서 '파일을 열 수 없습니다' 방지).
@@ -1598,7 +1609,7 @@ const GPT_URL = "";
     d.querySelector('[data-x="no"]').focus();
   }
 
-  // 휴대폰에서 브라우저를 닫았다 열어도 로그인이 유지되도록 localStorage에 둔다(토큰은 서버에서 12시간 뒤 만료).
+  // 휴대폰에서 브라우저를 닫았다 열어도 로그인이 유지되도록 localStorage에 둔다(토큰은 30일, 화면을 열 때마다 연장).
   function store(k, v) {
     [window.localStorage, window.sessionStorage].forEach((st) => {
       try {
@@ -1676,7 +1687,7 @@ const GPT_URL = "";
     $('#loginBtn').textContent = '들어가는 중…';
     try {
       S.viewAs = stored('alphaViewAs') || '';
-      const r = await call('me', { rep: name, pin: pin, home: 'Y', viewAs: S.viewAs });
+      const r = await call('me', { rep: name, pin: pin, home: 'Y', viewAs: S.viewAs }, 'login');
       if (!r.ok) throw new Error(r.error.message);
       S.rep = r.data;
       S.token = r.data.token;
@@ -1768,7 +1779,7 @@ const GPT_URL = "";
       S.viewAs = stored('alphaViewAs') || '';
       S.rep = prof;
       S.token = tok;
-      const me = call('me', { token: tok, home: 'Y', viewAs: S.viewAs }).catch(() => null);
+      const me = call('me', { token: tok, home: 'Y', viewAs: S.viewAs }, 'boot').catch(() => null);
       S.prefetch = me.then((r) => (r && r.ok ? r.data.home || null : null));
       $('#boot').hidden = true;
       showMain();
@@ -1791,7 +1802,7 @@ const GPT_URL = "";
     if (tok) {
       try {
         S.viewAs = stored('alphaViewAs') || '';
-        const r = await call('me', { token: tok, home: 'Y', viewAs: S.viewAs });
+        const r = await call('me', { token: tok, home: 'Y', viewAs: S.viewAs }, 'boot');
         if (r.ok) {
           S.rep = r.data;
           S.token = r.data.token || tok;
@@ -1808,7 +1819,9 @@ const GPT_URL = "";
     const last = stored('alphaName');
     if (last) { $('#nameIn').value = last; $('#pinIn').focus(); }
   }
-  boot();
+  // 브라우저가 주소를 미리 열어 두는 경우(크롬 미리 렌더링)에는 화면을 실제로 열 때 시작한다. 그러지 않으면 로그인 요청이 한 번 더 나간다(이슈 #29)
+  if (document.prerendering) document.addEventListener('prerenderingchange', boot, { once: true });
+  else boot();
 })();
 
 </script>
