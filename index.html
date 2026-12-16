@@ -346,9 +346,10 @@ header .who{margin-left:auto;font-size:14px;font-weight:600;color:var(--mut);tex
 <script>
 const KEY = (() => { let k = (location.hash.match(/k=([A-Za-z0-9_-]+)/) || [])[1] || ''; try { if (k) localStorage.setItem('alphaKey', k); else k = localStorage.getItem('alphaKey') || ''; } catch (e) { /* 저장 불가 */ } return k; })();
 const EXEC_URL = "https://script.google.com/macros/s/AKfycbxPtbfme6pdYa2WVhbsjFHt9MzBhR7WdN0BqEQ5G5bxw5eRxi75m2fGk6gjyNn3ng0A/exec";
+const API_URL = "https://renew-alpha-api.renew3-31e833.workers.dev";
 const GPT_URL = "";
 /* 리뉴 알파 화면 앱(앱스 스크립트 웹앱)의 바깥 코드. 가운데 /*SCREENS*\/ 자리에 검증판과 같은 화면 코드(tools/artifact/screens.js)가 들어간다. */
-/* global google, KEY, GPT_URL, EXEC_URL */
+/* global google, KEY, GPT_URL, EXEC_URL, API_URL */
 /* eslint no-unused-vars: ["error", { "varsIgnorePattern": "^(esc|isMgr|now_|parseDate_|fmtDate_|runOp|askAlpha|moreAdmin|keepToken)$" }] -- 가운데 들어가는 화면 코드가 쓴다 */
 (function () {
   'use strict';
@@ -403,7 +404,23 @@ const GPT_URL = "";
     const t0 = Date.now();
     return callServer(op, p).then((r) => { S.lastWait = op + ':' + Math.min(Date.now() - t0, 9999999); return r; }).finally(() => busy(-1));
   }
+  // 빠른 조회 서버(이슈 #24): 미리 계산해 둔 화면(로그인 첫 화면·홈·내 거래처·특판 목록)은 Cloudflare 사본에 먼저 묻는다.
+  // 사본이 없거나(miss)·2.5초 안에 답이 없거나·오류면 지금처럼 앱스 스크립트에 묻는다.
+  const FAST_OPS = { me: 1, briefing: 1, portfolio: 1, products: 1 };
   function callServer(op, params) {
+    if (typeof API_URL === 'string' && API_URL && FAST_OPS[op] && params.token && !params.pin) {
+      return fastCall(op, params).then((r) => r || slowCall(op, params));
+    }
+    return slowCall(op, params);
+  }
+  function fastCall(op, params) {
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const t = ctl ? setTimeout(() => ctl.abort(), 2500) : null;
+    return fetch(API_URL + '/app/q?op=' + encodeURIComponent(op), {
+      method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(params), signal: ctl ? ctl.signal : undefined,
+    }).then((r) => r.json()).then((r) => (r && r.ok && r.data ? r : null)).catch(() => null).finally(() => clearTimeout(t));
+  }
+  function slowCall(op, params) {
     // 바깥 주소(웹 페이지)에서 열면 구글 로그인과 상관없이 서버 주소로 직접 부른다(구글 계정이 여러 개인 휴대폰에서 '파일을 열 수 없습니다' 방지).
     if (typeof EXEC_URL === 'string' && EXEC_URL) {
       return fetch(EXEC_URL + '?key=' + encodeURIComponent(KEY) + '&op=' + encodeURIComponent(op), {
@@ -1454,6 +1471,7 @@ const GPT_URL = "";
     h += '<div class="cd">' + cardLabel('기능') + d.features.map((f) => '<div class="row"><span>' + esc(f.feature) + (f.missing.length ? '<br><span class="mu">필요: ' + esc(f.missing.join(', ')) + '</span>' : '') + '</span><span class="tg ' + (f.state === '켜짐' ? 'gn' : f.state === '일부' ? 'bl' : 'rd') + '">' + esc(f.state) + '</span></div>').join('') + '</div>';
     if (d.unknownReps && d.unknownReps.length) h += '<div class="cd red">' + cardLabel('영업사원 시트에 없는 담당 이름', true) + '<span class="mu">' + esc(d.unknownRepsNote) + '</span><span>' + esc(d.unknownReps.map((u) => u.name + ' ' + u.clients + '곳').join(' · ')) + '</span></div>';
     h += '<div class="cd">' + cardLabel('메일 자동 반영') + '<span>' + (d.mail.on ? '켜짐' : '꺼짐 — 사무실에서 시트 메뉴로 켭니다') + '</span>' + (d.mail.last ? '<span class="mu">마지막: ' + esc(d.mail.last.at + ' ' + d.mail.last.from + ' · ' + d.mail.last.result) + '</span>' : '') + '</div>';
+    if (d.fast && d.fast.on) h += '<div class="cd">' + cardLabel('빠른 조회(D1 사본)') + '<span>' + esc(d.fast.syncedAt ? 'D1 기준 시각 ' + d.fast.syncedAt : '아직 보낸 사본 없음') + '</span>' + (d.fast.note ? '<span class="mu">' + esc(d.fast.note) + '</span>' : '') + '</div>';
     screenShell(h);
   }
 
