@@ -56,7 +56,10 @@ body:has(.sk-wrap,.rsearch) #busy .pillb{display:none}
 header{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:10px;padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top));
   background:color-mix(in srgb,var(--bg) 82%,transparent);-webkit-backdrop-filter:saturate(1.6) blur(16px);backdrop-filter:saturate(1.6) blur(16px)}
 #homeBtn{border:0;background:none;padding:4px 6px 4px 2px;min-height:44px;display:inline-flex;align-items:center;gap:10px;color:var(--ink)}
-header .who{margin-left:auto;font-size:14px;font-weight:600;color:var(--mut);text-align:right;line-height:1.25}
+header .who{margin-left:auto;font-size:14px;font-weight:600;color:var(--mut);text-align:right;line-height:1.25;min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* 머리줄은 언제나 한 줄(이슈 #34): 글자는 줄바꿈하지 않고, 폭이 좁으면 로고 글자를 숨긴다 */
+header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
+@media (max-width:480px){#homeBtn .mt{display:none}}
 #viewAs{border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-size:14px;font-weight:700;padding:0 10px;min-height:38px;border-radius:999px;max-width:42vw}
 .installBtn{border:0;background:var(--red);color:#fff;font-size:13.5px;font-weight:700;padding:0 12px;min-height:38px;border-radius:999px}
 .install-wide{width:100%;margin-top:14px;min-height:52px;border-radius:16px;font-size:16px;background:var(--navy)}
@@ -343,7 +346,7 @@ header .who{margin-left:auto;font-size:14px;font-weight:600;color:var(--mut);tex
 </section>
 <div id="main" class="wrap" hidden>
   <header>
-    <button id="homeBtn" aria-label="홈으로"><span class="mark"><i><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M40.9 76.3Q32.1 76.3 27 69.6Q22 62.9 22 51Q22 38.1 28.1 30.9Q34.2 23.7 44.4 23.7Q55.4 23.7 60.1 35.4H60.4L62.9 25H78V27.1Q74.1 33.3 69.5 49.4Q71 57.6 72.3 62Q73.5 66.5 75.3 70.5L77.8 71.3V75.3H60.8Q59.2 70.9 57.9 63.6H57.6Q53.8 70.5 49.9 73.4Q46 76.3 40.9 76.3ZM46.2 29.9Q41.8 29.9 39.8 34.9Q37.7 40 37.7 50.7Q37.7 59.1 39.5 63.9Q41.2 68.6 44.5 68.6Q48.1 68.6 51.3 63.9Q54.6 59.2 57 49.9Q56 40.1 53.3 35Q50.5 29.9 46.2 29.9Z"/></svg></i>리뉴 알파</span></button>
+    <button id="homeBtn" aria-label="홈으로"><span class="mark"><i><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M40.9 76.3Q32.1 76.3 27 69.6Q22 62.9 22 51Q22 38.1 28.1 30.9Q34.2 23.7 44.4 23.7Q55.4 23.7 60.1 35.4H60.4L62.9 25H78V27.1Q74.1 33.3 69.5 49.4Q71 57.6 72.3 62Q73.5 66.5 75.3 70.5L77.8 71.3V75.3H60.8Q59.2 70.9 57.9 63.6H57.6Q53.8 70.5 49.9 73.4Q46 76.3 40.9 76.3ZM46.2 29.9Q41.8 29.9 39.8 34.9Q37.7 40 37.7 50.7Q37.7 59.1 39.5 63.9Q41.2 68.6 44.5 68.6Q48.1 68.6 51.3 63.9Q54.6 59.2 57 49.9Q56 40.1 53.3 35Q50.5 29.9 46.2 29.9Z"/></svg></i><span class="mt">리뉴 알파</span></span></button>
     <span class="who" id="who"></span>
     <select id="viewAs" hidden aria-label="보는 사람"></select>
     <button class="installBtn" id="installBtn" type="button" hidden>앱 설치</button>
@@ -415,14 +418,16 @@ const GPT_URL = "";
   // 응답 속도 측정: 요청~응답 전체 대기를 재어 두었다가 다음 요청에 '기능:밀리초'(_w)로 함께 보낸다(서버 감사로그 '휴대폰 대기ms')
   // 같은 요청이 아직 답을 기다리는 중이면 새로 보내지 않고 그 답을 함께 쓴다(이슈 #29: 로그인 요청이 두 번 나가던 것)
   const inflight = {};
+  const SAVE_OPS = { journal_create: 1, schedule_create: 1, order_create: 1 };
   function call(op, params, why) {
     const k = op + '|' + JSON.stringify(params || {});
     if (inflight[k]) return inflight[k];
-    busy(1, op);
+    const bar = !SAVE_OPS[op]; // 저장은 화면이 먼저 끝나므로(이슈 #34) 위쪽 '기다리는 중' 막대를 띄우지 않는다
+    if (bar) busy(1, op);
     const p = Object.assign({}, params || {});
     if (S.lastWait) { p._w = S.lastWait; S.lastWait = ''; }
     const t0 = Date.now();
-    inflight[k] = callServer(op, p, why).then((r) => { S.lastWait = op + ':' + Math.min(Date.now() - t0, 9999999); return r; }).finally(() => { delete inflight[k]; busy(-1); });
+    inflight[k] = callServer(op, p, why).then((r) => { S.lastWait = op + ':' + Math.min(Date.now() - t0, 9999999); return r; }).finally(() => { delete inflight[k]; if (bar) busy(-1); });
     return inflight[k];
   }
   // 빠른 조회 서버(이슈 #24): 미리 계산해 둔 화면(로그인 첫 화면·홈·내 거래처·특판 목록)은 Cloudflare 사본에 먼저 묻는다.
@@ -712,9 +717,15 @@ const GPT_URL = "";
   /* 담당자 상세: 12개월 추이(전년 같은 달 선), 줄어든 거래처, 이탈 위험 거래처, 다녀온 곳, 이 사원 화면으로 보기 */
   async function renderBoardRep() {
     if (!isMgr() || S.viewAs || !S.arg) return go('today'); // 사원 화면을 보는 중이면 그 사원 홈으로
-    const r = await safe('team', { board: 'Y', target: S.arg });
-    if (r.__error || !r.detail) return screenShell(errCard(r.__error || '담당자를 찾지 못했습니다.'));
-    const d = r.detail;
+    // 팀 현황에 담당자 상세가 모두 들어 있으면 다시 묻지 않고 바로 연다(이슈 #34). 없을 때만 그 사원 것을 따로 묻는다
+    const held = lsGet(lastKey('team', { board: 'Y' }), null);
+    let r = held && held.data && held.data.details && held.data.details[S.arg] ? held.data : null;
+    if (!r) {
+      r = await safe('team', { board: 'Y' });
+      if (!r.__error && !(r.details && r.details[S.arg])) r = await safe('team', { board: 'Y', target: S.arg });
+    }
+    const d = r.__error ? null : r.detail && r.detail.rep === S.arg ? r.detail : (r.details || {})[S.arg];
+    if (!d) return screenShell(errCard(r.__error || '담당자를 찾지 못했습니다.'));
     const row = r.reps.find((x) => x.rep === d.rep) || {};
     const max = Math.max(1, ...d.months.map((m) => Math.max(m.amount, m.prevYear || 0)));
     let h = '<b class="hd">' + esc(d.rep) + ' 실적</b>' + (row.flag ? '<span class="flag">' + esc(row.flag) + '</span>' : '') +
@@ -768,14 +779,21 @@ const GPT_URL = "";
       x.onclick = () => { f.hidden = !f.hidden; };
       f.querySelector('button').onclick = async () => {
         const [d, t] = f.querySelectorAll('input');
+        // 화면이 먼저 끝나게(이슈 #34): 누르면 바로 '일정 넣음', 서버 답은 뒤에서. 실패하면 되돌리고 알린다
+        f.hidden = true;
+        x.disabled = true;
+        x.textContent = '일정 넣음(보내는 중)';
         try {
           const r = await runOp('schedule_create', { date: d.value || 'today', time: t.value, client: f.dataset.client });
-          if (r.needChoice) { toast('어느 거래처인지: ' + r.candidates.join(', ')); return; }
-          toast(r.message + (r.note ? ' ' + r.note : ''));
-          f.hidden = true;
-          x.disabled = true;
+          if (r.needChoice) throw new Error('어느 거래처인지: ' + r.candidates.join(', '));
           x.textContent = '일정 넣음';
-        } catch (e) { toast(e.message.replace(/^[A-Z_]+: /, '')); }
+          if (r.note) toast(r.note);
+        } catch (e) {
+          x.disabled = false;
+          x.textContent = '일정 잡기';
+          f.hidden = false;
+          toast('일정을 넣지 못했습니다. 다시 눌러 주세요. ' + e.message.replace(/^[A-Z_]+: /, ''));
+        }
       };
     });
   }
@@ -899,12 +917,15 @@ const GPT_URL = "";
     $('#qAdd').onclick = async () => {
       const client = $('#qClient').value.trim();
       if (!client) return;
+      const time = $('#qTime').value;
+      $('#qClient').value = '';
+      $('#qOut').textContent = client + ' 오늘 일정에 넣음(보내는 중)'; // 화면이 먼저 끝나게(이슈 #34)
       try {
-        const r = await runOp('schedule_create', { date: 'today', time: $('#qTime').value, client: client });
-        if (r.needChoice) { $('#qOut').textContent = '어느 거래처인지: ' + r.candidates.join(', '); return; }
+        const r = await runOp('schedule_create', { date: 'today', time: time, client: client });
+        if (r.needChoice) { $('#qClient').value = client; $('#qOut').textContent = '어느 거래처인지 골라 다시 넣어 주세요: ' + r.candidates.join(', '); return; }
         toast(r.message + (r.note ? ' ' + r.note : ''));
-        renderRoute();
-      } catch (e) { $('#qOut').textContent = e.message.replace(/^[A-Z_]+: /, ''); }
+        if (S.tab === 'route') renderRoute();
+      } catch (e) { $('#qClient').value = client; $('#qOut').textContent = '일정을 넣지 못했습니다. 다시 눌러 주세요. ' + e.message.replace(/^[A-Z_]+: /, ''); }
     };
   }
 
@@ -1263,19 +1284,30 @@ const GPT_URL = "";
       (draft.reason ? '<span class="mu">감소 사유: ' + esc(draft.reason) + '</span>' : '') +
       '<div class="btns2"><button class="bt bo" id="dCancel">고치기</button><button class="bt" id="dSave">이대로 저장</button></div></div>';
     $('#dCancel').onclick = () => { out.innerHTML = ''; $('#rText').focus(); };
-    $('#dSave').onclick = async () => {
-      try {
-        const r = await runOp('journal_create', { client: client, content: $('#dContent').value, nextAction: $('#dNext').value, nextDate: $('#dDate').value, tags: draft.tags || '' });
-        if (r.needChoice) { toast('어느 거래처인지: ' + r.candidates.join(', ')); return; }
-        const done = ['방문 기록 저장 — 본부장 화면에 올라감'];
-        if ($('#dDate').value) {
-          const s = await runOp('schedule_create', { date: $('#dDate').value, client: client, title: ($('#dNext').value || '후속 연락') });
-          if (s.saved) done.push(fmtDate_(parseDate_($('#dDate').value), 'M/d (E)') + ' 일정 등록');
-        }
-        out.innerHTML = '<div class="cd">' + cardLabel('자동으로 한 일') + done.map((d) => '<div class="row"><span>' + esc(d) + '</span><span class="tg">등록됨</span></div>').join('') +
-          '<div class="btns2"><button class="bt bo" data-go="visit" data-arg="' + esc(r.journal.client) + '">브리핑으로</button><button class="bt" data-go="proposal" data-arg="' + esc(r.journal.client) + '">견적·제안 만들기</button></div></div>';
+    // 저장은 화면이 먼저 끝나게(이슈 #34): 누르면 바로 '저장됨(보내는 중)'을 보이고 서버 답은 뒤에서 받는다. 실패하면 그 자리에 '다시 보내기'
+    $('#dSave').onclick = () => {
+      const body = { client: client, content: $('#dContent').value, nextAction: $('#dNext').value, nextDate: $('#dDate').value, tags: draft.tags || '' };
+      const done = ['방문 기록 저장 — 본부장 화면에 올라감'];
+      if (body.nextDate) done.push(fmtDate_(parseDate_(body.nextDate), 'M/d (E)') + ' 일정 등록');
+      const paint = (tag, name, extra) => {
+        out.innerHTML = '<div class="cd">' + cardLabel('자동으로 한 일') + done.map((d) => '<div class="row"><span>' + esc(d) + '</span><span class="tg">' + esc(tag) + '</span></div>').join('') + (extra || '') +
+          '<div class="btns2"><button class="bt bo" data-go="visit" data-arg="' + esc(name) + '">브리핑으로</button><button class="bt" data-go="proposal" data-arg="' + esc(name) + '">견적·제안 만들기</button></div></div>';
         $$('[data-go]', out).forEach((b) => { b.onclick = () => go(b.dataset.go, b.dataset.arg); });
-      } catch (e) { toast(e.message.replace(/^[A-Z_]+: /, '')); }
+      };
+      const send = async () => {
+        paint('저장됨(보내는 중)', client);
+        try {
+          const r = await runOp('journal_create', body);
+          if (r.needChoice) { out.innerHTML = '<div class="cd"><span class="mu">' + esc('어느 거래처인지 골라 다시 저장해 주세요: ' + r.candidates.join(', ')) + '</span></div>'; return; }
+          if (body.nextDate) await runOp('schedule_create', { date: body.nextDate, client: client, title: body.nextAction || '후속 연락' });
+          paint('등록됨', r.journal.client);
+        } catch (e) {
+          if (!out.isConnected) { toast('방문 기록을 보내지 못했습니다. 방문 기록 화면에서 다시 저장해 주세요.'); return; }
+          paint('보내지 못함', client, '<span class="mu">' + esc(e.message.replace(/^[A-Z_]+: /, '')) + '</span><button class="bt" id="dRetry">다시 보내기</button>');
+          $('#dRetry').onclick = send;
+        }
+      };
+      send();
     };
   }
 
@@ -1511,6 +1543,8 @@ const GPT_URL = "";
       const qty = Number($('#spQty').value);
       if (!client || !(qty > 0)) { toast('거래처와 수량을 넣어 주세요.'); return; }
       $('#spOrder').disabled = true;
+      // 화면이 먼저 끝나게(이슈 #34): 바로 '접수됨(보내는 중)', 서버 답이 오면 확인 내용으로 바꾼다
+      $('#spOut').innerHTML = '<span class="tg gn">접수됨(보내는 중)</span><div class="list"><div class="row"><span>' + esc(client + ' · ' + (x.orderName + ' ' + (x.orderSpec || '')).trim() + ' ' + qty + '개') + '</span></div></div>';
       try {
         const r = await runOp('order_create', { client: client, items: [{ product: x.orderName, spec: x.orderSpec, qty: qty }], memo: '특판 ' + spTitle(x) + ' 특가 ' + x.priceText + ' (' + x.id + ')' });
         if (r.needChoice) { $('#spOut').innerHTML = '<span class="mu">어느 거래처인지: ' + esc(r.candidates.join(', ')) + '</span>'; return; }
@@ -1520,7 +1554,9 @@ const GPT_URL = "";
           (o.specialId ? '<button class="tg spt" data-sp="' + esc(o.specialId) + '" aria-label="진행 중 특판 자세히">특판</button>' : '') + '</div>').join('') + '</div>' +
           '<span class="mu">' + esc([r.message, (r.warnings || []).join(' '), r.note].filter(Boolean).join(' ')) + '</span>';
         $$('#spOut [data-sp]').forEach((t) => { t.onclick = () => go('special', t.dataset.sp); });
-      } catch (e) { toast(e.message.replace(/^[A-Z_]+: /, '')); } finally { $('#spOrder').disabled = false; }
+      } catch (e) {
+        $('#spOut').innerHTML = '<span class="mu">' + esc('주문 요청을 보내지 못했습니다. 다시 눌러 주세요. ' + e.message.replace(/^[A-Z_]+: /, '')) + '</span>';
+      } finally { $('#spOrder').disabled = false; }
     };
   }
   /* ---------- 12. 배송·송장 조회 ---------- */
@@ -1556,7 +1592,7 @@ const GPT_URL = "";
     h += '<div class="cd">' + cardLabel('기능') + d.features.map((f) => '<div class="row"><span>' + esc(f.feature) + (f.missing.length ? '<br><span class="mu">필요: ' + esc(f.missing.join(', ')) + '</span>' : '') + '</span><span class="tg ' + (f.state === '켜짐' ? 'gn' : f.state === '일부' ? 'bl' : 'rd') + '">' + esc(f.state) + '</span></div>').join('') + '</div>';
     if (d.unknownReps && d.unknownReps.length) h += '<div class="cd red">' + cardLabel('영업사원 시트에 없는 담당 이름', true) + '<span class="mu">' + esc(d.unknownRepsNote) + '</span><span>' + esc(d.unknownReps.map((u) => u.name + ' ' + u.clients + '곳').join(' · ')) + '</span></div>';
     h += '<div class="cd">' + cardLabel('메일 자동 반영') + '<span>' + (d.mail.on ? '켜짐' : '꺼짐 — 사무실에서 시트 메뉴로 켭니다') + '</span>' + (d.mail.last ? '<span class="mu">마지막: ' + esc(d.mail.last.at + ' ' + d.mail.last.from + ' · ' + d.mail.last.result) + '</span>' : '') + '</div>';
-    if (d.fast && d.fast.on) h += '<div class="cd">' + cardLabel('빠른 조회(D1 사본)') + '<span>' + esc(d.fast.syncedAt ? 'D1 기준 시각 ' + d.fast.syncedAt : '아직 보낸 사본 없음') + '</span>' + (d.fast.note ? '<span class="mu">' + esc(d.fast.note) + '</span>' : '') + '</div>';
+    if (d.fast && d.fast.on) h += '<div class="cd">' + cardLabel('빠른 조회(D1 사본)') + '<span>' + esc(d.fast.syncedAt ? 'D1 기준 시각 ' + d.fast.syncedAt : '아직 보낸 사본 없음') + '</span>' + (d.fast.prewarm ? '<span class="mu">' + esc(d.fast.prewarm) + '</span>' : '') + (d.fast.dirty ? '<span class="mu">' + esc('마지막 바뀜 ' + d.fast.dirty) + '</span>' : '') + (d.fast.note ? '<span class="mu">' + esc(d.fast.note) + '</span>' : '') + '</div>';
     screenShell(h);
   }
 
