@@ -349,7 +349,7 @@ const EXEC_URL = "https://script.google.com/macros/s/AKfycbxPtbfme6pdYa2WVhbsjFH
 const GPT_URL = "";
 /* 리뉴 알파 화면 앱(앱스 스크립트 웹앱)의 바깥 코드. 가운데 /*SCREENS*\/ 자리에 검증판과 같은 화면 코드(tools/artifact/screens.js)가 들어간다. */
 /* global google, KEY, GPT_URL, EXEC_URL */
-/* eslint no-unused-vars: ["error", { "varsIgnorePattern": "^(esc|isMgr|now_|parseDate_|fmtDate_|runOp|askAlpha|moreAdmin)$" }] -- 가운데 들어가는 화면 코드가 쓴다 */
+/* eslint no-unused-vars: ["error", { "varsIgnorePattern": "^(esc|isMgr|now_|parseDate_|fmtDate_|runOp|askAlpha|moreAdmin|keepToken)$" }] -- 가운데 들어가는 화면 코드가 쓴다 */
 (function () {
   'use strict';
   const $ = (s, el) => (el || document).querySelector(s);
@@ -443,9 +443,11 @@ const GPT_URL = "";
     else open();
   }
   function moreAdmin() { return []; }
+  /* PIN을 바꾸면 서버가 준 새 토큰으로 이 기기 로그인을 이어 간다(다른 기기는 풀림) */
+  function keepToken(t) { if (t) { S.token = t; store('alphaToken', t); } }
 
   /* eslint no-unused-vars: ["error", { "varsIgnorePattern": "^(SUB|SCREENS)$" }] -- 화면 앞뒤 코드(검증판 app.js, 웹앱 host.js)와 같은 블록에 합쳐져 거기서 쓴다 */
-  /* 바깥(host)에서 받는 것: $ $$ esc S toast setTab runOp isMgr askAlpha(text) moreAdmin() fmtDate_ now_ parseDate_ */
+  /* 바깥(host)에서 받는 것: $ $$ esc S toast setTab runOp isMgr askAlpha(text) moreAdmin() keepToken(token) fmtDate_ now_ parseDate_ */
   /* ==========================================================================
      기획서·디자인('영업사원 하루 화면') 그대로의 화면: 오늘 · 동선 · 방문 브리핑 · 기록 · 제안 · 거래처 정리 · 더보기
      모든 숫자·목록은 서버 기능(apps-script/src) 결과를 그대로 그린다. AI가 필요한 곳(말로 정리)만 Claude를 부른다.
@@ -455,7 +457,7 @@ const GPT_URL = "";
   const TAG_LABEL = { OLD: '매출 감소', DORMANT: '끊긴 거래처', NEW: '새 거래처', GROWTH: '더 팔 제품 있음', CORE: '꾸준히 주문' };
   const tagHtml = (t) => (t ? '<span class="tg ' + (TAG_CLASS[t] || '') + '">' + esc(TAG_LABEL[t] || t) + '</span>' : '');
   const scr = () => $('#pane-screen');
-  const SUB = { visit: 'route', area: 'route', proposal: 'portfolio', status: 'more', diagnosis: 'more', ship: 'more', record: 'today', special: 'stock', kakao: 'more', trail: 'today' };
+  const SUB = { visit: 'route', area: 'route', proposal: 'portfolio', status: 'more', diagnosis: 'more', ship: 'more', record: 'today', special: 'stock', kakao: 'more', trail: 'today', pin: 'more' };
   const svg = (d) => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
   const IC = {
     search: svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),
@@ -491,7 +493,7 @@ const GPT_URL = "";
   // 목록 줄은 눌러도 넘어가지 않고, 오른쪽 '브리핑' 버튼을 눌러야 방문 브리핑을 연다(불러오기가 길어 잘못 누르면 기다려야 하므로)
   const briefRow = (client, inner, tag, cls) => '<div class="row lk' + (cls || '') + '"><span>' + inner + '</span><span class="rowr">' + (tag || '') + '<button class="bt sm bo" data-go="visit" data-arg="' + esc(client) + '">브리핑</button></span></div>';
   const SCREEN_WAIT = { today: '오늘 일정 정리하는 중', route: '오늘 동선 준비하는 중', visit: '방문 브리핑 준비하는 중', record: '방문 기록 여는 중', proposal: '제안 자료 만드는 중', portfolio: '내 거래처 관리 상태 보는 중',
-    more: '메뉴 여는 중', area: '지역 거래처 고르는 중', status: '자료 상태 확인하는 중', diagnosis: '거래처 진단하는 중', stock: '재고 화면 여는 중', ship: '배송 조회 여는 중', special: '특판 자세히 여는 중', kakao: '카톡 붙여넣기 여는 중', trail: '다녀온 곳 정리하는 중' };
+    more: '메뉴 여는 중', area: '지역 거래처 고르는 중', status: '자료 상태 확인하는 중', diagnosis: '거래처 진단하는 중', stock: '재고 화면 여는 중', ship: '배송 조회 여는 중', special: '특판 자세히 여는 중', kakao: '카톡 붙여넣기 여는 중', trail: '다녀온 곳 정리하는 중', pin: 'PIN 바꾸기 여는 중' };
   const skel = (n, label) => '<div class="sk-wrap" role="status" aria-label="' + esc(label || '준비하는 중') + '"><i class="sk sk-h"></i>' + '<i class="sk sk-c"></i>'.repeat(n || 3) + waitHtml(label || '준비하는 중') + '</div>';
   function withLoading(fn, label) {
     return async function () {
@@ -1239,6 +1241,7 @@ const GPT_URL = "";
     ];
     h += '<span class="lb">알파에게 바로 묻기</span><div class="grid2">' + items.map((i) => '<button class="cd lk" data-ask="' + esc(i[1]) + '"><b>' + esc(i[0]) + '</b></button>').join('') + '</div>';
     h += '<div class="cd"><div class="list">' + row('data-go="status"', IC.grid, '데이터 상태', '들어온 자료와 켜진 기능') +
+      row('data-go="pin"', IC.pen, 'PIN 바꾸기', '지금 PIN 확인 후 새 PIN으로') +
       (isMgr() ? row('data-go="kakao"', IC.chat, '카톡 붙여넣기(본부장·관리자)', '단톡방 대화를 복사해 붙이면 방문 기록·특판으로') : '') +
       (isMgr() ? row('data-go="trail"', IC.pin, '다녀온 곳(본부장·관리자)', '사원별 하루 보고 순서·동선 점검') : '') +
       (isMgr() ? row('data-go="diagnosis"', IC.grid, '거래처 진단(본부장)', '사원별 관리 상태·담당 없는 거래처') : '') + '</div></div>';
@@ -1502,7 +1505,28 @@ const GPT_URL = "";
     }
   }
 
-  const SCREENS_RAW = { today: renderToday, route: renderRoute, visit: renderVisit, record: renderRecord, proposal: renderProposal, portfolio: renderPortfolio, more: renderMore, area: renderArea, status: renderStatus, diagnosis: renderDiagnosis, stock: renderStock, ship: renderShip, special: renderSpecial, kakao: renderKakao, trail: renderTrail };
+  /* ---------- 10-3. PIN 바꾸기(모든 역할, 이슈 #21): 지금 PIN + 새 PIN 두 번. AI 대화가 아닌 이 화면에서만 ---------- */
+  function renderPin() {
+    const inp = (id, label) => '<label class="mu" for="' + id + '">' + label + '</label><input id="' + id + '" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="' + (id === 'pCur' ? 'current-password' : 'new-password') + '">';
+    screenShell('<b class="hd">PIN 바꾸기</b><div class="cd">' + inp('pCur', '지금 PIN') + inp('pNew', '새 PIN(숫자 6자리)') + inp('pNew2', '새 PIN 한 번 더') +
+      '<span class="mu">같은 숫자 반복(111111)·연속 숫자(123456)는 쓸 수 없습니다. 바꾸면 다른 기기는 다시 로그인해야 합니다.</span>' +
+      '<button class="bt red" id="pGo">바꾸기</button><span id="pOut" role="status"></span></div><span class="mu">PIN을 잊었으면 사무실에 재발급을 요청해 주세요.</span>');
+    $('#pGo').onclick = async () => {
+      const v = (id) => $('#' + id).value.trim();
+      const out = $('#pOut');
+      if (v('pNew') !== v('pNew2')) { out.className = 'note warnbox'; out.textContent = '새 PIN 두 번이 서로 다릅니다.'; return; }
+      $('#pGo').disabled = true;
+      const r = await safe('pin_change', { currentPin: v('pCur'), newPin: v('pNew'), newPin2: v('pNew2') });
+      $('#pGo').disabled = false;
+      ['pCur', 'pNew', 'pNew2'].forEach((id) => { $('#' + id).value = ''; });
+      if (r.__error) { out.className = 'note warnbox'; out.textContent = r.__error; return; }
+      keepToken(r.token);
+      out.className = 'note';
+      out.textContent = r.note;
+    };
+  }
+
+  const SCREENS_RAW = { today: renderToday, route: renderRoute, visit: renderVisit, record: renderRecord, proposal: renderProposal, portfolio: renderPortfolio, more: renderMore, area: renderArea, status: renderStatus, diagnosis: renderDiagnosis, stock: renderStock, ship: renderShip, special: renderSpecial, kakao: renderKakao, trail: renderTrail, pin: renderPin };
   const SCREENS = {};
   Object.keys(SCREENS_RAW).forEach((k) => { SCREENS[k] = withLoading(SCREENS_RAW[k], SCREEN_WAIT[k]); });
 
