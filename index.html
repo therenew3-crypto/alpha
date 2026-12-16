@@ -455,7 +455,7 @@ const GPT_URL = "";
   const TAG_LABEL = { OLD: '매출 감소', DORMANT: '끊긴 거래처', NEW: '새 거래처', GROWTH: '더 팔 제품 있음', CORE: '꾸준히 주문' };
   const tagHtml = (t) => (t ? '<span class="tg ' + (TAG_CLASS[t] || '') + '">' + esc(TAG_LABEL[t] || t) + '</span>' : '');
   const scr = () => $('#pane-screen');
-  const SUB = { visit: 'route', area: 'route', proposal: 'portfolio', status: 'more', diagnosis: 'more', ship: 'more', record: 'today', special: 'stock', kakao: 'more' };
+  const SUB = { visit: 'route', area: 'route', proposal: 'portfolio', status: 'more', diagnosis: 'more', ship: 'more', record: 'today', special: 'stock', kakao: 'more', trail: 'today' };
   const svg = (d) => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
   const IC = {
     search: svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),
@@ -491,7 +491,7 @@ const GPT_URL = "";
   // 목록 줄은 눌러도 넘어가지 않고, 오른쪽 '브리핑' 버튼을 눌러야 방문 브리핑을 연다(불러오기가 길어 잘못 누르면 기다려야 하므로)
   const briefRow = (client, inner, tag, cls) => '<div class="row lk' + (cls || '') + '"><span>' + inner + '</span><span class="rowr">' + (tag || '') + '<button class="bt sm bo" data-go="visit" data-arg="' + esc(client) + '">브리핑</button></span></div>';
   const SCREEN_WAIT = { today: '오늘 일정 정리하는 중', route: '오늘 동선 준비하는 중', visit: '방문 브리핑 준비하는 중', record: '방문 기록 여는 중', proposal: '제안 자료 만드는 중', portfolio: '내 거래처 관리 상태 보는 중',
-    more: '메뉴 여는 중', area: '지역 거래처 고르는 중', status: '자료 상태 확인하는 중', diagnosis: '거래처 진단하는 중', stock: '재고 화면 여는 중', ship: '배송 조회 여는 중', special: '특판 자세히 여는 중', kakao: '카톡 붙여넣기 여는 중' };
+    more: '메뉴 여는 중', area: '지역 거래처 고르는 중', status: '자료 상태 확인하는 중', diagnosis: '거래처 진단하는 중', stock: '재고 화면 여는 중', ship: '배송 조회 여는 중', special: '특판 자세히 여는 중', kakao: '카톡 붙여넣기 여는 중', trail: '다녀온 곳 정리하는 중' };
   const skel = (n, label) => '<div class="sk-wrap" role="status" aria-label="' + esc(label || '준비하는 중') + '"><i class="sk sk-h"></i>' + '<i class="sk sk-c"></i>'.repeat(n || 3) + waitHtml(label || '준비하는 중') + '</div>';
   function withLoading(fn, label) {
     return async function () {
@@ -596,6 +596,7 @@ const GPT_URL = "";
     if (b.alerts && b.alerts.length) {
       h += '<div class="cd">' + cardLabel('챙길 거래처 ' + b.alerts.length) + '<div class="list">' + b.alerts.map((a) => briefRow(a.client, esc(a.client) + '<br><span class="mu">' + esc(a.text) + '</span>', tagHtml(a.tag))).join('') + '</div></div>';
     }
+    if (isMgr()) h += '<div id="trailHome"></div>'; // 본부장·관리자: 오늘 다녀온 곳(작은 카드 하나, 따로 불러 채운다)
     if (b.specials && b.specials.length) h += '<div class="cd">' + spHead(b.specialCount || b.specials.length, true) + spRows(b.specials.slice(0, 3)) + '</div>';
     h += '<div class="quick"><button data-go="record"><span class="qi">' + IC.pen + '</span>방문 기록</button><button data-go="ship"><span class="qi">' + IC.truck + '</span>배송 조회</button>' +
       '<button data-go="area"><span class="qi">' + IC.pin + '</span>지역 리스트</button><button data-ask=""><span class="qi">' + IC.chat + '</span>알파에게</button></div>';
@@ -614,6 +615,18 @@ const GPT_URL = "";
     screenShell(h);
     spWire(scr());
     weeklyWire();
+    if (isMgr()) trailHome();
+  }
+
+  /* 본부장·관리자 홈: '오늘 다녀온 곳' 작은 카드(이름 + 방문 수). 자세한 것은 눌러서 */
+  async function trailHome() {
+    const box = $('#trailHome');
+    const t = await safe('team', { trail: 'Y' });
+    if (!box || !box.isConnected || t.__error || !t.reps) return;
+    box.outerHTML = '<button class="cd lk trh" data-go="trail">' + cardLabel('오늘 다녀온 곳') +
+      '<span>' + (t.reps.length ? esc(t.reps.map((r) => r.rep + ' ' + r.visits).join(' · ')) : '아직 올라온 보고가 없습니다') + '</span><span class="mu">카톡 보고 기준 ›</span></button>';
+    const b = $('.trh', scr());
+    if (b) b.onclick = () => go('trail');
   }
 
   /* 이번 주 방향: 누르면 할 일(서버가 준 action)·자주 사던 품목·바로가기(방문 브리핑, 동선에 넣기, 일정, 제안서, 재고) */
@@ -1227,6 +1240,7 @@ const GPT_URL = "";
     h += '<span class="lb">알파에게 바로 묻기</span><div class="grid2">' + items.map((i) => '<button class="cd lk" data-ask="' + esc(i[1]) + '"><b>' + esc(i[0]) + '</b></button>').join('') + '</div>';
     h += '<div class="cd"><div class="list">' + row('data-go="status"', IC.grid, '데이터 상태', '들어온 자료와 켜진 기능') +
       (isMgr() ? row('data-go="kakao"', IC.chat, '카톡 붙여넣기(본부장·관리자)', '단톡방 대화를 복사해 붙이면 방문 기록·특판으로') : '') +
+      (isMgr() ? row('data-go="trail"', IC.pin, '다녀온 곳(본부장·관리자)', '사원별 하루 보고 순서·동선 점검') : '') +
       (isMgr() ? row('data-go="diagnosis"', IC.grid, '거래처 진단(본부장)', '사원별 관리 상태·담당 없는 거래처') : '') + '</div></div>';
     const admin = moreAdmin();
     if (admin.length) h += '<div class="cd">' + cardLabel('관리') + '<div class="btns2">' + admin.map((a) => '<button class="bt bo" data-go="' + esc(a[0]) + '">' + esc(a[1]) + '</button>').join('') + '</div></div>';
@@ -1251,6 +1265,7 @@ const GPT_URL = "";
         const kv = (k, v) => '<div class="row"><span>' + esc(k) + '</span><b class="num">' + esc(v) + '</b></div>';
         $('#kOut').innerHTML = '<div class="cd">' + cardLabel('반영 결과', true) + kv('새로 저장한 방문 기록', r.saved + '건') + (r.already ? kv('이미 있던 기록', r.already + '건') : '') +
           Object.keys(r.byRep || {}).map((n) => kv(' · ' + n, r.byRep[n] + '건')).join('') +
+          (r.movesSaved ? kv('이동 기록', r.movesSaved + '건') : '') +
           (r.specialsSaved || r.specialsUpdated ? kv('특판(바로 보임)', r.specialsSaved + '건' + (r.specialsUpdated ? ' · 고침 ' + r.specialsUpdated + '건' : '')) : '') +
           (r.specialsCheck ? kv('특판 확인 필요', r.specialsCheck + '건') : '') +
           (r.unknownAuthors && r.unknownAuthors.length ? '<span class="note">누구인지 모르는 이름: ' + esc(r.unknownAuthors.map((x) => x.name + '(' + x.reports + '건)').join(', ')) + " — 설정 '카톡 이름 맞춤'에 넣은 뒤 다시 붙여 넣으세요.</span>" : '') +
@@ -1452,7 +1467,42 @@ const GPT_URL = "";
     screenShell(h);
   }
 
-  const SCREENS_RAW = { today: renderToday, route: renderRoute, visit: renderVisit, record: renderRecord, proposal: renderProposal, portfolio: renderPortfolio, more: renderMore, area: renderArea, status: renderStatus, diagnosis: renderDiagnosis, stock: renderStock, ship: renderShip, special: renderSpecial, kakao: renderKakao };
+  /* ---------- 10-2. 다녀온 곳(본부장·관리자): 날짜별 사원 한 줄 → 누르면 타임라인 → 동선 점검(누를 때만). 카톡 보고 시각 기준 ---------- */
+  async function renderTrail() {
+    if (!isMgr()) return go('today');
+    const [day0, who] = String(S.arg || '').split('|');
+    const day = day0 || fmtDate_(now_(), 'yyyy-MM-dd');
+    const shift = (n) => { const d = parseDate_(day); d.setDate(d.getDate() + n); return fmtDate_(d, 'yyyy-MM-dd'); };
+    const t = await safe('team', who ? { trail: 'Y', date: day, target: who } : { trail: 'Y', date: day });
+    if (t.__error) return screenShell(errCard(t.__error));
+    let h = '<b class="hd">' + (who ? esc(who) + ' · ' : '') + '다녀온 곳</b>' +
+      '<div class="btns2"><button class="bt sm bo" data-go="trail" data-arg="' + esc(shift(-1) + (who ? '|' + who : '')) + '">‹ 전날</button><b class="num" style="text-align:center;align-self:center">' + esc(t.label) + '</b>' +
+      '<button class="bt sm bo" data-go="trail" data-arg="' + esc(shift(1) + (who ? '|' + who : '')) + '">다음 날 ›</button></div>';
+    if (!who) {
+      h += '<div class="cd"><div class="list">' + (t.reps.length ? t.reps.map((r) => '<button class="row lk" data-go="trail" data-arg="' + esc(day + '|' + r.rep) + '"><span><b>' + esc(r.rep) + '</b><br><span class="mu">' +
+        esc([r.firstAt + '~' + r.lastAt, '방문 ' + r.visits + '곳', r.fromOffice ? '사무실 출발' : '', r.direct ? '직출' : '', r.field].filter(Boolean).join(' · ')) + '</span></span><span class="mu">›</span></button>').join('')
+        : '<span class="mu">이 날 올라온 보고가 없습니다.</span>') + '</div></div>';
+      if (t.noReport && t.noReport.length) h += '<span class="mu">보고 없음: ' + esc(t.noReport.join(', ')) + '</span>';
+    } else {
+      h += '<div class="cd"><div class="list">' + (t.items.length ? t.items.map((x) => '<div class="row"><span><span class="mu">' + esc(x.time) + ' · ' + esc(x.kind) + '</span><br>' + esc(x.place || (x.kind === '사무실 도착' ? '사무실' : '')) +
+        (x.with || x.note ? '<br><span class="mu">' + esc([x.with ? x.with + ' 동행' : '', x.note].filter(Boolean).join(' · ')) + '</span>' : '') + '</span></div>').join('')
+        : '<span class="mu">이 날 올라온 보고가 없습니다.</span>') + '</div></div>';
+      if (t.visits >= 2) h += '<div id="trCheck"><button class="bt bo" id="trGo">' + IC.nav + '동선 점검(다닌 순서 vs 추천 순서)</button></div>';
+    }
+    h += '<p class="mu">' + esc(t.basis) + '</p>';
+    screenShell(h);
+    const g = $('#trGo');
+    if (g) {
+      g.onclick = async () => {
+        $('#trCheck').innerHTML = '<div class="sk-wrap" role="status"><i class="sk sk-c"></i>' + waitHtml('운전 시간 비교하는 중') + '</div>';
+        const c = await safe('team', { trail: 'Y', date: day, target: who, check: 'Y' });
+        $('#trCheck').innerHTML = '<div class="cd">' + cardLabel('동선 점검') + '<span>' + esc(c.__error || (c.check && c.check.text) || '') + '</span>' +
+          (c.check && c.check.bestOrder && c.check.savedMin >= 5 ? '<span class="mu">추천 순서: ' + esc(c.check.bestOrder.map(shortName).join(' → ')) + '</span>' : '') + '</div>';
+      };
+    }
+  }
+
+  const SCREENS_RAW = { today: renderToday, route: renderRoute, visit: renderVisit, record: renderRecord, proposal: renderProposal, portfolio: renderPortfolio, more: renderMore, area: renderArea, status: renderStatus, diagnosis: renderDiagnosis, stock: renderStock, ship: renderShip, special: renderSpecial, kakao: renderKakao, trail: renderTrail };
   const SCREENS = {};
   Object.keys(SCREENS_RAW).forEach((k) => { SCREENS[k] = withLoading(SCREENS_RAW[k], SCREEN_WAIT[k]); });
 
