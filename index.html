@@ -320,9 +320,16 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .tb tbody th .lnk{font-weight:700;font-size:15px}
 .flag{display:block;font-size:12px;line-height:1.35;font-weight:500;color:var(--redt);white-space:normal;word-break:keep-all;max-width:150px}
 .tb tr.un th .mu{display:block;font-size:12px;font-weight:400}
-.mbars{display:flex;align-items:flex-end;gap:4px;height:120px;padding-bottom:18px}
+/* 월별 막대(이슈 #41): 어두운 화면에서 --navy가 카드 색과 같아 막대가 안 보였다 → 막대는 밝은 회색 계열(--bar), 기준월 하나만 강조(--ink) */
+.mbars{--bar:light-dark(#C3C9D4,#5E6B86);display:flex;align-items:flex-end;gap:4px;height:136px;padding:16px 0 18px}
 .mb{flex:1;position:relative;height:100%;display:flex;align-items:flex-end}
-.mb i{display:block;width:100%;background:var(--navy);border-radius:3px 3px 0 0;min-height:1px}
+.mb i{display:block;width:100%;background:var(--bar);border-radius:3px 3px 0 0;min-height:1px}
+.mb.on i{background:var(--ink)}
+.mb em{position:absolute;left:-6px;right:-6px;text-align:center;font-size:10px;font-style:normal;color:var(--mut);white-space:nowrap;margin-bottom:2px}
+.mb.on em{color:var(--ink);font-weight:700}
+.mb.nd{align-items:center;justify-content:center}
+.mb.nd i{display:none}
+.mb.nd::before{content:'—';color:var(--mut);font-size:12px}
 .mb b{position:absolute;left:-2px;right:-2px;height:2px;background:var(--red)}
 .mb span{position:absolute;bottom:-18px;left:0;right:0;text-align:center;font-size:11px;color:var(--mut)}
 #viewing{font-size:12px;color:var(--mut)}
@@ -761,17 +768,37 @@ const GPT_URL = "";
     if (!d) return screenShell(errCard(r.__error || '담당자를 찾지 못했습니다.'));
     const row = r.reps.find((x) => x.rep === d.rep) || {};
     const max = Math.max(1, ...d.months.map((m) => Math.max(m.amount, m.prevYear || 0)));
+    // 막대(이슈 #41): 기준월(마지막)만 강조, 금액은 기준월·가장 큰 달만 작게, 자료 없는 달은 '—'
+    const top = d.months.reduce((t, m, i) => (m.amount > d.months[t].amount ? i : t), 0);
+    const bar = (m, i) => {
+      const last = i === d.months.length - 1;
+      const pc = Math.round((m.amount / max) * 100);
+      const tip = m.ym + ' ' + (m.noData ? '자료 없음' : Number(m.amount).toLocaleString('ko-KR') + '원');
+      return '<div class="mb' + (last ? ' on' : '') + (m.noData ? ' nd' : '') + '" title="' + esc(tip) + '" data-pc="' + (m.noData ? '' : pc) + '"><i style="height:' + pc + '%"></i>' +
+        (!m.noData && (last || i === top) && m.amount ? '<em style="bottom:' + pc + '%">' + esc(m.amountText || '') + '</em>' : '') +
+        (m.prevYear !== null && !m.noData ? '<b style="bottom:' + Math.round((m.prevYear / max) * 100) + '%"></b>' : '') + '<span>' + esc(m.label) + '</span></div>';
+    };
     let h = '<b class="hd">' + esc(d.rep) + ' 실적</b>' + (row.flag ? '<span class="flag">' + esc(row.flag) + '</span>' : '') +
-      '<div class="cd">' + cardLabel('월별 매출(최근 12개월' + (r.prevYear ? ', 빨간 선은 전년 같은 달' : '') + ')') + '<div class="mbars">' +
-      d.months.map((m) => '<div class="mb" title="' + esc(m.ym + ' ' + Number(m.amount).toLocaleString('ko-KR') + '원') + '"><i style="height:' + Math.round((m.amount / max) * 100) + '%"></i>' +
-        (m.prevYear !== null ? '<b style="bottom:' + Math.round((m.prevYear / max) * 100) + '%"></b>' : '') + '<span>' + esc(m.label) + '</span></div>').join('') + '</div>' +
+      '<div class="cd">' + cardLabel('월별 매출(최근 12개월' + (r.prevYear ? ', 빨간 선은 전년 같은 달' : '') + ')') + '<div class="mbars">' + d.months.map(bar).join('') + '</div>' +
+      (d.months.some((m) => m.noData) ? '<span class="mu">— 는 매출 자료가 없는 달</span>' : '') +
       '<span class="mu">' + esc(r.baseLabel + ' ' + (row.monthText || '') + ' · 전월 ' + pctText(row.momPct) + ' · 전년 동월 ' + pctText(row.yoyPct)) + '</span></div>';
     h += '<div class="cd">' + cardLabel('매출이 크게 줄어든 거래처') + (d.drops.length ? '<div class="list">' + d.drops.map((x) => briefRow(x.client, esc(x.client) + '<br><span class="mu">' + esc(x.diffText + (x.pct === null ? '' : ' (' + pctText(x.pct) + ')')) + '</span>')).join('') + '</div>' : '') +
       '<span class="mu">' + esc(d.dropsNote) + '</span></div>';
-    h += '<div class="cd">' + cardLabel('이탈 위험 거래처 ' + d.churnList.length) + (d.churnList.length ? '<div class="list">' + d.churnList.map((x) => briefRow(x.client, esc(x.client) + '<br><span class="mu">마지막 주문 ' + esc(x.lastOrder) + ' · ' + esc(x.days) + '일 전</span>')).join('') + '</div>' : '<span class="mu">90일 넘게 주문이 끊긴 거래처가 없습니다.</span>') + '</div>';
+    // 이탈 위험(이슈 #41): 개수는 위 표와 같게, 목록은 예전 매출 큰 10곳 먼저 → '전체 보기'로 나머지
+    const churnN = d.churnCount === undefined ? d.churnList.length : d.churnCount;
+    const churnRow = (x) => briefRow(x.client, esc(x.client) + '<br><span class="mu">마지막 주문 ' + esc(x.lastOrder) + ' · ' + esc(x.days) + '일 전</span>');
+    h += '<div class="cd">' + cardLabel('이탈 위험 거래처 ' + churnN + '곳' + (churnN > 10 ? ' 중 예전 매출 큰 10곳' : '')) +
+      (d.churnList.length ? '<div class="list" id="churnL">' + d.churnList.slice(0, 10).map(churnRow).join('') + '</div>' + (d.churnList.length > 10 ? '<button class="bt bo sm" id="churnAll">전체 ' + churnN + '곳 보기</button>' : '') : '<span class="mu">90일 넘게 주문이 끊긴 거래처가 없습니다.</span>') + '</div>';
     if (d.specials) h += '<div class="cd">' + cardLabel(d.specials.label + ' 특판 판매(' + d.specials.basisText + ')') + (d.specials.items.length ? '<div class="list">' + d.specials.items.map((x) => '<div class="row"><span>' + esc(x.title) + '</span><span class="mu">' + esc(x.qty + '개 · ' + x.amountText) + '</span></div>').join('') + '</div>' : '<span class="mu">이 달 특판 판매가 없습니다.</span>') + '</div>';
     h += '<div class="btns2"><button class="bt bo" data-go="trail" data-arg="' + esc(fmtDate_(now_(), 'yyyy-MM-dd') + '|' + d.rep) + '">' + IC.pin + '다녀온 곳</button><button class="bt bo" id="asRep">이 사원 화면으로 보기</button></div>';
     screenShell(h);
+    if ($('#churnAll')) {
+      $('#churnAll').onclick = () => {
+        $('#churnL').innerHTML = d.churnList.map(churnRow).join('');
+        $$('[data-go]', $('#churnL')).forEach((b) => { b.onclick = () => go(b.dataset.go, b.dataset.arg); });
+        $('#churnAll').remove();
+      };
+    }
     $('#asRep').onclick = () => {
       const sel = document.getElementById('viewAs');
       if (sel && !sel.hidden && Array.from(sel.options).some((o) => o.value === d.rep)) { sel.value = d.rep; S.tab = 'today'; sel.onchange(); window.scrollTo(0, 0); } else toast('이 화면에서는 사원 고르기를 쓸 수 없습니다.');
@@ -1290,6 +1317,7 @@ const GPT_URL = "";
   async function renderRecord() {
     const client = S.arg || '';
     let h = '<b class="hd">방문 기록</b><span class="mu">말하거나 적으면 알파가 정리합니다. 저장 전에 확인합니다.</span>';
+    if (isMgr() && S.viewAs) h += '<span class="mu" id="rWho">' + esc(S.viewAs + ' 님 화면을 보는 중 — 기록은 ' + S.rep.name + ' 이름으로 저장') + '</span>';
     h += '<input id="rClient" placeholder="거래처 이름" value="' + esc(client) + '">';
     h += '<div class="rec"><button class="mic" id="rMic" aria-label="말로 입력" ' + (S.dict ? '' : 'hidden') + '><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><span class="mono" id="rState">' + (S.dict ? '눌러서 말하기' : '아래에 적어 주세요') + '</span></div>';
     h += '<textarea id="rText" rows="4" placeholder="예: 원장님이 경쟁사 견본 써 봤는데 입자가 안 맞는대. 세트 가격이면 다시 쓰겠다고. 다음 주 화요일에 견적 드리기로."></textarea>';
@@ -1375,7 +1403,8 @@ const GPT_URL = "";
       (offer.length ? (kit.offerNote ? '<span class="mu">' + esc(kit.offerNote) + '</span>' : '') : '<span class="mu">제안할 제품을 찾지 못했습니다. 이 거래처의 매출 자료나 제품표 단가가 아직 없습니다.</span>') +
       '<span class="mu">가격은 제품표 단가 그대로 · 부가세·배송 조건은 사무실 확인</span></div></div>';
     if (kit.note) h += errCard(kit.note);
-    const msg = '원장님, 리뉴메디칼 ' + S.rep.name + '입니다. ' + (c.topProducts ? '평소 ' + c.topProducts.split(',')[0] + ' 써 주셔서 감사합니다. ' : '') +
+    // 사원 화면을 보는 중이면 그 사원 이름으로(이슈 #40). 서버가 viewAs 기준 이름을 repName으로 준다
+    const msg = '원장님, 리뉴메디칼 ' + (kit.repName || (isMgr() && S.viewAs) || S.rep.name) + '입니다. ' + (c.topProducts ? '평소 ' + c.topProducts.split(',')[0] + ' 써 주셔서 감사합니다. ' : '') +
       (offer.length ? offer.map((o) => o.name).join(', ') + ' 구성과 가격 정리해 보내 드립니다. ' : '') + '견본이 필요하시면 말씀 주세요.';
     h += '<div class="kt"><div class="kb">' + esc(msg) + '</div></div>';
     h += '<div class="btns2"><button class="bt bo" id="pCopy">카톡 문구 복사</button><button class="bt" data-ask="' + esc(c.name + '에 줄 제안서를 문서로 써 줘') + '">알파에게 문서로</button></div>';
