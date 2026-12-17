@@ -1654,6 +1654,7 @@ const GPT_URL = "";
     }).join('') || errCard('찾는 제품이 없습니다.');
     if (latest) $('#sOut').insertAdjacentHTML('afterbegin', '<span class="basis">재고 기준 ' + esc(latest) + ' · 조회 전용</span>');
     if (r.fuzzy) $('#sOut').insertAdjacentHTML('afterbegin', '<span class="note">' + esc(r.message) + '</span>');
+    if (r.specLine) $('#sOut').insertAdjacentHTML('afterbegin', '<span class="mu" id="sSpec">사양 ' + esc(r.specLine) + '</span>'); // 제품사양(출처 표기, 이슈 #45)
   }
 
   /* ---------- 11-1. 특판 상세: 포스터·조건·파트너 공급가·재고 → 카톡 안내문 복사, 주문 요청, 권할 거래처 ---------- */
