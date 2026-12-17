@@ -1370,12 +1370,28 @@ const GPT_URL = "";
     h += '<b class="hd">' + esc(c.name) + ' 방문 브리핑</b>';
     h += '<div class="cd">' + cardLabel('원장님·병원') + '<span>' + esc(c.memo || '원장님 정보가 아직 없습니다 — 방문 기록에 남기면 다음부터 여기에 보입니다.') + '</span><span class="mu">' + esc([c.region, c.phone, c.rep ? '담당 ' + c.rep : ''].filter(Boolean).join(' · ')) + '</span></div>';
     if (c.note) h += errCard(c.note);
-    if (c.changes && c.changes.length) h += '<div class="cd red">' + cardLabel('무엇이 바뀌었나', true) + c.changes.map((x) => '<span>' + esc(x) + '</span>').join('') + (c.lastNote ? '<span class="mu">지난 기록: ' + esc(c.lastNote) + '</span>' : '') + '</div>';
+    // 최근 주문이 있으면 '마지막 주문' 줄은 아래 '최근 주문' 목록이 대신한다
+    const orders = c.recentOrders || [];
+    const changes = (c.changes || []).filter((x) => !(orders.length && x.indexOf('마지막 주문') === 0));
+    if (changes.length) h += '<div class="cd red">' + cardLabel('무엇이 바뀌었나', true) + changes.map((x) => '<span>' + esc(x) + '</span>').join('') + (c.lastNote ? '<span class="mu">지난 기록: ' + esc(c.lastNote) + '</span>' : '') + '</div>';
+    if (orders.length) h += visitOrders(orders, c);
     if (c.topProducts) h += '<div class="cd">' + cardLabel('자주 사는 제품') + '<span>' + esc(c.topProducts) + '</span>' + (c.receivableText && c.receivableText !== '없음' ? '<span class="mu">미수 ' + esc(c.receivableText) + '</span>' : '') + '</div>';
     if (c.talkPoints && c.talkPoints.length) h += '<div class="cd">' + cardLabel('오늘 할 말') + c.talkPoints.map((t, i) => '<span>' + (i + 1) + '. ' + esc(t) + '</span>').join('') + '</div>';
     h += '<div class="btns2"><button class="bt bo" data-go="record" data-arg="' + esc(c.name) + '">방문 기록</button><button class="bt" data-go="proposal" data-arg="' + esc(c.name) + '">제안서 열기</button></div>';
     if (c.recentJournals && c.recentJournals.length) h += '<div class="cd">' + cardLabel('지난 기록') + c.recentJournals.map((j) => '<span><b class="mono">' + esc(j.date) + '</b> ' + esc(j.content) + (j.nextAction ? ' → ' + esc(j.nextAction) : '') + '</span>').join('') + '</div>';
     screenShell(h);
+    $$('.wf.ords .wfh').forEach((x) => {
+      x.onclick = () => { const open = x.getAttribute('aria-expanded') !== 'true'; x.setAttribute('aria-expanded', String(open)); x.nextElementSibling.hidden = !open; };
+    });
+  }
+  // 최근 주문 5건: 날짜·금액 한 줄씩, 누르면 그날 나간 품목
+  function visitOrders(orders, c) {
+    const qty = (n) => (n ? ' · ' + Number(n).toLocaleString('ko-KR') + '개' : '');
+    return '<div class="cd">' + cardLabel('최근 주문 ' + orders.length + '건' + (c.avgOrderGapDays ? ' · 평소 ' + c.avgOrderGapDays + '일 간격' : '')) + '<div class="wf ords">' +
+      orders.map((o) => '<button class="wfh" aria-expanded="false"><span><b class="mono">' + esc(o.date) + '</b></span><span class="rowr"><b class="num">' + esc(o.amountText) + '</b><span class="chev" aria-hidden="true">›</span></span></button>' +
+        '<div class="wfb" hidden>' + o.items.map((it) => '<div class="row"><span>' + esc(it.product) + (it.spec ? ' <span class="mu">' + esc(it.spec) + '</span>' : '') + '</span><span class="mu num">' + esc(it.amountText + qty(it.qty)) + '</span></div>').join('') +
+        (o.more ? '<span class="mu">외 ' + o.more + '개 품목</span>' : '') + '</div>').join('') +
+      '</div><span class="mu">매출 자료 기준일 ' + esc(c.dataAsOf || '') + '까지</span></div>';
   }
 
   /* ---------- 4. 방문 기록(말로) ---------- */
