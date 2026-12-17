@@ -1739,7 +1739,7 @@ const GPT_URL = "";
       (list.length > f.n ? '<button class="bt bo sm" id="acMore">더 보기(' + (list.length - f.n) + '곳)</button>' : '') + '</div>';
     const tg = d.triage;
     if (tg && tg.support.length) h += '<div class="cd red">' + cardLabel('지원 요청 ' + tg.support.length + '곳', true) + tg.support.map((x) => briefRow(x.client, esc(x.client) + '<br><span class="mu">' + esc([x.rep, x.at, x.memo].filter(Boolean).join(' · ')) + '</span>')).join('') + '</div>';
-    if (tg && tg.progress.length) h += '<p class="mu">못 돌보는 거래처 정리 진행: ' + esc(tg.progress.map((x) => x.rep + ' ' + x.done + '/' + x.total).join(' · ')) + '</p>';
+    if (tg && tg.progress.length) h += '<p class="mu">다시 챙길 거래처 정리 진행: ' + esc(tg.progress.map((x) => x.rep + ' ' + x.done + '/' + x.total).join(' · ')) + '</p>';
     h += '<p class="mu">' + esc(d.rule) + '</p><p class="mu">데이터 기준 ' + esc(d.dataAsOf) + ' · 사원을 고르면 그 사원 거래처 정리를 봅니다.</p>';
     screenShell(h);
     $$('[data-st]', scr()).forEach((el) => { el.onclick = () => { f.st = f.st === el.dataset.st ? '' : el.dataset.st; f.n = 50; paintAllClients(d); }; });
@@ -1751,11 +1751,11 @@ const GPT_URL = "";
     if (p.__error) return screenShell(errCard(p.__error));
     const w = (n) => (p.total ? Math.round((n / p.total) * 100) : 0);
     let h = '<b class="hd">내 거래처 ' + p.total + '곳</b><div class="stack"><div style="width:' + w(p.good) + '%;background:var(--ink)"></div><div style="width:' + w(p.caution) + '%;background:#8A8790"></div><div style="width:' + w(p.neglected) + '%;background:var(--red)"></div></div>';
-    h += '<div class="row sm"><span><b>' + p.good + '</b> 잘 관리</span><span><b>' + p.caution + '</b> 주의</span><span class="redt"><b>' + p.neglected + '</b> 못 돌봄</span></div>';
+    h += '<div class="row sm"><span><b>' + p.good + '</b> 잘 관리</span><span><b>' + p.caution + '</b> 주의</span><span class="redt"><b>' + p.neglected + '</b> 다시 챙길 곳</span></div>';
     h += '<div class="cd">' + cardLabel('관리 상태') + '<span class="mu">' + esc(p.rule) + '</span><div class="row"><span>원장 정보 없는 곳</span><b>' + p.noDirectorInfo + '곳</b></div><div class="row"><span>3개월 넘게 안 간 곳(기록 기준)</span><b>' + p.notVisited90 + '곳</b></div></div>';
     if (p.suggestions.length) h += suggestHtml(p);
     if (p.nextWeek.length) h += '<div class="cd">' + cardLabel('다음 주 동선') + '<span>' + esc(p.nextWeek.join(' · ')) + '</span></div>';
-    h += '<div class="btns2"><button class="bt bo" data-ask="알파에 요청: ">알파에 요청하기</button><button class="bt" data-ask="못 돌보는 거래처 재배분 요청 내용을 본부장님께 보낼 문구로 정리해 줘">재배분 요청</button></div>';
+    h += '<div class="btns2"><button class="bt bo" data-ask="알파에 요청: ">알파에 요청하기</button><button class="bt" data-ask="다시 챙길 거래처 재배분 요청 내용을 본부장님께 보낼 문구로 정리해 줘">재배분 요청</button></div>';
     h += '<p class="mu">데이터 기준 ' + esc(p.dataAsOf) + '</p>';
     screenShell(h);
     if (p.suggestions.length) wireSuggest(p);
@@ -1787,7 +1787,7 @@ const GPT_URL = "";
     const act = (s, i) => s.kind === 'kakao' ? '<button class="lnk" data-kk="' + i + '">' + s.items.length + '곳 안내문 모두 보기</button><div class="kks" id="kk' + i + '" hidden></div>'
       : s.kind === 'visit' ? '<button class="lnk" data-rt="' + i + '">' + s.items.length + '곳 모두 동선에 추가</button>'
         : s.kind === 'noaddr' ? '<span class="note">알파가 찾은 주소에는 \'알파에서 주소 확인함. 사무실과 다를 수 있음\'이 붙습니다. 못 찾은 곳만 사무실에 요청합니다.</span>' : '';
-    return '<div class="cd red">' + cardLabel('알파 제안 · 못 돌보는 ' + (p.neglectedOpen !== undefined ? p.neglectedOpen : p.neglected) + '곳', true) + p.suggestions.map((s, i) => '<details class="sg"><summary class="row"><span><b>' + esc(s.region) + ' ' + s.count + '곳</b><br><span class="mu">권하는 방법: ' + esc(s.suggest) + '</span><br><span class="mu">' + esc(s.clients.join(', ')) + '</span></span><span class="chv" aria-hidden="true"></span></summary>' +
+    return '<div class="cd red">' + cardLabel('알파 제안 · 다시 챙길 곳 ' + (p.neglectedOpen !== undefined ? p.neglectedOpen : p.neglected) + '곳', true) + p.suggestions.map((s, i) => '<details class="sg"><summary class="row"><span><b>' + esc(s.region) + ' ' + s.count + '곳</b><br><span class="mu">권하는 방법: ' + esc(s.suggest) + '</span><br><span class="mu">' + esc(s.clients.join(', ')) + '</span></span><span class="chv" aria-hidden="true"></span></summary>' +
       (s.items ? (SG_HOW[s.kind] ? '<b class="sgh">' + esc(SG_HOW[s.kind]) + '</b>' : '') + '<span class="mu">' + esc(s.why) + '</span><div class="list">' + s.items.map(row(s)).join('') + '</div>' + act(s, i) : '') + '</details>').join('') +
       '<span class="mu sm">지역을 누르면 거래처와 바로 할 일을 봅니다. \'정리\'로 답하면 진짜 다시 돌볼 곳만 남습니다' + (p.triaged ? '(정리한 곳 ' + p.triaged + '곳 숨김)' : '') + '.</span></div>';
   }
@@ -2379,7 +2379,7 @@ const GPT_URL = "";
     const d = await safe('portfolio', { target: '전체' });
     if (d.__error) return screenShell(errCard(d.__error));
     let h = '<b class="hd">거래처 진단</b><span class="mu">' + esc(d.rule) + '</span>';
-    h += '<div class="cd">' + cardLabel('사원별') + d.reps.map((r) => '<div class="row"><span><b>' + esc(r.rep) + '</b> ' + r.total + '곳 · 올해 ' + esc(r.thisYearText) + '<br><span class="mu">잘 관리 ' + r.good + ' · 주의 ' + r.caution + ' · 못 돌봄 ' + r.neglected + ' · 원장 정보 없음 ' + r.noDirectorInfo + '</span></span><span class="tg' + (r.review ? ' rd' : '') + '">회수 검토 ' + r.review + '</span></div>').join('') + '</div>';
+    h += '<div class="cd">' + cardLabel('사원별') + d.reps.map((r) => '<div class="row"><span><b>' + esc(r.rep) + '</b> ' + r.total + '곳 · 올해 ' + esc(r.thisYearText) + '<br><span class="mu">잘 관리 ' + r.good + ' · 주의 ' + r.caution + ' · 다시 챙길 곳 ' + r.neglected + ' · 원장 정보 없음 ' + r.noDirectorInfo + '</span></span><span class="tg' + (r.review ? ' rd' : '') + '">회수 검토 ' + r.review + '</span></div>').join('') + '</div>';
     const u = d.unassigned;
     h += '<div class="cd red">' + cardLabel('담당 없는 거래처 ' + u.count + '곳 · 예전 매출 ' + u.totalText, true) + '<span>A ' + u.grades.A + ' · B ' + u.grades.B + ' · C ' + u.grades.C + ' · D ' + u.grades.D + '</span>' +
       u.top.map((m) => '<div class="row"><span>' + esc(m.client) + '<br><span class="mu">' + esc([m.formerRep ? '전 담당 ' + m.formerRep : '', m.lastOrder ? '마지막 ' + m.lastOrder : ''].filter(Boolean).join(' · ')) + '</span></span><span class="tg' + (m.grade <= 'B' ? ' rd' : '') + '">' + esc(m.grade) + '</span></div>').join('') + '</div>';
