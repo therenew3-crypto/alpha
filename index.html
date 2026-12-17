@@ -2,8 +2,9 @@
 <html lang="ko">
 <head>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
+<link rel="apple-touch-icon" href="apple-touch-icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="리뉴 알파">
@@ -28,14 +29,14 @@ button{cursor:pointer}
 @keyframes breathe{50%{transform:scale(.9);opacity:.75}}
 /* 서버를 기다리는 동안 맨 위에 흐르는 빨간 막대 */
 #busy{position:fixed;inset:0 0 auto 0;z-index:30;pointer-events:none}
-#busy .bar{position:absolute;left:0;right:0;top:0;height:5px;overflow:hidden;background:color-mix(in srgb,var(--red) 25%,transparent)}
-#busy .bar i{position:absolute;top:0;bottom:0;width:45%;background:linear-gradient(90deg,transparent,#FF4D45 30%,#FF4D45 70%,transparent);box-shadow:0 0 10px #FF4D45;animation:busy 1s cubic-bezier(.4,0,.2,1) infinite}
+#busy .bar{position:absolute;left:0;right:0;top:0;height:5px;overflow:hidden;background:color-mix(in srgb,var(--brand-hi) 45%,transparent)}
+#busy .bar i{position:absolute;top:0;bottom:0;width:45%;background:linear-gradient(90deg,transparent,#0E6E6B 30%,#0E6E6B 70%,transparent);box-shadow:0 0 10px #0E6E6B;animation:busy 1s cubic-bezier(.4,0,.2,1) infinite}
 @keyframes busy{from{left:-45%}to{left:100%}}
 /* 3초 넘게 걸리면 아래쪽에 작은 안내(이슈 #48). 8초 넘으면 '자료가 많아 조금 더 걸립니다'로 바뀐다 */
 #busy .pillb{display:none;position:absolute;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);align-items:center;gap:8px;padding:6px 14px;border-radius:14px;
   background:var(--ink);color:var(--card);font-size:13px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.25);animation:pillin .2s ease-out}
 #busy.pill .pillb{display:flex}
-#busy .pillb .wave i{background:#FF4D45}
+#busy .pillb .wave i{background:#9DECE6}
 #busy .msg .m1,#busy .msg .m2{animation:none}#busy .msg .m2{opacity:0}#busy.slow .msg .m1{opacity:0}#busy.slow .msg .m2{opacity:1}
 /* 화면에 자리 표시·동선 계산 화면이 있거나, 직전 결과를 이미 보여 주는 중(#stale)·재고 검색이 휴대폰 결과를 먼저 보여 주고 '더 찾는 중'(#sMore)이면 안내는 띄우지 않고 막대만 */
 body:has(.sk-wrap,.rsearch,#stale,#sMore) #busy .pillb{display:none}
@@ -45,15 +46,15 @@ body:has(.sk-wrap,.rsearch,#stale,#sMore) #busy .pillb{display:none}
 /* 로그인 */
 #login{padding:64px 22px 40px;max-width:420px;margin:0 auto}
 .mark{display:inline-flex;align-items:center;gap:10px;font-size:15px;font-weight:800;letter-spacing:-.01em}
-.mark i{width:34px;height:34px;border-radius:10px;background:#E0203F;display:inline-flex;flex:none}
-.mark i svg{width:100%;height:100%;fill:#fff}
+.mark i{width:34px;height:34px;border-radius:10px;display:inline-flex;flex:none;overflow:hidden}
+.mark i svg{width:100%;height:100%}
 #login h1{font-size:34px;line-height:1.2;margin:28px 0 8px;letter-spacing:-.03em}
 #login p{color:var(--mut);margin:0}
 #login form{display:grid;gap:12px;margin-top:32px}
 #login input{height:58px;border:1.5px solid var(--line);border-radius:16px;padding:0 18px;background:var(--card);font-size:18px}
 #login input:focus{outline:none;border-color:var(--ink)}
 #loginErr{color:var(--redt);font-size:14.5px;min-height:20px}
-.primary{height:58px;border:0;border-radius:16px;background:var(--red);color:#fff;font-weight:800;font-size:18px}
+.primary{height:58px;border:0;border-radius:16px;background:var(--brand);color:#fff;font-weight:800;font-size:18px}
 /* 위쪽 막대: 왼쪽 홈 버튼, 오른쪽 이름·보는 사람(로그아웃은 더보기 맨 아래, 이슈 #62) */
 header{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:10px;padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top));
   background:color-mix(in srgb,var(--bg) 82%,transparent);-webkit-backdrop-filter:saturate(1.6) blur(16px);backdrop-filter:saturate(1.6) blur(16px)}
@@ -63,7 +64,7 @@ header .who{margin-left:auto;font-size:14px;font-weight:600;color:var(--mut);tex
 header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 @media (max-width:480px){#homeBtn .mt{display:none}}
 #viewAs{border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-size:14px;font-weight:700;padding:0 10px;min-height:38px;border-radius:999px;max-width:42vw}
-.installBtn{border:0;background:var(--red);color:#fff;font-size:13.5px;font-weight:700;padding:0 12px;min-height:38px;border-radius:999px}
+.installBtn{border:0;background:var(--brand);color:#fff;font-size:13.5px;font-weight:700;padding:0 12px;min-height:38px;border-radius:999px}
 .install-wide{width:100%;margin-top:14px;min-height:52px;border-radius:16px;font-size:16px;background:var(--navy)}
 /* 아래 탭 막대(떠 있는 반투명 막대) */
 #nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));width:calc(100% - 20px);max-width:560px;z-index:10;
@@ -75,7 +76,7 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 #nav button svg{width:23px;height:23px}
 #nav button .pill{position:relative}#nav .nb{position:absolute;top:-2px;right:2px;min-width:15px;height:15px;padding:0 4px;border-radius:8px;background:var(--bg2,#EEF0F3);color:var(--mut,#6B7280);font-size:10px;font-weight:700;line-height:15px;text-align:center}
 #nav button[aria-selected=true]{color:var(--ink)}
-#nav button[aria-selected=true] .pill{background:var(--redbg);color:var(--redt)}
+#nav button[aria-selected=true] .pill{background:var(--brand-hi);color:var(--brand)}
 #nav button:focus-visible{outline:2.5px solid var(--acc);outline-offset:-2px}
 #pane-screen{padding-bottom:calc(96px + env(safe-area-inset-bottom))!important}
 .btns{display:flex;gap:6px;flex-wrap:wrap}
@@ -83,12 +84,13 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 @media (prefers-reduced-motion:reduce){#nav button .pill{transition:none}#boot .mark i{animation:none}#busy .bar i{animation-duration:2.4s}}
 /* 화면 디자인(영업사원 하루 화면) — 검증판과 앱스 스크립트 웹앱이 같이 쓴다
    방향: 차 안·현장에서 한 손으로 보는 화면. 큰 글자, 높은 대비, 큰 터치 영역.
-   색: 잉크(남색) #0F1B2D · 리뉴 빨강 #E3120B(주요 동작) · 재고 초록/주황/빨강(상태) · 차가운 회색 바탕
+   색(대표 12-17, 이슈 #83): 잉크 #0F1B2D · 브랜드 딥 틸 #014249(주요 동작·첫 카드)·라이트 터콰이즈 #9DECE6(선택) · 빨강 #D92D20은 경보에만 · 차가운 회색 바탕
    눈에 띄는 요소는 하나 — 재고 화면의 큰 숫자. 나머지는 조용하게. */
 :root{color-scheme:light; /* 밝은 화면 고정(대표 12-17, 이슈 #62): 휴대폰이 다크 모드여도 따르지 않는다 */
   --bg:light-dark(#F3F4F6,#080D17);--card:light-dark(#FFFFFF,#18233A);--bg2:light-dark(#E6E9EE,#26324D);--line:light-dark(#D9DDE4,#3A4867);
-  --ink:light-dark(#0F1B2D,#F5F7FB);--mut:light-dark(#465060,#C2CADB);--navy:light-dark(#0F1B2D,#18243A);
-  --red:#E3120B;--redt:light-dark(#B40E08,#FF8A82);--redbg:light-dark(#FDECEB,#3A1614);
+  --ink:light-dark(#0F1B2D,#F5F7FB);--mut:light-dark(#465060,#C2CADB);--navy:#014249;
+  --brand:#014249;--brand-press:#0B5D63;--brand-lb:#0E6E6B;--brand-hi:#9DECE6;--brand-tint:#E6F8F6;
+  --red:#D92D20;--redt:light-dark(#B42318,#FF8A82);--redbg:light-dark(#FDECEA,#3A1614);
   --ok:light-dark(#0E8A5F,#3CCB8F);--okbg:light-dark(#E3F4EC,#0F2A20);
   --warn:light-dark(#A85F00,#F0B24A);--warnbg:light-dark(#FFF3DC,#33270F);
   --acc:light-dark(#2457D6,#7DA2FF);--accbg:light-dark(#E8EEFC,#17223D);
@@ -108,7 +110,7 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .cd.red{border-color:light-dark(#F4C7C4,#5A2522)}
 .cd.warn{background:var(--warnbg);border-color:transparent;box-shadow:none;color:var(--ink)}
 .lb{font-size:17px;font-weight:800;color:var(--ink);letter-spacing:-.01em}
-.lb.red{color:var(--redt)}.cd.dark .lb{color:#AFC0DA}.cd.dark .lb.red{color:#FF8A82}
+.lb.red{color:var(--brand-lb)}.cd.red .lb.red{color:var(--redt)}.cd.dark .lb,.cd.dark .lb.red{color:var(--brand-hi)}
 .big{font-size:28px;line-height:1.2;font-weight:800;letter-spacing:-.02em}
 .mu{color:#6B7684;font-size:14.5px}.mu2{color:#C6D0E0;font-size:14.5px}
 .tg{flex:none;display:inline-flex;align-items:center;font-size:13px;font-weight:700;line-height:1;padding:5px 9px;border-radius:999px;background:var(--bg2);color:var(--mut);white-space:nowrap}
@@ -123,7 +125,8 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .mono{font-weight:700}
 .bt{border:0;border-radius:var(--r-sm);background:var(--ink);color:var(--card);font-weight:700;font-size:16px;min-height:50px;padding:0 16px;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;font-family:var(--font);transition:transform .08s}
 .bt:active{transform:scale(.98)}
-.bt.red{background:var(--red);color:#fff}
+.bt.red{background:var(--brand);color:#fff}.bt.red:active{background:var(--brand-press)}
+.cd.dark .bt.red{background:var(--brand-hi);color:var(--brand)}
 .bt.bo{background:var(--card);color:var(--ink);border:1.5px solid var(--line)}
 .bt.del{background:var(--redbg);color:var(--redt);border:1.5px solid light-dark(#F1B5B1,#7A2E2A)}
 .bt.sm{min-height:38px;font-size:14px;padding:0 12px;border-radius:10px}
@@ -132,19 +135,19 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .btns2{display:flex;gap:8px}.btns2>*{flex:1}
 .btns{display:flex;gap:8px;flex-wrap:wrap}
 .btns button,.chip{border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;min-height:40px;font-size:14.5px;font-weight:600;color:var(--ink);display:inline-flex;align-items:center;gap:6px;font-family:var(--font)}
-.chip.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.chip.on{background:var(--brand-hi);color:var(--brand);border-color:var(--brand-hi)}
 .chip .x{opacity:.7;font-size:16px;line-height:1}
 .rc{position:relative;display:inline-flex}.rc .chip{padding-right:36px}
 .btns .rc .rx{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:30px;height:30px;min-height:0;padding:0;border:0;border-radius:50%;background:none;color:var(--mut);font-size:18px;font-weight:400;justify-content:center}
 .btns .rc .chip.on+.rx{color:var(--card)}
-.bar{height:10px;border-radius:5px;background:var(--bg2)}.bar>div{height:10px;border-radius:5px;background:var(--red)}
+.bar{height:10px;border-radius:5px;background:var(--bg2)}.bar>div{height:10px;border-radius:5px;background:var(--brand)}
 .stack{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--bg2)}
 .redt{color:var(--redt)}
 .map{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:12px 14px;border-radius:var(--r-sm);background:var(--bg2)}
 .rg{font-weight:700;font-size:14px}.ar{color:var(--mut)}
 .rec{display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 0;border-radius:var(--r-md);background:var(--card);border:1px solid var(--line)}
-.mic{width:76px;height:76px;border-radius:50%;border:0;background:var(--red);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(227,18,11,.3)}
-.mic.on{box-shadow:0 0 0 8px var(--redbg)}
+.mic{width:76px;height:76px;border-radius:50%;border:0;background:var(--brand);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(1,66,73,.3)}
+.mic.on{box-shadow:0 0 0 8px var(--brand-tint)}
 .pk{border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden;background:var(--card)}
 .pkh{background:var(--navy);color:#fff;padding:16px;display:flex;flex-direction:column;gap:4px}
 .pkh b{font-size:19px}
@@ -168,7 +171,7 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .quick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .quick button{display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:var(--card);border-radius:var(--r-md);padding:14px 4px 12px;font-size:13px;font-weight:700;color:var(--ink);box-shadow:var(--shadow);font-family:var(--font);min-height:76px}
 .quick .qi{width:40px;height:40px;border-radius:13px;display:flex;align-items:center;justify-content:center;background:var(--bg2)}
-.quick button:first-child .qi{background:var(--redbg);color:var(--redt)}
+.quick button:first-child .qi{background:var(--brand-tint);color:var(--brand)}
 .list{display:flex;flex-direction:column}
 .rowr{display:flex;align-items:center;gap:8px;flex:none}.rowr .bt{white-space:nowrap}
 .list>.lk:first-child{padding-top:2px}
@@ -176,7 +179,7 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 /* 재고: 이 앱에서 가장 큰 숫자 */
 .stk{gap:12px;padding:18px 18px 16px}
 /* 재고 검색 두 단계(이슈 #49): 서버 결과로 숫자가 바뀐 카드만 잠깐 테두리, 아래 '더 찾는 중…' */
-.stk.chg{animation:stkchg 1.8s ease-out}@keyframes stkchg{from{box-shadow:0 0 0 2px var(--red)}to{box-shadow:0 0 0 0 transparent}}
+.stk.chg{animation:stkchg 1.8s ease-out}@keyframes stkchg{from{box-shadow:0 0 0 2px var(--brand)}to{box-shadow:0 0 0 0 transparent}}
 #sMore{display:inline-flex;align-items:center;gap:8px;justify-content:center}
 .stk .nm{font-size:18px;font-weight:800;letter-spacing:-.01em;line-height:1.35}
 .stk .sp{font-size:15px;font-weight:600;color:var(--mut)}
@@ -203,7 +206,7 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .sugg button{border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:12px 14px;font:inherit;color:inherit;min-height:48px}
 .sugg button:last-child{border-bottom:0}
 .tgl{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600}
-.tgl input{width:22px;height:22px;accent-color:var(--red)}
+.tgl input{width:22px;height:22px;accent-color:var(--brand)}
 .sum{display:flex;gap:18px;flex-wrap:wrap}
 .sum div{display:flex;flex-direction:column}
 .sum b{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
@@ -262,7 +265,7 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .sk-t{display:flex;align-items:center;justify-content:center;gap:10px;font-size:16px;font-weight:700;color:var(--ink);text-align:center}
 .sk-n{display:block;font-size:12px;color:var(--mut);text-align:center;margin-top:-4px}
 .wave{display:inline-flex;gap:4px;flex:none}
-.wave i{width:7px;height:7px;border-radius:50%;background:var(--red);animation:wave 1s ease-in-out infinite}
+.wave i{width:7px;height:7px;border-radius:50%;background:var(--brand-lb);animation:wave 1s ease-in-out infinite}
 .wave i:nth-child(2){animation-delay:.15s}.wave i:nth-child(3){animation-delay:.3s}
 @keyframes wave{0%,60%,100%{transform:translateY(0);opacity:.45}30%{transform:translateY(-6px);opacity:1}}
 .msg{display:inline-grid;justify-items:center}.msg>span{grid-area:1/1;display:inline-flex;align-items:center;gap:10px}
@@ -274,10 +277,10 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .rmap{width:100%;max-width:340px}
 .rmap svg{display:block;width:100%;height:auto;overflow:visible}
 .rmap .road{fill:none;stroke:var(--bg2);stroke-width:6;stroke-linecap:round}
-.rmap .road.run{stroke:var(--red);stroke-width:4;stroke-dasharray:14 12;animation:dash .9s linear infinite}
+.rmap .road.run{stroke:var(--brand-lb);stroke-width:4;stroke-dasharray:14 12;animation:dash .9s linear infinite}
 .rmap .node{fill:var(--card);stroke:var(--ink);stroke-width:3}
-.rmap .ping{fill:var(--red);opacity:0;transform-box:fill-box;transform-origin:center;animation:ping 2.6s ease-out infinite;animation-delay:calc(var(--i) * .65s)}
-.rmap .car{fill:var(--red);stroke:#fff;stroke-width:2.5}
+.rmap .ping{fill:var(--brand-lb);opacity:0;transform-box:fill-box;transform-origin:center;animation:ping 2.6s ease-out infinite;animation-delay:calc(var(--i) * .65s)}
+.rmap .car{fill:var(--brand);stroke:#fff;stroke-width:2.5}
 @keyframes dash{to{stroke-dashoffset:-26}}
 @keyframes ping{0%{opacity:.55;transform:scale(1)}70%,100%{opacity:0;transform:scale(3.2)}}
 .rstep{font-size:18px;font-weight:800;letter-spacing:-.02em;margin-top:4px}
@@ -285,7 +288,7 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 @keyframes up{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .rdots{display:flex;gap:6px;margin-top:4px}
 .rdots i{width:22px;height:5px;border-radius:3px;background:var(--bg2);transition:background .3s}
-.rdots i.on{background:var(--red)}
+.rdots i.on{background:var(--brand)}
 @media (prefers-reduced-motion:reduce){.bt{transition:none}.sk,.rmap .road.run,.rmap .ping,.rstep.in,.wave i{animation:none}.rmap .car{display:none}}
 
 /* 종료 확인(휴대폰 뒤로 가기) */
@@ -336,7 +339,7 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .mb.nd{align-items:center;justify-content:center}
 .mb.nd i{display:none}
 .mb.nd::before{content:'—';color:var(--mut);font-size:12px}
-.mb b{position:absolute;left:-2px;right:-2px;height:2px;background:var(--red)}
+.mb b{position:absolute;left:-2px;right:-2px;height:2px;background:var(--brand-lb)}
 .mb span{position:absolute;bottom:-18px;left:0;right:0;text-align:center;font-size:11px;color:var(--mut)}
 #viewing{font-size:12px;color:var(--mut)}
 
@@ -367,7 +370,7 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .sgb{min-height:38px;font-size:15px;padding:0 12px;white-space:nowrap}.sgb svg{width:17px;height:17px}.sgb.on{border-color:var(--ink)}
 /* 거래처 정리(이슈 #78): 줄 오른쪽 작은 '정리' → 고르는 칸, 주소 후보 */
 .sgw{display:flex;flex-direction:column;gap:6px}.sgw[hidden]{display:none}
-.tgl{min-height:38px;padding:0 4px;text-decoration:underline}
+.tgk{min-height:38px;padding:0 4px;text-decoration:underline}
 .trg,.afc{display:flex;flex-direction:column;gap:8px;padding:4px 0 8px}.trg[hidden],.trs[hidden],.afc[hidden]{display:none}
 .trg .btns{flex-wrap:wrap}.trm{min-height:40px}
 /* 홈 인사(이슈 #79): 인사 줄 전체가 버튼, 그다음 두 줄은 작은 링크 */
@@ -391,10 +394,10 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 </style>
 </head>
 <body>
-<div id="boot" role="status"><span class="mark"><i><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M40.9 76.3Q32.1 76.3 27 69.6Q22 62.9 22 51Q22 38.1 28.1 30.9Q34.2 23.7 44.4 23.7Q55.4 23.7 60.1 35.4H60.4L62.9 25H78V27.1Q74.1 33.3 69.5 49.4Q71 57.6 72.3 62Q73.5 66.5 75.3 70.5L77.8 71.3V75.3H60.8Q59.2 70.9 57.9 63.6H57.6Q53.8 70.5 49.9 73.4Q46 76.3 40.9 76.3ZM46.2 29.9Q41.8 29.9 39.8 34.9Q37.7 40 37.7 50.7Q37.7 59.1 39.5 63.9Q41.2 68.6 44.5 68.6Q48.1 68.6 51.3 63.9Q54.6 59.2 57 49.9Q56 40.1 53.3 35Q50.5 29.9 46.2 29.9Z"/></svg></i></span>불러오는 중…</div>
+<div id="boot" role="status"><span class="mark"><i><svg viewBox="0 0 388 388" aria-hidden="true"><rect width="388" height="388" rx="64" fill="#9DECE6"/><path fill="#014249" fill-rule="evenodd" d="M 233 151 L 269 97 H 320 L 248 201 C 239 220 242 252 265 252 C 278 252 292 242 307 232 L 309 234 C 294 263 272 281 250 281 C 226 281 210 263 207 234 C 180 262 151 281 119 281 C 85 281 65 258 65 227 C 65 177 128 114 186 114 C 210 114 225 127 233 151 Z M 217 171 C 217 148 207 133 187 133 C 152 133 108 187 108 229 C 108 247 117 260 134 260 C 164 260 217 203 217 171 Z"/></svg></i></span>불러오는 중…</div>
 <div id="busy" role="progressbar" aria-label="불러오는 중" hidden><div class="bar"><i></i></div><div class="pillb"><span class="msg"><span class="m1"><span class="wave" aria-hidden="true"><i></i><i></i><i></i></span><span id="busyMsg">자료 가져오는 중</span></span><span class="m2"><span class="wave" aria-hidden="true"><i></i><i></i><i></i></span>자료가 많아 조금 더 걸립니다</span></span></div></div>
 <section id="login" hidden>
-  <span class="mark"><i><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M40.9 76.3Q32.1 76.3 27 69.6Q22 62.9 22 51Q22 38.1 28.1 30.9Q34.2 23.7 44.4 23.7Q55.4 23.7 60.1 35.4H60.4L62.9 25H78V27.1Q74.1 33.3 69.5 49.4Q71 57.6 72.3 62Q73.5 66.5 75.3 70.5L77.8 71.3V75.3H60.8Q59.2 70.9 57.9 63.6H57.6Q53.8 70.5 49.9 73.4Q46 76.3 40.9 76.3ZM46.2 29.9Q41.8 29.9 39.8 34.9Q37.7 40 37.7 50.7Q37.7 59.1 39.5 63.9Q41.2 68.6 44.5 68.6Q48.1 68.6 51.3 63.9Q54.6 59.2 57 49.9Q56 40.1 53.3 35Q50.5 29.9 46.2 29.9Z"/></svg></i>리뉴메디칼</span>
+  <span class="mark"><i><svg viewBox="0 0 388 388" aria-hidden="true"><rect width="388" height="388" rx="64" fill="#9DECE6"/><path fill="#014249" fill-rule="evenodd" d="M 233 151 L 269 97 H 320 L 248 201 C 239 220 242 252 265 252 C 278 252 292 242 307 232 L 309 234 C 294 263 272 281 250 281 C 226 281 210 263 207 234 C 180 262 151 281 119 281 C 85 281 65 258 65 227 C 65 177 128 114 186 114 C 210 114 225 127 233 151 Z M 217 171 C 217 148 207 133 187 133 C 152 133 108 187 108 229 C 108 247 117 260 134 260 C 164 260 217 203 217 171 Z"/></svg></i>리뉴메디칼</span>
   <h1>리뉴 알파</h1>
   <p>휴대폰 안의 영업지원팀. 이름과 PIN으로 들어오세요.</p>
   <form id="loginForm" autocomplete="off">
@@ -407,7 +410,7 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 </section>
 <div id="main" class="wrap" hidden>
   <header>
-    <button id="homeBtn" aria-label="홈으로"><span class="mark"><i><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M40.9 76.3Q32.1 76.3 27 69.6Q22 62.9 22 51Q22 38.1 28.1 30.9Q34.2 23.7 44.4 23.7Q55.4 23.7 60.1 35.4H60.4L62.9 25H78V27.1Q74.1 33.3 69.5 49.4Q71 57.6 72.3 62Q73.5 66.5 75.3 70.5L77.8 71.3V75.3H60.8Q59.2 70.9 57.9 63.6H57.6Q53.8 70.5 49.9 73.4Q46 76.3 40.9 76.3ZM46.2 29.9Q41.8 29.9 39.8 34.9Q37.7 40 37.7 50.7Q37.7 59.1 39.5 63.9Q41.2 68.6 44.5 68.6Q48.1 68.6 51.3 63.9Q54.6 59.2 57 49.9Q56 40.1 53.3 35Q50.5 29.9 46.2 29.9Z"/></svg></i><span class="mt">리뉴 알파</span></span></button>
+    <button id="homeBtn" aria-label="홈으로"><span class="mark"><i><svg viewBox="0 0 388 388" aria-hidden="true"><rect width="388" height="388" rx="64" fill="#9DECE6"/><path fill="#014249" fill-rule="evenodd" d="M 233 151 L 269 97 H 320 L 248 201 C 239 220 242 252 265 252 C 278 252 292 242 307 232 L 309 234 C 294 263 272 281 250 281 C 226 281 210 263 207 234 C 180 262 151 281 119 281 C 85 281 65 258 65 227 C 65 177 128 114 186 114 C 210 114 225 127 233 151 Z M 217 171 C 217 148 207 133 187 133 C 152 133 108 187 108 229 C 108 247 117 260 134 260 C 164 260 217 203 217 171 Z"/></svg></i><span class="mt">리뉴 알파</span></span></button>
     <span class="who" id="who"></span>
     <select id="viewAs" hidden aria-label="보는 사람"></select>
     <button class="installBtn" id="installBtn" type="button" hidden>앱 설치</button>
@@ -1688,7 +1691,7 @@ const GPT_URL = "";
       return '<div class="sgw" data-c="' + esc(it.client) + '"><div class="row lk sgr" data-c="' + esc(it.client) + '"><button class="rrb" data-go="visit" data-arg="' + esc(it.client) + '"><b>' + esc(it.client) + '</b>' +
         (it.contactedDays !== null && it.contactedDays !== undefined ? ' <span class="tg gn">연락함 ' + (it.contactedDays ? it.contactedDays + '일 전' : '오늘') + '</span>' : '') +
         '<br><span class="mu">' + esc(meta) + '</span>' + (it.closedNote ? '<br><span class="mu redt">' + esc(it.closedNote) + '</span>' : '') + (it.receivableText ? '<br><span class="mu redt">미수 ' + esc(it.receivableText) + '</span>' : '') + '</button>' +
-        '<span class="rowr">' + btn(s, it) + (s.kind === 'oneoff' ? '' : '<button class="lnk tgl" data-tg="1">정리</button>') + '</span></div>' + cands(it) + '</div>';
+        '<span class="rowr">' + btn(s, it) + (s.kind === 'oneoff' ? '' : '<button class="lnk tgk" data-tg="1">정리</button>') + '</span></div>' + cands(it) + '</div>';
     };
     const act = (s, i) => s.kind === 'kakao' ? '<button class="lnk" data-kk="' + i + '">' + s.items.length + '곳 안내문 모두 보기</button><div class="kks" id="kk' + i + '" hidden></div>'
       : s.kind === 'visit' ? '<button class="lnk" data-rt="' + i + '">' + s.items.length + '곳 모두 동선에 추가</button>'
