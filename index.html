@@ -363,6 +363,8 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .sg[open]>summary>span:first-child::after{transform:rotate(90deg)}
 .kks{display:flex;flex-direction:column;gap:14px}.kkc{display:flex;flex-direction:column;gap:6px}
 .tg.sm{font-size:11px;padding:3px 6px;vertical-align:1px}
+/* 최근 공지(이슈 #60): 홈 맨 아래 한 줄 */
+.ntc{border-top:0;padding:0 2px}.ntc>summary{min-height:40px}.pre{white-space:pre-wrap}
 
 </style>
 </head>
@@ -716,8 +718,21 @@ const GPT_URL = "";
     if (b.newLeads && b.newLeads.length) h += '<div class="cd">' + cardLabel('새 문의 ' + b.newLeads.length) + b.newLeads.map((l) => '<span>' + esc(l.client) + ' · ' + esc(l.source) + ' · ' + esc(l.memo) + '</span>').join('') + '</div>';
     if (b.orderUpdates && b.orderUpdates.length) h += '<div class="cd">' + cardLabel('주문 처리 소식') + b.orderUpdates.map((o) => '<span>' + esc(o.client) + ' · ' + esc(o.product) + ' ' + esc(o.spec) + ' → ' + esc(o.status) + '</span>').join('') + '</div>';
     if (b.weeklyFocus && b.weeklyFocus.length) h += '<div class="cd">' + cardLabel('이번 주 방향') + '<div class="wf">' + b.weeklyFocus.map(weeklyItem).join('') + '</div><span class="mu">항목을 누르면 할 일과 바로가기가 나옵니다.</span></div>';
+    // 최근 공지(카톡 공지방, 이슈 #60): 맨 아래 작은 한 줄, 누르면 목록. 날짜·시간이 있으면 '내 일정에 넣기'
+    const nts = b.notices || [];
+    if (nts.length) h += '<details class="sg ntc"><summary><span class="mu">공지 · ' + esc(b.noticeLine || '') + '</span></summary>' +
+      nts.map((n, i) => '<div class="kkc"><span class="mu sm">' + esc(n.at + ' · ' + n.author) + '</span><span class="pre">' + esc(n.text) + '</span>' +
+        (n.sched ? '<button class="bt bo" data-sch="' + i + '">내 일정에 넣기 (' + esc(n.sched.date.slice(5) + (n.sched.time ? ' ' + n.sched.time : '')) + ')</button>' : '') + '</div>').join('') + '</details>';
     h += '<p class="mu">' + esc('데이터 기준 ' + b.dataAsOf) + '</p>';
     screenShell(h);
+    $$('[data-sch]', scr()).forEach((el) => {
+      el.onclick = async () => {
+        const n = nts[+el.dataset.sch].sched;
+        el.disabled = true;
+        const r = await safe('schedule_create', { date: n.date, time: n.time, title: n.title });
+        if (r && !r.__error) { el.textContent = '일정에 넣었습니다'; toast('내 일정에 넣었습니다.'); } else { el.disabled = false; toast('일정을 넣지 못했습니다.'); }
+      };
+    });
     spWire(scr());
     weeklyWire();
     if (isMgr()) trailHome();
@@ -803,6 +818,13 @@ const GPT_URL = "";
       (b.unassigned ? '<tr class="un"><th>담당 미지정<span class="mu">' + esc(b.unassigned.names.slice(0, 4).join(', ') + (b.unassigned.names.length > 4 ? ' 외' : '')) + '</span></th>' +
         BOARD_COLS.map((c) => '<td class="num">' + c[2](b.unassigned) + '</td>').join('') + '</tr>' : '') +
       '</tbody></table></div></div>';
+    // 카톡에서(이슈 #60): 답 없는 질문·반복 제품 이슈. 없으면 카드도 없음
+    const kk = b.kakao;
+    if (kk && (kk.unanswered || (kk.repeatIssues || []).length)) {
+      h += '<div class="cd">' + cardLabel('카톡에서') +
+        (kk.repeatIssues || []).map((x) => '<details class="sg"><summary><span>반복 이슈 · ' + esc(x.product + ' ' + x.count + '건(14일)') + '</span></summary><span class="mu">' + esc('보고 ' + x.reporters.join(', ') + (x.clients.length ? ' · ' + x.clients.join(', ') : '') + ' · 최근 ' + x.last) + '</span><span>' + esc(x.sample) + '</span></details>').join('') +
+        (kk.unanswered ? '<details class="sg"><summary><span>답 없는 질문 ' + kk.unanswered + '</span></summary>' + kk.questions.map((q) => '<span><span class="mu">' + esc(q.at.slice(5) + ' ' + q.author) + '</span> ' + esc(q.question) + '</span>').join('') + '</details>' : '') + '</div>';
+    }
     if (b.specialRank) h += '<div class="cd" id="spRankBox"></div>';
     h += '<div id="trailHome"></div>';
     h += (b.notes || []).map((n) => '<p class="mu">' + esc(n) + '</p>').join('') + '<p class="mu">' + esc('데이터 기준 ' + b.dataAsOf) + '</p>';
@@ -1393,7 +1415,8 @@ const GPT_URL = "";
     if (c.note) h += errCard(c.note);
     // 최근 주문이 있으면 '마지막 주문' 줄은 아래 '최근 주문' 목록이 대신한다
     const orders = c.recentOrders || [];
-    const changes = (c.changes || []).filter((x) => !(orders.length && x.indexOf('마지막 주문') === 0));
+    const changes = (c.changes || []).filter((x) => !(orders.length && x.indexOf('마지막 주문') === 0))
+      .concat((c.clientChanges || []).map((x) => '카톡 ' + x.at.slice(5, 10) + ' ' + x.reporter + ': ' + x.content)); // 사업자변경·폐업·원장 바뀜(이슈 #60)
     if (changes.length) h += '<div class="cd red">' + cardLabel('무엇이 바뀌었나', true) + changes.map((x) => '<span>' + esc(x) + '</span>').join('') + (c.lastNote ? '<span class="mu">지난 기록: ' + esc(c.lastNote) + '</span>' : '') + '</div>';
     if (orders.length) h += visitOrders(orders, c);
     if (c.topProducts) h += '<div class="cd">' + cardLabel('자주 사는 제품') + '<span>' + esc(c.topProducts) + '</span>' + (c.receivableText && c.receivableText !== '없음' ? '<span class="mu">미수 ' + esc(c.receivableText) + '</span>' : '') + '</div>';
