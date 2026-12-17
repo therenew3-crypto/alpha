@@ -2214,7 +2214,11 @@ const GPT_URL = "";
     }
     $('#shOut').innerHTML = r.items.length ? r.items.map((s) => '<div class="cd"><b>' + esc(s.client) + '</b><span>' + esc([s.shippedAt, s.product + (s.qty ? ' ' + s.qty + '개' : ''), s.status].filter(Boolean).join(' · ')) + '</span>' +
       '<span class="mu">' + esc((s.carrier || '택배사 미상') + ' ' + (s.trackingNo || '송장번호 없음')) + '</span>' +
-      (s.trackingUrl ? '<a class="bt bo" target="_blank" rel="noopener" href="' + esc(s.trackingUrl) + '">배송 조회</a>' : '') + '</div>').join('') : errCard(r.message);
+      (s.trackingUrl ? '<a class="bt bo" target="_blank" rel="noopener" href="' + esc(s.trackingUrl) + '">배송 조회</a>' : '') + '</div>').join('')
+      : r.fallback ? '<div class="cd">' + cardLabel(r.shipNote) + '<span class="mu sm">' + esc(r.fallback.basis) + '</span>' + // 송장 자료 연결 전: 경영박사 매출 기준 최근 출고(이슈 #85)
+        (r.fallback.items.length ? '<div class="list">' + r.fallback.items.map((x) => briefRow(x.client, esc(x.client) + '<br><span class="mu">' + esc([x.date, (x.product + ' ' + (x.spec || '')).trim(), x.qty ? x.qty + '개' : ''].filter(Boolean).join(' · ')) + '</span>')).join('') + '</div>'
+          : '<span class="mu">경영박사 매출에도 최근 출고가 없습니다.</span>') + '</div>'
+        : errCard(r.message);
   }
 
   /* ---------- 9. 데이터 상태(들어온 자료 → 켜진 기능) ---------- */
