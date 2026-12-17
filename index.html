@@ -574,6 +574,8 @@ const GPT_URL = "";
   };
   const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* 저장이 막힌 브라우저: 이번 화면에서만 */ } };
+  // 기본 PIN(000000) 바꾸기 권유(이슈 #61): 한 번만 묻고, '나중에'를 누른 날을 기억한다(7일 뒤 더보기에 작은 안내 한 줄)
+  const PIN_ASK = () => 'alphaPinAsk:' + ((S.rep && (S.rep.id || S.rep.name)) || '');
   const shortName = (n) => String(n || '').replace(/치과의원|치과병원/, '치과');
 
   function screenShell(html) {
@@ -696,6 +698,10 @@ const GPT_URL = "";
     const pf = b.performance || {};
     let h = '<div class="hello"><span class="mu">' + esc(b.date) + '</span><b class="hd">' + esc((isMgr() && S.viewAs) || S.rep.name) + ' 님,<br>' + (region ? '오늘은 ' + esc(region) + '입니다' : '오늘 일정을 정리했습니다') + '</b></div>';
     spBadge(b.specialCount || 0);
+    if (S.rep && S.rep.defaultPin && !S.viewAs && !lsGet(PIN_ASK(), '')) {
+      h += '<div class="cd" id="pinAsk"><span>PIN을 기억하기 쉬운 번호로 바꾸시겠어요?</span><span class="mu">지금은 기본 PIN(000000)입니다.</span>' +
+        '<div class="btns2"><button class="bt bo" id="pinNow" data-go="pin">바꾸기</button><button class="bt bo" id="pinLater">나중에</button></div></div>';
+    }
     // 순서(이슈 #14): 오늘 동선 → 챙길 거래처 → 진행 중 특판(간단한 목록) → 그 밖의 카드. 재고 검색은 특판·재고 탭에서만
     h += '<div class="cd dark">' + cardLabel('오늘 동선', true) + '<b class="big">방문 ' + b.route.length + '곳</b><span class="mu2">' +
       esc(b.route.map((r) => (r.time ? r.time + ' ' : '') + shortName(r.client)).slice(0, 4).join(' → ') || '등록된 방문 없음 — 꼭 갈 곳을 고르면 순서를 짜 드립니다') +
@@ -725,6 +731,8 @@ const GPT_URL = "";
         (n.sched ? '<button class="bt bo" data-sch="' + i + '">내 일정에 넣기 (' + esc(n.sched.date.slice(5) + (n.sched.time ? ' ' + n.sched.time : '')) + ')</button>' : '') + '</div>').join('') + '</details>';
     h += '<p class="mu">' + esc('데이터 기준 ' + b.dataAsOf) + '</p>';
     screenShell(h);
+    if ($('#pinLater')) $('#pinLater').onclick = () => { lsSet(PIN_ASK(), fmtDate_(now_())); $('#pinAsk').style.display = 'none'; };
+    if ($('#pinNow')) $('#pinNow').addEventListener('click', () => lsSet(PIN_ASK(), fmtDate_(now_())));
     $$('[data-sch]', scr()).forEach((el) => {
       el.onclick = async () => {
         const n = nts[+el.dataset.sch].sched;
@@ -1656,6 +1664,11 @@ const GPT_URL = "";
   }
 
   /* ---------- 7. 더보기: 기록·배송·알파 질문 + 관리 화면 ---------- */
+  // '나중에'를 누르고 7일이 지났는데 아직 기본 PIN이면 더보기 PIN 줄에 작은 안내
+  function pinLate() {
+    const d = lsGet(PIN_ASK(), '');
+    return !!(S.rep && S.rep.defaultPin && d && now_().getTime() - new Date(d + 'T00:00:00').getTime() >= 7 * 86400000);
+  }
   function renderMore() {
     let h = '<b class="hd">더보기</b>';
     const row = (attr, icon, title, sub) => '<button class="row lk" ' + attr + '><span style="display:flex;gap:12px;align-items:center"><span class="qi" style="width:40px;height:40px;border-radius:13px;display:flex;align-items:center;justify-content:center;background:var(--bg2);flex:none">' + icon + '</span><span><b>' + esc(title) + '</b>' + (sub ? '<br><span class="mu">' + esc(sub) + '</span>' : '') + '</span></span><span class="mu">›</span></button>';
@@ -1671,10 +1684,12 @@ const GPT_URL = "";
     ];
     h += '<span class="lb">알파에게 바로 묻기</span><div class="grid2">' + items.map((i) => '<button class="cd lk" data-ask="' + esc(i[1]) + '"><b>' + esc(i[0]) + '</b></button>').join('') + '</div>';
     h += '<div class="cd"><div class="list">' + row('data-go="status"', IC.grid, '데이터 상태', '들어온 자료와 켜진 기능') +
-      row('data-go="pin"', IC.pen, 'PIN 바꾸기', '지금 PIN 확인 후 새 PIN으로') +
+      row('data-go="pin"', IC.pen, 'PIN 바꾸기', pinLate() ? '아직 기본 PIN(000000)입니다 — 기억하기 쉬운 번호로 바꿔 보세요' : '지금 PIN 확인 후 새 PIN으로') +
       (isMgr() ? row('data-go="kakao"', IC.chat, '카톡 붙여넣기(본부장·관리자)', '단톡방 대화를 복사해 붙이면 방문 기록·특판으로') : '') +
       (isMgr() ? row('data-go="trail"', IC.pin, '다녀온 곳(본부장·관리자)', '사원별 하루 보고 순서·동선 점검') : '') +
       (isMgr() ? row('data-go="diagnosis"', IC.grid, '거래처 진단(본부장)', '사원별 관리 상태·담당 없는 거래처') : '') + '</div></div>';
+    const dp = (isMgr() && S.rep.defaultPinReps) || [];
+    if (dp.length) h += '<p class="mu">' + esc('기본 PIN(000000) 사용 ' + dp.length + '명: ' + dp.slice(0, 8).join(', ') + (dp.length > 8 ? ' 외' : '')) + '</p>';
     const admin = moreAdmin();
     if (admin.length) h += '<div class="cd">' + cardLabel('관리') + '<div class="btns2">' + admin.map((a) => '<button class="bt bo" data-go="' + esc(a[0]) + '">' + esc(a[1]) + '</button>').join('') + '</div></div>';
     screenShell(h);
@@ -2050,6 +2065,8 @@ const GPT_URL = "";
       ['pCur', 'pNew', 'pNew2'].forEach((id) => { $('#' + id).value = ''; });
       if (r.__error) { out.className = 'note warnbox'; out.textContent = r.__error; return; }
       keepToken(r.token);
+      if (S.rep) S.rep.defaultPin = false; // 기본 PIN 권유 끝(이슈 #61)
+      lsSet(PIN_ASK(), fmtDate_(now_()));
       out.className = 'note';
       out.textContent = r.note;
     };
