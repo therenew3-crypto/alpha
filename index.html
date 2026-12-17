@@ -1837,7 +1837,7 @@ const GPT_URL = "";
     const w = (n) => (p.total ? Math.round((n / p.total) * 100) : 0);
     let h = '<b class="hd">내 거래처 ' + p.total + '곳</b><div class="stack"><div style="width:' + w(p.good) + '%;background:var(--ink)"></div><div style="width:' + w(p.caution) + '%;background:#8A8790"></div><div style="width:' + w(p.neglected) + '%;background:var(--red)"></div></div>';
     h += '<div class="row sm"><span><b>' + p.good + '</b> 잘 관리</span><span><b>' + p.caution + '</b> 주의</span><span class="redt"><b>' + p.neglected + '</b> 다시 챙길 곳</span></div>';
-    h += '<div class="cd">' + cardLabel('관리 상태') + '<span class="mu">' + esc(p.rule) + '</span><div class="row"><span>원장 정보 없는 곳</span><b>' + p.noDirectorInfo + '곳</b></div><div class="row"><span>3개월 넘게 안 간 곳(기록 기준)</span><b>' + p.notVisited90 + '곳</b></div></div>';
+    h += '<div class="cd">' + cardLabel('관리 상태') + '<span class="mu">' + esc(p.rule) + '</span><div class="row"><span>원장 정보 없는 곳</span><b>' + p.noDirectorInfo + '곳</b></div>' + (p.notVisited90 === null ? '<span class="mu">방문 기록 쌓는 중' + (p.recordSince ? '(' + esc(p.recordSince) + '부터)' : '') + ' — 30일이 지나면 3개월 넘게 안 간 곳을 셉니다</span>' : '<div class="row"><span>3개월 넘게 안 간 곳(기록 기준)</span><b>' + p.notVisited90 + '곳</b></div>') + '</div>';
     if (p.suggestions.length) h += suggestHtml(p);
     if (p.nextWeek.length) h += '<div class="cd">' + cardLabel('다음 주 동선') + '<span>' + esc(p.nextWeek.join(' · ')) + '</span></div>';
     h += '<div class="btns2"><button class="bt bo" data-ask="알파에 요청: ">알파에 요청하기</button><button class="bt" data-ask="다시 챙길 거래처 재배분 요청 내용을 본부장님께 보낼 문구로 정리해 줘">재배분 요청</button></div>';
@@ -2472,9 +2472,27 @@ const GPT_URL = "";
     h += '<div class="cd">' + cardLabel('사원별') + d.reps.map((r) => '<div class="row"><span><b>' + esc(r.rep) + '</b> ' + r.total + '곳 · 올해 ' + esc(r.thisYearText) + '<br><span class="mu">잘 관리 ' + r.good + ' · 주의 ' + r.caution + ' · 다시 챙길 곳 ' + r.neglected + ' · 원장 정보 없음 ' + r.noDirectorInfo + '</span></span><span class="tg' + (r.review ? ' rd' : '') + '">회수 검토 ' + r.review + '</span></div>').join('') + '</div>';
     const u = d.unassigned;
     h += '<div class="cd red">' + cardLabel('담당 없는 거래처 ' + u.count + '곳 · 예전 매출 ' + u.totalText, true) + '<span>A ' + u.grades.A + ' · B ' + u.grades.B + ' · C ' + u.grades.C + ' · D ' + u.grades.D + '</span>' +
-      u.top.map((m) => '<div class="row"><span>' + esc(m.client) + '<br><span class="mu">' + esc([m.formerRep ? '전 담당 ' + m.formerRep : '', m.lastOrder ? '마지막 ' + m.lastOrder : ''].filter(Boolean).join(' · ')) + '</span></span><span class="tg' + (m.grade <= 'B' ? ' rd' : '') + '">' + esc(m.grade) + '</span></div>').join('') + '</div>';
-    h += '<p class="mu">데이터 기준 ' + esc(d.dataAsOf) + '</p>';
+      u.top.map((m, i) => '<div class="row"><span>' + esc(m.client) + '<br><span class="mu">' + esc([m.formerRep ? '전 담당 ' + m.formerRep : '', m.lastOrder ? '마지막 ' + m.lastOrder : ''].filter(Boolean).join(' · ')) + '</span></span><span class="tg' + (m.grade <= 'B' ? ' rd' : '') + '">' + esc(m.grade) + '</span></div>' +
+        // 배정(이슈 #131): 사원을 고르고 '배정'. 보는 중에는 읽기 전용이라 막는다
+        ((d.assignable || []).length ? '<div class="row sm"><select data-asr="' + i + '" aria-label="배정할 사원"><option value="">배정할 사원</option>' + d.assignable.map((n) => '<option>' + esc(n) + '</option>').join('') + '</select><button class="bt sm bo" data-asb="' + i + '"' + (S.viewAs ? ' disabled' : '') + '>배정</button></div>' : '')).join('') + '</div>';
+    h += '<p class="mu">데이터 기준 ' + esc(d.dataAsOf) + ' · 배정하면 그 뒤로는 배정한 사원이 담당입니다(마지막 판매 사원보다 먼저).</p>';
     screenShell(h);
+    $$('[data-asb]', scr()).forEach((b) => {
+      b.onclick = async () => {
+        const i = +b.dataset.asb;
+        const to = $('[data-asr="' + i + '"]', scr()).value;
+        if (!to) return toast('배정할 사원을 골라 주세요.');
+        b.disabled = true;
+        try {
+          const r = await runOp('client_assign', { client: u.top[i].client, to: to });
+          toast(r.note);
+          renderDiagnosis();
+        } catch (e) {
+          b.disabled = false;
+          toast(String(e.message || e).replace(/^[A-Z_]+: /, ''));
+        }
+      };
+    });
   }
 
   /* ---------- 10-2. 다녀온 곳(본부장·관리자): 날짜별 사원 한 줄 → 누르면 타임라인 → 동선 점검(누를 때만). 카톡 보고 시각 기준 ---------- */
