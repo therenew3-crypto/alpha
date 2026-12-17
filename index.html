@@ -1729,23 +1729,72 @@ const GPT_URL = "";
     if (kit.needChoice) return screenShell('<b class="hd">어느 거래처인가요?</b>' + kit.candidates.map((n) => '<button class="row lk" data-go="proposal" data-arg="' + esc(n) + '"><span>' + esc(n) + '</span></button>').join(''));
     const c = kit.client;
     const offer = kit.offer || [];
-    const title = offer.length ? offer.map((o) => o.name).join(' · ') : '맞춤 제품 제안';
-    let h = '<div class="row">' + tagHtml(c.missingGroups ? 'GROWTH' : '') + '<span class="mu">' + esc(c.region || '') + '</span></div><b class="hd">' + esc(c.name) + ' 제안</b>';
-    h += '<div class="pk"><div class="pkh"><span class="lb red">리뉴메디칼 · 제안서</span><b>' + esc(title) + '</b></div><div class="pkb">' +
-      offer.map((o) => '<div class="row"><span>' + esc(o.name) + '<br><span class="mu">' + esc(o.features || o.group) + '</span></span><span class="mu r">' + o.prices.map((p) => esc(p.spec + ' ' + p.priceText)).join('<br>') + '</span></div>').join('') +
-      (offer.length ? (kit.offerNote ? '<span class="mu">' + esc(kit.offerNote) + '</span>' : '') : '<span class="mu">제안할 제품을 찾지 못했습니다. 이 거래처의 매출 자료나 제품표 단가가 아직 없습니다.</span>') +
-      '<span class="mu">가격은 제품표 단가 그대로 · 부가세·배송 조건은 사무실 확인</span></div></div>';
-    if (kit.note) h += errCard(kit.note);
-    // 사원 화면을 보는 중이면 그 사원 이름으로(이슈 #40). 서버가 viewAs 기준 이름을 repName으로 준다
-    const msg = '원장님, 리뉴메디칼 ' + (kit.repName || (isMgr() && S.viewAs) || S.rep.name) + '입니다. ' + (c.topProducts ? '평소 ' + c.topProducts.split(',')[0] + ' 써 주셔서 감사합니다. ' : '') +
-      (offer.length ? offer.map((o) => o.name).join(', ') + ' 구성과 가격 정리해 보내 드립니다. ' : '') + '견본이 필요하시면 말씀 주세요.';
-    h += '<div class="kt"><div class="kb">' + esc(msg) + '</div></div>';
-    h += '<div class="btns2"><button class="bt bo" id="pCopy">카톡 문구 복사</button><button class="bt" data-ask="' + esc(c.name + '에 줄 제안서를 문서로 써 줘') + '">알파에게 문서로</button></div>';
-    h += '<div class="btns2"><button class="bt bo" data-ask="' + esc(c.name + '에 보낼 가격표 만들어 줘') + '">가격표</button><button class="bt bo" data-ask="' + esc(c.name + '에 견본 보내는 주문 넣어 줘') + '">견본 택배 접수</button></div>';
-    screenShell(h);
-    $('#pCopy').onclick = async () => {
-      try { await navigator.clipboard.writeText(msg); toast('복사했습니다. 카톡에 붙여 넣으세요.'); } catch { toast('복사가 막혀 있습니다. 문구를 길게 눌러 복사하세요.'); }
+    const extras = kit.extras || [];
+    const picked = {}; // '더 넣을 수 있는 제품'에서 영업사원이 고른 것(이슈 #128)
+    const nm = (o) => o.full || o.shortName || o.name;
+    // 같은 계열(브랜드+첫 단어)은 한 묶음: 제목 한 번, 줄에는 나머지 이름·규격만(대표 12-18). 묶음에 하나면 제목은 전체 이름
+    const groupsOf = (list) => {
+      const g = [];
+      list.forEach((o) => {
+        const k = o.family || nm(o);
+        const x = g.find((y) => y.k === k);
+        if (x) x.items.push(o); else g.push({ k: k, items: [o] });
+      });
+      return g.map((x) => ({ title: x.items.length > 1 ? x.k : nm(x.items[0]), items: x.items, one: x.items.length === 1 }));
     };
+    const lineOf = (o, one) => [one ? '' : o.variant || '', o.prices && o.prices[0] ? o.prices[0].spec : ''].filter(Boolean).join(' ') || nm(o);
+    const priceOf = (o) => (o.prices && o.prices[0] ? o.prices[0].priceText : '');
+    const rowHtml = (o, one) => '<div class="row"><span>' + esc(one ? nm(o) : o.variant || nm(o)) + (o.reorder ? ' <span class="tg sm">재주문</span>' : '') +
+      '<br><span class="mu">' + esc([o.why && !o.reorder ? o.why : (o.features || o.group || ''), o.mine ? '내가 자주 파는 제품' : '', o.specialText || '', o.noStock ? (o.stockText || '재고 없음') : ''].filter(Boolean).join(' · ')) + '</span></span>' +
+      '<span class="mu r">' + (o.prices || []).slice(0, 3).map((p) => esc(p.spec + ' ' + p.priceText)).join('<br>') + '</span></div>';
+    // 서명: 서버가 준 이름(다른 사원 거래처면 그 담당, 담당이 퇴사자·사무실이면 빈 값 → 서명 없이)
+    const rep = typeof kit.repName === 'string' ? kit.repName : (isMgr() && S.viewAs) || S.rep.name;
+    const chosen = () => offer.concat(extras.filter((x, i) => picked[i]));
+    const message = () => {
+      const list = chosen();
+      // 인사는 품명 없이 짧게. 새 거래처(주문 1~2회)는 '평소 써 주셔서' 대신 '지난번 주문 감사합니다'(이슈 #128)
+      const hello = c.stage === '새 거래처' ? '지난번 주문 감사합니다.' : c.topProducts || list.some((o) => o.reorder) ? '평소 저희 제품 써 주셔서 감사합니다.' : '';
+      const lines = ['원장님, 리뉴메디칼' + (rep ? ' ' + rep : '') + '입니다.' + (hello ? ' ' + hello : '')];
+      if (list.length) {
+        lines.push((list.some((o) => o.reorder) ? '쓰고 계신 제품' : '함께 쓰시면 좋은 제품') + ' 구성과 가격 정리해 드립니다.', '');
+        groupsOf(list).forEach((g) => {
+          lines.push(g.title);
+          g.items.forEach((o) => lines.push('• ' + lineOf(o, g.one) + (priceOf(o) ? ' — ' + priceOf(o) : '')));
+        });
+        lines.push('');
+      }
+      lines.push('견본이 필요하시면 말씀 주세요.');
+      return lines.join('\n');
+    };
+    // 제안서 머리 제목: 품명을 이어 붙이지 않고 브랜드 + 대분류 묶음 이름, 개수는 작은 글씨로
+    const titleOf = (list) => {
+      const uniq = (a) => a.filter((x, i) => x && a.indexOf(x) === i);
+      const brands = uniq(list.map((o) => o.brand || ''));
+      const cats = uniq(list.map((o) => o.category || o.group || ''));
+      return [brands.slice(0, 2).join('·'), cats.slice(0, 3).join('·') || (brands.length ? '' : '맞춤 제품')].filter(Boolean).join(' ');
+    };
+    const paint = () => {
+      const list = chosen();
+      const title = list.length ? titleOf(list) : '맞춤 제품 제안';
+      let h = '<div class="row">' + tagHtml(c.missingGroups ? 'GROWTH' : '') + '<span class="mu">' + esc([c.stage || '', c.region || ''].filter(Boolean).join(' · ')) + '</span></div><b class="hd">' + esc(c.name) + ' 제안</b>';
+      h += '<div class="pk"><div class="pkh"><span class="lb red">리뉴메디칼 · 제안서</span><b>' + esc(title) + (list.length ? ' <span class="mu">' + list.length + '종</span>' : '') + '</b></div><div class="pkb">' +
+        groupsOf(list).map((g) => (g.one ? '' : '<span class="lb">' + esc(g.title) + '</span>') + g.items.map((o) => rowHtml(o, g.one)).join('')).join('') +
+        (list.length ? (kit.offerNote ? '<span class="mu">' + esc(kit.offerNote) + '</span>' : '') : '<span class="mu">추천할 함께 쓰는 제품이 아직 없습니다</span>') +
+        '<span class="mu">가격은 제품표 단가 그대로 · 부가세·배송 조건은 사무실 확인</span></div></div>';
+      // 더 넣을 수 있는 제품(임플란트·골이식재 등): 영업사원이 판단해 체크한 것만 제안서·카톡 문구에 들어간다
+      if (extras.length) h += '<details class="cd" id="pxBox"' + (Object.keys(picked).some((k) => picked[k]) ? ' open' : '') + '><summary>' + cardLabel('더 넣을 수 있는 제품 ' + extras.length) + '</summary>' +
+        extras.map((o, i) => '<label class="row"><span><input type="checkbox" data-px="' + i + '"' + (picked[i] ? ' checked' : '') + '> ' + esc(nm(o)) + '<br><span class="mu">' + esc([o.category, o.why, o.mine && o.why !== '내가 자주 파는 제품' ? '내가 자주 파는 제품' : ''].filter(Boolean).join(' · ')) + '</span></span><span class="mu r">' + esc(o.prices && o.prices[0] ? o.prices[0].spec + ' ' + o.prices[0].priceText : '') + '</span></label>').join('') + '</details>';
+      if (kit.note) h += errCard(kit.note);
+      h += '<div class="kt"><div class="kb" id="pMsg" style="white-space:pre-line">' + esc(message()) + '</div></div>';
+      h += '<div class="btns2"><button class="bt bo" id="pCopy">카톡 문구 복사</button><button class="bt" data-ask="' + esc(c.name + '에 줄 제안서를 문서로 써 줘' + (list.length ? '(' + list.map(nm).join(', ') + ')' : '')) + '">알파에게 문서로</button></div>';
+      h += '<div class="btns2"><button class="bt bo" data-ask="' + esc(c.name + '에 보낼 가격표 만들어 줘') + '">가격표</button><button class="bt bo" data-ask="' + esc(c.name + '에 견본 보내는 주문 넣어 줘') + '">견본 택배 접수</button></div>';
+      screenShell(h);
+      $$('[data-px]', scr()).forEach((el) => { el.onchange = () => { picked[el.dataset.px] = el.checked; paint(); }; });
+      $('#pCopy').onclick = async () => {
+        try { await navigator.clipboard.writeText(message()); toast('복사했습니다. 카톡에 붙여 넣으세요.'); } catch { toast('복사가 막혀 있습니다. 문구를 길게 눌러 복사하세요.'); }
+      };
+    };
+    paint();
   }
 
   /* ---------- 6. 내 거래처 정리(주간) ---------- */
