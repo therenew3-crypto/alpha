@@ -766,10 +766,16 @@ const GPT_URL = "";
       sort: (r) => r.month,
     },
   };
+  /* 본부(이슈 #59): 관리자·총괄은 본부 고르기(전체면 본부별로 묶음), 본부장은 자기 본부만 받는다 */
+  const multiDiv = (b) => (b.divisions || []).length > 1;
+  const divRows = (b) => (multiDiv(b) && S.boardDiv && S.boardDiv !== '전체' ? b.reps.filter((r) => r.division === S.boardDiv) : b.reps);
   function boardCards(b, tab) {
     const T = BOARD_TAB[tab];
-    const rows = b.reps.slice().sort((x, y) => T.sort(y) - T.sort(x));
-    return '<div class="list bdc">' + rows.map((r) => '<button class="bdr" data-go="board" data-arg="' + esc(r.rep) + '"><span class="bdn"><b>' + esc(r.rep) + '</b>' +
+    const order = (b.divisions || []).map((d) => d.name);
+    const grouped = multiDiv(b) && (!S.boardDiv || S.boardDiv === '전체');
+    const rows = divRows(b).slice().sort((x, y) => (grouped ? order.indexOf(x.division) - order.indexOf(y.division) : 0) || T.sort(y) - T.sort(x));
+    let prev = null;
+    return '<div class="list bdc">' + rows.map((r) => (grouped && r.division !== prev && (prev = r.division) !== null ? '<span class="mu sm">' + esc(r.division) + '</span>' : '') + '<button class="bdr" data-go="board" data-arg="' + esc(r.rep) + '"><span class="bdn"><b>' + esc(r.rep) + '</b>' +
       '<span class="tg' + (r.status === '주의' ? ' rd' : '') + '">' + esc(r.status || '') + '</span></span><span class="bdv">' +
       T.nums(r).map((n) => '<span><i>' + esc(n[0]) + '</i><b>' + esc(n[1]) + '</b>' + (n[3] ? '<i' + (n[4] < 0 ? ' class="redt"' : '') + '>' + esc(n[3]) + '</i>' : '') + '</span>').join('') + '</span>' +
       (r.flag ? '<span class="flag">' + esc(r.flag) + '</span>' : '') + '</button>').join('') + '</div>';
@@ -779,14 +785,17 @@ const GPT_URL = "";
     const t = b.total;
     const tab = b.periods && BOARD_TAB[S.boardTab] ? S.boardTab : b.periods ? lsGet('alphaBoardTab', 'month') : 'month';
     const head = b.periods ? BOARD_TAB[tab].head(b) : BOARD_TAB.month.head(b);
+    const divs = multiDiv(b) ? '<div class="btns" id="bdDivs">' + ['전체'].concat(b.divisions.map((d) => d.name)).map((n) => '<button class="chip' + ((S.boardDiv || '전체') === n ? ' on' : '') + '" data-div="' + esc(n) + '">' + esc(n) + '</button>').join('') + '</div>' +
+      '<div class="cd">' + cardLabel('본부별 · ' + b.baseLabel) + b.divisions.map((d) => '<span class="mu" data-divrow>' + esc(d.name + ' ' + d.monthText + ' · 전월 ' + pctText(d.momPct) + ' · ' + d.reps + '명' + (d.flags ? ' · 주의 ' + d.flags : '')) + '</span>').join('') + '</div>' : '';
     let h = b.periods ? '<div class="btns" id="bdTabs" role="tablist">' + BOARD_TABS.map((x) => '<button class="chip' + (x[0] === tab ? ' on' : '') + '" role="tab" data-tab2="' + x[0] + '">' + esc(x[1]) + '</button>').join('') + '</div>' +
       '<span class="mu sm">' + esc(b.periods.basis) + '</span>' : '';
-    h += '<div class="cd dark">' + cardLabel('팀 전체 · ' + (tab === 'today' ? '오늘' : tab === 'week' ? '이번 주(' + b.periods.weekFrom.slice(5) + '~)' : b.baseLabel)) + '<b class="big">' + esc(head.big) + '</b><span class="mu2">' + esc(head.sub) + '</span>' +
+    h += divs;
+    h += '<div class="cd dark">' + cardLabel((b.scope && b.scope !== '전체' ? b.scope : '팀 전체') + ' · ' + (tab === 'today' ? '오늘' : tab === 'week' ? '이번 주(' + b.periods.weekFrom.slice(5) + '~)' : b.baseLabel)) + '<b class="big">' + esc(head.big) + '</b><span class="mu2">' + esc(head.sub) + '</span>' +
       (tab === 'month' ? '<span class="mu2">' + esc('미수 ' + t.receivableText + ' · 그중 90일 넘은 것 ' + t.receivable90Text) + '</span>' : '') + '</div>';
     if (b.periods) h += '<div class="cd">' + cardLabel('담당자별') + '<span class="mu">이름을 누르면 자세히 봅니다. 색은 \'주의\'만.</span>' + boardCards(b, tab) +
       '<button class="lnk" id="bdTable">' + (S.boardTable ? '표 닫기' : '표로 보기(전체 항목)') + '</button></div>';
     const sortKey = S.boardSort || 'month';
-    const rows = b.reps.slice().sort((x, y) => (Number(y[sortKey]) || 0) - (Number(x[sortKey]) || 0));
+    const rows = divRows(b).slice().sort((x, y) => (Number(y[sortKey]) || 0) - (Number(x[sortKey]) || 0));
     if (!b.periods || S.boardTable) h += '<div class="cd">' + cardLabel('담당자별 비교') + '<span class="mu">제목을 누르면 그 순서로, 이름을 누르면 자세히 봅니다.</span><div class="tbw"><table class="tb"><thead><tr><th>담당</th>' +
       BOARD_COLS.map((c) => '<th><button class="lnk' + (c[0] === sortKey ? ' on' : '') + '" data-sort="' + c[0] + '">' + esc(c[1]) + '</button></th>').join('') + '</tr></thead><tbody>' +
       rows.map((r) => '<tr><th><button class="lnk" data-go="board" data-arg="' + esc(r.rep) + '">' + esc(r.rep) + '</button>' + (r.flag ? '<span class="flag">' + esc(r.flag) + '</span>' : '') + '</th>' +
@@ -799,6 +808,7 @@ const GPT_URL = "";
     h += (b.notes || []).map((n) => '<p class="mu">' + esc(n) + '</p>').join('') + '<p class="mu">' + esc('데이터 기준 ' + b.dataAsOf) + '</p>';
     screenShell(h);
     $$('[data-sort]', scr()).forEach((el) => { el.onclick = () => { S.boardSort = el.dataset.sort; paintBoard(b); }; });
+    $$('[data-div]', scr()).forEach((el) => { el.onclick = () => { S.boardDiv = el.dataset.div; paintBoard(b); }; });
     $$('[data-tab2]', scr()).forEach((el) => { el.onclick = () => { S.boardTab = el.dataset.tab2; lsSet('alphaBoardTab', S.boardTab); paintBoard(b); }; });
     if ($('#bdTable')) $('#bdTable').onclick = () => { S.boardTable = !S.boardTable; paintBoard(b); };
     if (b.specialRank) paintRankBox($('#spRankBox'), b.specialRank, 0, false);
