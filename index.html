@@ -377,6 +377,10 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .fcm{border:0;background:none;padding:0;text-align:left;font:inherit;color:inherit;display:flex;flex-direction:column;gap:4px;cursor:pointer}
 .fcn{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-top:6px}.fcn .lnk{min-height:32px;text-align:left}
 #fcList[hidden]{display:none}#fcList{margin-top:10px}
+/* 금주의 프로모션(이슈 #88): 줄 왼쪽 품명·혜택·재고, 오른쪽 숫자 두 개(마감 D-n·권할 곳) */
+.prr{align-items:center}.prm{display:flex;flex-direction:column;gap:2px;min-width:0}.prm b{font-size:16.5px}
+.prn{display:flex;gap:14px;flex:none}.prk{display:flex;flex-direction:column;align-items:center;min-width:46px}.prk b{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}.prk em{font-style:normal;font-size:12px;color:var(--mut)}
+.prk.redt b{color:var(--redt)}
 .kks{display:flex;flex-direction:column;gap:14px}.kkc{display:flex;flex-direction:column;gap:6px}
 .tg.sm{font-size:11px;padding:3px 6px;vertical-align:1px}
 /* 최근 공지(이슈 #60): 홈 맨 아래 한 줄 */
@@ -705,6 +709,11 @@ const GPT_URL = "";
   // 홈·특판·재고 탭의 특판 목록(이슈 #14): 한 줄에 품명·특가·마감만, 누르면 상세(포스터·조건·카톡 안내문·주문·권할 거래처)
   const spHead = (n, more) => '<div class="row">' + cardLabel('진행 중 특판 ' + n) + (more ? '<button class="lnk" data-go="stock">전체 보기 ›</button>' : '') + '</div>';
   const spRows = (list) => '<div class="list">' + list.map((x) => '<button class="row lk spl" data-sp="' + esc(x.id) + '"><span class="nm">' + esc(spTitle(x)) + '</span><span class="rowr"><b class="num">' + esc(x.priceText) + '</b><span class="mu">' + esc(spDday(x)) + '</span></span></button>').join('') + '</div>';
+  const promoHtml = (p) => '<div class="cd pro"><div class="row">' + cardLabel('금주의 프로모션') + (p.count > p.items.length ? '<button class="lnk" data-go="stock">전체 ' + p.count + '건 ›</button>' : '') + '</div><div class="list">' +
+    p.items.map((x) => '<button class="row lk prr" data-sp="' + esc(x.id) + '"><span class="prm"><b>' + esc(x.title) + '</b><span class="mu">' + esc(x.benefit) + '</span><span class="mu sm">' + esc(x.stockText) + '</span></span>' +
+      '<span class="prn"><span class="prk' + (x.dday !== null && x.dday <= 3 ? ' redt' : '') + '"><b>' + (x.dday === null ? '—' : x.dday > 99 ? 'D-99+' : x.dday ? 'D-' + x.dday : '오늘') + '</b><em>' + (x.dday === null ? '소진 시' : '마감') + '</em></span>' +
+      '<span class="prk"><b>' + x.targetCount + '</b><em>권할 곳</em></span></span></button>').join('') + '</div>' +
+    (p.rankLine ? '<span class="mu sm">' + esc(p.rankLine) + '</span>' : '') + '</div>';
   const spWire = (root) => { $$('[data-sp]', root).forEach((b) => { b.onclick = () => go('special', b.dataset.sp); }); loadPosters(root); };
 
   /* ---------- 1. 홈(출근 전): 재고 검색이 맨 위, 오늘 동선, 바로가기, 알림 ---------- */
@@ -739,7 +748,9 @@ const GPT_URL = "";
       h += '<div class="cd">' + cardLabel('챙길 거래처 ' + b.alerts.length) + '<div class="list">' + b.alerts.map((a) => briefRow(a.client, esc(a.client) + '<br><span class="mu">' + esc(a.text) + '</span>', tagHtml(a.tag))).join('') + '</div></div>';
     }
     if (isMgr()) h += '<div id="trailHome"></div>'; // 본부장·관리자: 오늘 다녀온 곳(작은 카드 하나, 따로 불러 채운다)
-    if (b.specials && b.specials.length) h += '<div class="cd">' + spHead(b.specialCount || b.specials.length, true) + spRows(b.specials.slice(0, 3)) + '</div>';
+    // 금주의 프로모션(이슈 #88): 진행 특판 자리에서 그 목록을 대신. 품명 굵게, 마감 D-n·권할 곳 수는 숫자로 크게(색은 D-3 이하만)
+    if (b.promo && b.promo.items.length) h += promoHtml(b.promo);
+    else if (b.specials && b.specials.length && b.promo === undefined) h += '<div class="cd">' + spHead(b.specialCount || b.specials.length, true) + spRows(b.specials.slice(0, 3)) + '</div>'; // 예전 사본
     h += '<div class="quick"><button data-go="record"><span class="qi">' + IC.pen + '</span>방문 기록</button><button data-go="ship"><span class="qi">' + IC.truck + '</span>배송 조회</button>' +
       '<button data-go="area"><span class="qi">' + IC.pin + '</span>지역 리스트</button><button data-ask=""><span class="qi">' + IC.chat + '</span>알파에게</button></div>';
     const carry = (b.carry || []).filter((c) => c.from !== '특판'); // 예전 서버 응답에 섞여 올 수 있는 특판 줄은 뺀다
@@ -763,7 +774,7 @@ const GPT_URL = "";
     $$('[data-fc]', scr()).forEach((el) => {
       el.onclick = () => {
         const x = fcItems[+el.dataset.fc];
-        if (x.go) return go(x.go);
+        if (x.go) return go(x.go, x.arg);
         const box = $('#fcList');
         if (!box.hidden && box.dataset.k === x.key) { box.hidden = true; return; }
         box.dataset.k = x.key;
@@ -2161,6 +2172,9 @@ const GPT_URL = "";
       h += '<div class="cd">' + cardLabel('치과에 보낼 카톡 안내문') + '<div class="kt"><div class="kb">' + esc(x.kakaoText).replace(/\n/g, '<br>') + '</div></div>' +
         '<button class="bt bo" id="spCopy">안내문 복사</button>' + (x.hasImage ? '<span class="mu">포스터는 그림을 길게 눌러 저장한 뒤 함께 보내 주세요.</span>' : '') + '</div>';
     } else if (x.message) h += errCard(x.message);
+    if (x.audience !== '업체' && x.targetClients && x.targetClients.length) {
+      h += '<div class="btns2"><button class="bt red" id="spSendAll">' + IC.chat + '권할 곳 ' + x.targetClients.length + '곳에 안내문 보내기</button><button class="bt bo" id="spRoute">' + IC.nav + '오늘 동선에 추가</button></div><div id="spSend" class="kks" hidden></div>';
+    }
     h += '<div class="cd">' + cardLabel('주문 요청 넣기') + '<input id="spClient" placeholder="거래처 이름" autocomplete="off"><div class="btns2"><input id="spQty" type="number" min="1" value="1" aria-label="수량"><button class="bt red" id="spOrder">주문 요청</button></div>' +
       '<span class="mu">' + esc(x.orderName + (x.orderSpec ? ' ' + x.orderSpec : '')) + ' · 특가 ' + esc(x.priceText) + '로 사무실에 접수합니다. 출고·납기는 사무실 확인 뒤 정해집니다.</span><div id="spOut"></div></div>';
     h += '<div class="cd">' + cardLabel('권할 거래처') + (x.targets.length ? '<div class="list">' + x.targets.map((t) => '<div class="row lk"><span>' + esc(t.client) + '<br><span class="mu">' + esc(t.reason) + '</span></span><span class="rowr"><button class="bt sm bo" data-pick="' + esc(t.client) + '">주문에 넣기</button><button class="bt sm bo" data-go="visit" data-arg="' + esc(t.client) + '">브리핑</button></span></div>').join('') + '</div>' : '') +
@@ -2170,6 +2184,33 @@ const GPT_URL = "";
     if ($('#spCopy')) {
       $('#spCopy').onclick = async () => {
         try { await navigator.clipboard.writeText(x.kakaoText); toast('안내문을 복사했습니다. 카톡에 붙여 넣으세요.'); } catch { toast('복사가 막혀 있습니다. 안내문을 길게 눌러 복사하세요.'); }
+      };
+    }
+    // 권할 곳에 안내문(이슈 #88): 거래처마다 복사 → 보냄(일지 기록, #52·#75와 같은 방식)
+    if ($('#spSendAll')) {
+      $('#spSendAll').onclick = () => {
+        const out = $('#spSend');
+        out.hidden = !out.hidden;
+        if (out.innerHTML) return;
+        out.innerHTML = '<div class="kt"><div class="kb">' + esc(x.kakaoText).replace(/\n/g, '<br>') + '</div></div>' +
+          x.targetClients.map((c, j) => '<div class="row"><span>' + esc(c) + '</span><span class="rowr"><button class="bt sm bo" data-cpa="' + j + '">복사</button><button class="bt sm bo" data-sta="' + j + '">보냄</button></span></div>').join('') +
+          '<span class="mu sm">보낸 뒤 \'보냄\'을 누르면 연락 기록으로 남습니다.</span>';
+        $$('[data-cpa]', out).forEach((c) => {
+          c.onclick = async () => { try { await navigator.clipboard.writeText(x.kakaoText); toast('복사했습니다. ' + shortName(x.targetClients[+c.dataset.cpa]) + ' 카톡에 붙여 넣으세요.'); } catch { toast('복사가 막혀 있습니다. 안내문을 길게 눌러 복사하세요.'); } };
+        });
+        $$('[data-sta]', out).forEach((c) => {
+          c.onclick = async () => {
+            c.disabled = true;
+            try { await runOp('journal_create', { client: x.targetClients[+c.dataset.sta], content: '특판 안내 보냄: ' + spTitle(x) + ' ' + x.priceText + '.' }); c.textContent = '보냄 ✓'; } catch (e) { c.disabled = false; toast('기록하지 못했습니다. ' + e.message.replace(/^[A-Z_]+: /, '')); }
+          };
+        });
+      };
+      $('#spRoute').onclick = () => {
+        const list = lsGet(mustKey(), []);
+        x.targetClients.forEach((c) => { if (list.indexOf(c) < 0 && list.length < 15) list.push(c); });
+        lsSet(mustKey(), list);
+        S.must = list;
+        go('route');
       };
     }
     $$('[data-pick]').forEach((b) => { b.onclick = () => { $('#spClient').value = b.dataset.pick; $('#spClient').scrollIntoView({ block: 'center' }); }; });
