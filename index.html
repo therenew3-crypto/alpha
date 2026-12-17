@@ -2078,8 +2078,9 @@ const GPT_URL = "";
 
   /* ---------- 10-3. PIN 바꾸기(모든 역할, 이슈 #21): 지금 PIN + 새 PIN 두 번. AI 대화가 아닌 이 화면에서만 ---------- */
   function renderPin() {
+    const must = pinMust();
     const inp = (id, label) => '<label class="mu" for="' + id + '">' + label + '</label><input id="' + id + '" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="' + (id === 'pCur' ? 'current-password' : 'new-password') + '">';
-    screenShell('<b class="hd">PIN 바꾸기</b><div class="cd">' + inp('pCur', '지금 PIN') + inp('pNew', '새 PIN(숫자 6자리)') + inp('pNew2', '새 PIN 한 번 더') +
+    screenShell('<b class="hd">PIN 바꾸기</b>' + (must ? '<div class="cd warn"><b>PIN을 먼저 바꿔 주세요</b><span>초기화된 PIN입니다. 본부장·관리자는 새 PIN으로 바꿔야 다음 화면으로 넘어갑니다.</span></div>' : '') + '<div class="cd">' + inp('pCur', '지금 PIN') + inp('pNew', '새 PIN(숫자 6자리)') + inp('pNew2', '새 PIN 한 번 더') +
       '<span class="mu">같은 숫자 반복(111111)·연속 숫자(123456)는 쓸 수 없습니다. 바꾸면 다른 기기는 다시 로그인해야 합니다.</span>' +
       '<button class="bt red" id="pGo">바꾸기</button><span id="pOut" role="status"></span></div><span class="mu">PIN을 잊었으면 사무실에 재발급을 요청해 주세요.</span>');
     $('#pGo').onclick = async () => {
@@ -2092,16 +2093,19 @@ const GPT_URL = "";
       ['pCur', 'pNew', 'pNew2'].forEach((id) => { $('#' + id).value = ''; });
       if (r.__error) { out.className = 'note warnbox'; out.textContent = r.__error; return; }
       keepToken(r.token);
-      if (S.rep) S.rep.defaultPin = false; // 기본 PIN 권유 끝(이슈 #61)
+      if (S.rep) { S.rep.defaultPin = false; S.rep.pinMustChange = false; } // 기본 PIN 권유 끝(이슈 #61)·초기화 PIN 바꿈(#71)
       lsSet(PIN_ASK(), fmtDate_(now_()));
       out.className = 'note';
       out.textContent = r.note;
+      if (must) { toast(r.note); go('today'); }
     };
   }
 
   const SCREENS_RAW = { today: renderToday, route: renderRoute, visit: renderVisit, record: renderRecord, proposal: renderProposal, portfolio: renderPortfolio, more: renderMore, area: renderArea, status: renderStatus, diagnosis: renderDiagnosis, stock: renderStock, ship: renderShip, special: renderSpecial, kakao: renderKakao, trail: renderTrail, pin: renderPin, board: renderBoardRep };
   const SCREENS = {};
-  Object.keys(SCREENS_RAW).forEach((k) => { SCREENS[k] = withLoading(SCREENS_RAW[k], SCREEN_WAIT[k]); });
+  // 본부장·관리자가 초기화 PIN 그대로면 어느 화면을 눌러도 PIN 바꾸기부터(이슈 #71). 다른 사원 화면 보기 중에도 같다
+  function pinMust() { return !!(S.rep && S.rep.pinMustChange); }
+  Object.keys(SCREENS_RAW).forEach((k) => { SCREENS[k] = withLoading(function () { return pinMust() && k !== 'pin' ? renderPin() : SCREENS_RAW[k].apply(this, arguments); }, SCREEN_WAIT[k]); });
 
 
   /* ---------- 탭·로그인 ---------- */
