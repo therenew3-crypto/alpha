@@ -114,7 +114,7 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .big{font-size:28px;line-height:1.2;font-weight:800;letter-spacing:-.02em}
 .mu{color:#6B7684;font-size:14.5px}.mu2{color:#C6D0E0;font-size:14.5px}
 .tg{flex:none;display:inline-flex;align-items:center;font-size:13px;font-weight:700;line-height:1;padding:5px 9px;border-radius:999px;background:var(--bg2);color:var(--mut);white-space:nowrap}
-.tg.rd{background:var(--redbg);color:var(--redt)}.tg.bl{background:var(--accbg);color:var(--acc)}.tg.gn{background:var(--okbg);color:var(--ok)}.tg.am{background:var(--warnbg);color:var(--warn)}
+.tg.rd{background:var(--redbg);color:var(--redt)}.tg.ok{background:light-dark(#9DECE6,#014249);color:light-dark(#014249,#9DECE6)}.tg.bl{background:var(--accbg);color:var(--acc)}.tg.gn{background:var(--okbg);color:var(--ok)}.tg.am{background:var(--warnbg);color:var(--warn)}
 .sc .row{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .sc .row.sm{font-size:14px}
 .lk{border:0;background:none;padding:12px 0;width:100%;text-align:left;border-bottom:1px solid var(--line);color:inherit;font:inherit;min-height:48px}
@@ -418,6 +418,8 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .qai{all:unset;display:flex;flex-direction:column;gap:2px;padding:8px 0;border-top:1px solid var(--line);cursor:pointer}.qai:first-child{border-top:0}
 .qaq{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.4;word-break:keep-all;overflow-wrap:anywhere}
 .qai.on .qaq{display:block}.qai[hidden]{display:none}
+/* 팀 현황 본부별 줄(이슈 #132): 누르면 그 본부 사람 목록 */
+.bdiv{border-bottom:1px solid var(--line);padding:8px 0}.bdiv summary{cursor:pointer;list-style:none}.bdiv summary::-webkit-details-marker{display:none}.bdiv .list{margin-top:6px}.bdiv .row.lk{flex-wrap:wrap;width:100%;background:none;border:0;padding:6px 0;color:var(--ink);font-family:var(--font);text-align:left;cursor:pointer}
 
 </style>
 </head>
@@ -860,25 +862,22 @@ const GPT_URL = "";
     ['visits7', '7일 방문', (r) => esc(dash(r.visits7))], ['journals7', '일지', (r) => esc(dash(r.journals7))], ['visitOrderPct', '방문 뒤 주문', (r) => esc(dash(r.visitOrderPct, '%'))],
     ['receivable', '미수', (r) => esc(r.receivableText || '')], ['receivable90', '90일+', (r) => esc(r.receivable90Text || '')],
   ];
-  /* 기간 탭(이슈 #43): 담당자 한 줄 = 숫자 3개 + 상태 하나. 넓은 표 대신 카드 목록(가로 스크롤 없음), 자세한 표는 '표로 보기' */
+  /* 기간 탭(이슈 #43, #132): 세 칩 모두 같은 구성 — 그 기간 매출(큰 숫자) → 작년 같은 기간·직전 같은 기간 비교 → 활동 한 줄 */
   const BOARD_TABS = [['today', '오늘'], ['week', '이번 주'], ['month', '이번 달']];
   const ord = (o) => (o.count ? o.count + '건 ' + o.amountText : '0건');
+  const salesOfTab = (x, tab) => (x && x.sales ? x.sales[tab] : null);
+  const cmpText = (sp) => (sp ? '작년 같은 기간 ' + pctText(sp.lyPct) + ' · ' + sp.prevLabel + ' ' + pctText(sp.prevPct) : '');
+  const actText = (p) => '다녀온 곳 ' + p.visits + '곳 · 일지 ' + p.journals + '건 · 주문 요청 ' + (typeof p.orders === 'number' ? p.orders + '건 ' + p.orderAmountText : ord(p.orders));
   const BOARD_TAB = {
-    today: {
-      head: (b) => { const t = b.periods.today; return { big: '다녀온 곳 ' + t.visits + '곳', sub: '일지 ' + t.journals + '건 · 주문 요청 ' + t.orders + '건 ' + t.orderAmountText }; },
-      nums: (r) => [['다녀온 곳', r.period.today.visits + '곳'], ['일지', r.period.today.journals + '건'], ['주문 요청', ord(r.period.today.orders)]],
-      sort: (r) => r.period.today.visits * 1000 + r.period.today.journals,
-    },
-    week: {
-      head: (b) => { const t = b.periods.week; return { big: '다녀온 곳 ' + t.visits + '곳', sub: '지난주 같은 요일까지 ' + t.visitsPrev + '곳 · 이탈 위험 거래처 접촉 ' + t.churnTouched + '곳 · 주문 요청 ' + t.orders + '건 ' + t.orderAmountText }; },
-      nums: (r) => { const w = r.period.week; const d = w.visits - w.visitsPrev; return [['다녀온 곳', w.visits + '곳' + (d ? (d > 0 ? ' ▲' : ' ▼') + Math.abs(d) : '')], ['이탈 위험 접촉', r.churn ? w.churnTouched + '/' + r.churn + '곳' : '대상 없음'], ['주문 요청', ord(w.orders)]]; },
-      sort: (r) => r.period.week.visits,
-    },
-    month: {
-      head: (b) => { const t = b.total; const parts = ['전월 ' + pctText(t.momPct), '전년 동월 ' + pctText(t.yoyPct), '올해 누적 ' + t.ytdText + (t.ytdPct === null ? '' : '(' + pctText(t.ytdPct) + ')')]; if (t.targetPct !== null) parts.push('목표 ' + t.targetPct + '%'); return { big: t.monthText, sub: parts.join(' · '), label: b.baseLabel }; },
-      nums: (r) => [['기준월', r.monthText, null, '전월 ' + pctText(r.momPct), r.momPct], ['올해 누적', r.ytdText], ['특판 판매', r.specialAmountText || '0원']],
-      sort: (r) => r.month,
-    },
+    today: { sort: (r) => (salesOfTab(r, 'today') || {}).amount || 0 },
+    week: { sort: (r) => (salesOfTab(r, 'week') || {}).amount || 0 },
+    month: { sort: (r) => (salesOfTab(r, 'month') || {}).amount || 0 },
+  };
+  // 담당자 카드 숫자 3개: 매출(작년 같은 기간 대비) · 다녀온 곳 · 일지
+  const repNums = (r, tab) => {
+    const sp = salesOfTab(r, tab);
+    const p = r.period[tab];
+    return [['매출', sp ? sp.amountText : '자료 없음', null, sp ? '작년 ' + pctText(sp.lyPct) : '', sp ? sp.lyPct : null], ['다녀온 곳', p.visits + '곳'], ['일지', p.journals + '건']];
   };
   /* 알파 점검 메시지(이슈 #90): 걸린 점검 문장 최대 3개(심각한 순서), 누르면 대상 목록. 나머지는 '점검 n건 더'. 없으면 한 줄 */
   function checksHtml(c) {
@@ -900,8 +899,8 @@ const GPT_URL = "";
     const rows = divRows(b).slice().sort((x, y) => (grouped ? order.indexOf(x.division) - order.indexOf(y.division) : 0) || T.sort(y) - T.sort(x));
     let prev = null;
     return '<div class="list bdc">' + rows.map((r) => (grouped && r.division !== prev && (prev = r.division) !== null ? '<span class="mu sm">' + esc(r.division) + '</span>' : '') + '<button class="bdr" data-go="board" data-arg="' + esc(r.rep) + '"><span class="bdn"><b>' + esc(r.rep) + '</b>' +
-      '<span class="tg' + (r.status === '주의' ? ' rd' : '') + '">' + esc(r.status || '') + '</span></span><span class="bdv">' +
-      T.nums(r).map((n) => '<span><i>' + esc(n[0]) + '</i><b>' + esc(n[1]) + '</b>' + (n[3] ? '<i' + (n[4] < 0 ? ' class="redt"' : '') + '>' + esc(n[3]) + '</i>' : '') + '</span>').join('') + '</span>' +
+      '<span class="tg' + (r.status === '주의' ? ' rd' : r.status === '좋음' ? ' ok' : '') + '">' + esc(r.status || '') + '</span></span><span class="bdv">' +
+      repNums(r, tab).map((n) => '<span><i>' + esc(n[0]) + '</i><b>' + esc(n[1]) + '</b>' + (n[3] ? '<i' + (n[4] < 0 ? ' class="redt"' : '') + '>' + esc(n[3]) + '</i>' : '') + '</span>').join('') + '</span>' +
       (r.flag ? '<span class="flag' + (r.urgent ? '' : ' gy') + '">' + esc(r.flag) + '</span>' : '') + '</button>').join('') + '</div>';
   }
   function paintBoard(b0) {
@@ -911,15 +910,32 @@ const GPT_URL = "";
     const b = dv && dv.total ? Object.assign({}, b0, { total: dv.total, scope: dv.name, periods: Object.assign({}, b0.periods, dv.periods) }) : b0;
     const t = b.total;
     const tab = b.periods && BOARD_TAB[S.boardTab] ? S.boardTab : b.periods ? lsGet('alphaBoardTab', 'month') : 'month';
-    const head = b.periods ? BOARD_TAB[tab].head(b) : BOARD_TAB.month.head(b);
-    const divs = multiDiv(b) ? '<div class="btns" id="bdDivs">' + ['전체'].concat(b.divisions.map((d) => d.name)).map((n) => '<button class="chip' + ((S.boardDiv || '전체') === n ? ' on' : '') + '" data-div="' + esc(n) + '">' + esc(n) + '</button>').join('') + '</div>' +
-      (dv ? '' : '<div class="cd">' + cardLabel('본부별 · ' + b.baseLabel) + b.divisions.map((d) => '<span class="mu" data-divrow>' + esc(d.name + ' ' + d.monthText + ' · 전월 ' + pctText(d.momPct) + ' · ' + d.reps + '명' + (d.flags ? ' · 주의 ' + d.flags : '')) + '</span>').join('') + '</div>') : '';
-    let h = b.periods ? '<div class="btns" id="bdTabs" role="tablist">' + BOARD_TABS.map((x) => '<button class="chip' + (x[0] === tab ? ' on' : '') + '" role="tab" data-tab2="' + x[0] + '">' + esc(x[1]) + '</button>').join('') + '</div>' +
-      '<span class="mu sm">' + esc(b.periods.basis) + '</span>' : '';
-    h += divs;
-    h += checksHtml(b.checks);
-    h += '<div class="cd dark">' + cardLabel((b.scope && b.scope !== '전체' ? b.scope : '팀 전체') + ' · ' + (tab === 'today' ? '오늘' : tab === 'week' ? '이번 주(' + b.periods.weekFrom.slice(5) + '~)' : b.baseLabel)) + '<b class="big">' + esc(head.big) + '</b><span class="mu2">' + esc(head.sub) + '</span>' +
-      (tab === 'month' ? '<span class="mu2">' + esc('미수 ' + t.receivableText + ' · 그중 90일 넘은 것 ' + t.receivable90Text) + '</span>' : '') + '</div>';
+    const L = (b.periods && b.periods.labels) || {};
+    const sp = salesOfTab(t, tab);
+    // 순서(대표 12-18): 기간 칩 → 본부 칩 → 팀 전체(진한 카드) → 본부별 → 알파 점검 → 담당자별
+    let h = b.periods ? '<div class="btns" id="bdTabs" role="tablist">' + BOARD_TABS.map((x) => '<button class="chip' + (x[0] === tab ? ' on' : '') + '" role="tab" data-tab2="' + x[0] + '">' + esc(x[1]) + '</button>').join('') + '</div>' : '';
+    if (multiDiv(b0)) h += '<div class="btns" id="bdDivs">' + ['전체'].concat(b0.divisions.map((d) => d.name)).map((n) => '<button class="chip' + ((S.boardDiv || '전체') === n ? ' on' : '') + '" data-div="' + esc(n) + '">' + esc(n) + '</button>').join('') + '</div>';
+    const rec = '미수 ' + t.receivableText + (t.receivable90 === null || t.receivable90 === undefined ? '' : ' · 그중 90일 넘은 것 ' + t.receivable90Text);
+    h += '<div class="cd dark">' + cardLabel((b.scope && b.scope !== '전체' ? b.scope : '팀 전체') + ' · ' + (L[tab] ? L[tab] + (L.asOfText ? '(' + L.asOfText + ')' : '') : b.baseLabel)) +
+      '<b class="big">' + esc(sp ? sp.amountText : t.monthText) + '</b>' +
+      (sp ? '<span class="mu2">' + esc(cmpText(sp)) + '</span>' : '<span class="mu2">' + esc('일별 매출 자료가 없어 ' + b.baseLabel + ' 숫자입니다') + '</span>') +
+      (b.periods ? '<span class="mu2">' + esc(actText(b.periods[tab])) + '</span>' : '') +
+      (tab === 'month' ? '<span class="mu2 sm">' + esc((b.periods ? b.periods.lastMonthLabel : '지난달 마감') + ' ' + (t.lastMonthText || t.monthText) + ' · 올해 누적 ' + t.ytdText + ' · ' + rec) + '</span>' : '') + '</div>';
+    // 본부별(이슈 #132): 줄을 누르면 그 본부 사람(매출·작년 대비·상태, 주의면 사유 한 줄). 본부 밖 사람·담당 없음도 한 줄씩 넣어 합계가 맞게
+    if (multiDiv(b0) && !dv) {
+      const who = (r) => '<button class="row lk" data-go="board" data-arg="' + esc(r.rep) + '"><span>' + esc(r.rep) + ' <span class="tg' + (r.status === '주의' ? ' rd' : r.status === '좋음' ? ' ok' : '') + '">' + esc(r.status || '') + '</span></span>' +
+        '<span class="mu">' + esc(((salesOfTab(r, tab) || {}).amountText || '') + ' · 작년 ' + pctText((salesOfTab(r, tab) || {}).lyPct)) + ' ›</span>' + (r.flag ? '<span class="flag' + (r.urgent ? '' : ' gy') + '">' + esc(r.flag) + '</span>' : '') + '</button>';
+      h += '<div class="cd bdivs">' + cardLabel('본부별 · ' + (L[tab] || b.baseLabel)) + b0.divisions.map((d) => {
+        const ds = salesOfTab(d.total, tab);
+        const mine = b0.reps.filter((r) => r.division === d.name).sort((x, y) => BOARD_TAB[tab].sort(y) - BOARD_TAB[tab].sort(x));
+        const names = d.name === '본부 미지정' ? ' · ' + d.names.join(', ') : ' · ' + d.reps + '명';
+        return '<details class="bdiv" data-divrow><summary>' + esc(d.name + ' ' + (ds ? ds.amountText + ' · 작년 ' + pctText(ds.lyPct) : d.monthText)) + esc(names) + (d.flags ? ' · <span class="redt">주의 ' + d.flags + '</span>' : '') + ' ›</summary>' +
+          '<div class="list">' + mine.filter((r) => r.urgent).concat(mine.filter((r) => !r.urgent)).map(who).join('') + '</div></details>';
+      }).join('') +
+        (b0.others || []).map((o) => '<span class="mu" data-divrow>' + esc(o.rep + '(' + o.division + ') ' + ((salesOfTab(o, tab) || {}).amountText || '0원')) + '</span>').join('') +
+        (b0.unassigned ? '<span class="mu" data-divrow>' + esc('담당 없음 ' + ((salesOfTab(b0.unassigned, tab) || {}).amountText || b0.unassigned.monthText) + ' (퇴사자·사무실 코드 등)') + '</span>' : '') + '</div>';
+    }
+    h += checksHtml(dv && dv.checks ? dv.checks : b.checks);
     if (b.periods) h += '<div class="cd">' + cardLabel('담당자별') + '<span class="mu">이름을 누르면 자세히 봅니다. 빨간색은 급한 \'주의\'만.</span>' + boardCards(b, tab) +
       '<button class="lnk" id="bdTable">' + (S.boardTable ? '표 닫기' : '표로 보기(전체 항목)') + '</button></div>';
     const sortKey = S.boardSort || 'month';
