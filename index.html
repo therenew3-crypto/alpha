@@ -123,10 +123,10 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .stop{padding:12px 0}
 .mono,.num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
 .mono{font-weight:700}
-.bt{border:0;border-radius:var(--r-sm);background:var(--ink);color:var(--card);font-weight:700;font-size:16px;min-height:50px;padding:0 16px;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;font-family:var(--font);transition:transform .08s}
+.bt{border:0;border-radius:var(--r-sm);background:var(--brand);color:#fff;font-weight:700;font-size:16px;min-height:50px;padding:0 16px;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;font-family:var(--font);transition:transform .08s}
 .bt:active{transform:scale(.98)}
 .bt.red{background:var(--brand);color:#fff}.bt.red:active{background:var(--brand-press)}
-.cd.dark .bt.red{background:var(--brand-hi);color:var(--brand)}
+.cd.dark .bt.red,.cd.dark .bt:not(.bo){background:var(--brand-hi);color:var(--brand)}
 .bt.bo{background:var(--card);color:var(--ink);border:1.5px solid var(--line)}
 .bt.del{background:var(--redbg);color:var(--redt);border:1.5px solid light-dark(#F1B5B1,#7A2E2A)}
 .bt.sm{min-height:38px;font-size:14px;padding:0 12px;border-radius:10px}
@@ -147,7 +147,15 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .rg{font-weight:700;font-size:14px}.ar{color:var(--mut)}
 .rec{display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 0;border-radius:var(--r-md);background:var(--card);border:1px solid var(--line)}
 .mic{width:76px;height:76px;border-radius:50%;border:0;background:var(--brand);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(1,66,73,.3)}
-.mic.on{box-shadow:0 0 0 8px var(--brand-tint)}
+.mic.on{background:var(--red);box-shadow:0 0 0 0 rgba(217,45,32,.5);animation:micRing 1.4s ease-out infinite}
+@keyframes micRing{0%{box-shadow:0 0 0 0 rgba(217,45,32,.5)}100%{box-shadow:0 0 0 18px rgba(217,45,32,0)}}
+@media (prefers-reduced-motion:reduce){.mic.on{animation:none;box-shadow:0 0 0 6px var(--redbg)}}
+.micw{display:flex;align-items:center;gap:12px}
+.lvl{display:flex;align-items:flex-end;gap:3px;height:28px}.lvl[hidden]{display:none}
+.lvl i{display:block;width:6px;border-radius:3px;background:var(--line)}.lvl i:nth-child(1){height:8px}.lvl i:nth-child(2){height:12px}.lvl i:nth-child(3){height:16px}.lvl i:nth-child(4){height:22px}.lvl i:nth-child(5){height:28px}
+.lvl i.on{background:var(--red)}
+.itm{min-height:1.2em;color:var(--mut)}
+.vfx{text-align:left}
 .pk{border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden;background:var(--card)}
 .pkh{background:var(--navy);color:#fff;padding:16px;display:flex;flex-direction:column;gap:4px}
 .pkh b{font-size:19px}
@@ -1568,19 +1576,54 @@ const GPT_URL = "";
     let h = '<b class="hd">방문 기록</b><span class="mu">말하거나 적으면 알파가 정리합니다. 저장 전에 확인합니다.</span>';
     if (isMgr() && S.viewAs) h += '<span class="mu" id="rWho">' + esc(S.viewAs + ' 님 화면을 보는 중 — 기록은 ' + S.rep.name + ' 이름으로 저장') + '</span>';
     h += '<input id="rClient" placeholder="거래처 이름" value="' + esc(client) + '">';
-    h += '<div class="rec"><button class="mic" id="rMic" aria-label="말로 입력" ' + (S.dict ? '' : 'hidden') + '><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><span class="mono" id="rState">' + (S.dict ? '눌러서 말하기' : '아래에 적어 주세요') + '</span></div>';
+    // 녹음 중 표시(이슈 #102): 빨간 버튼·고리·정지 아이콘·경과 시간·소리 크기 막대, 중간 결과는 회색 줄
+    h += '<div class="rec"><div class="micw"><button class="mic" id="rMic" aria-label="말로 입력" ' + (S.dict ? '' : 'hidden') + '><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>' +
+      '<span class="lvl" id="rLvl" hidden aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></div><span class="mono" id="rState">' + (S.dict ? '눌러서 말하기' : '아래에 적어 주세요') + '</span></div>';
     h += '<textarea id="rText" rows="4" placeholder="예: 원장님이 경쟁사 견본 써 봤는데 입자가 안 맞는대. 세트 가격이면 다시 쓰겠다고. 다음 주 화요일에 견적 드리기로."></textarea>';
+    h += '<span class="mu itm" id="rInterim" aria-live="polite"></span><div id="rFix"></div>';
     h += '<button class="bt" id="rOrg">' + (S.sample ? '알파가 정리' : '확인하고 저장') + '</button><div id="rOut"></div>';
     screenShell(h);
     if (S.dict) {
       $('#rMic').onclick = () => {
-        if (S.dictTarget === '#rText' && $('#rMic').classList.contains('on')) { S.dict.stop(); return; }
+        if (S.dict.active()) { S.dict.stop(); return; }
         S.dictTarget = '#rText';
+        S.dict.onDone = voiceFix;
         S.dict.start().catch(() => toast('마이크를 쓸 수 없습니다. 적어 주세요.'));
       };
     }
     $('#rOrg').onclick = organize;
   }
+
+  /*
+   * 받아 적은 글의 거래처·제품 이름 맞추기(이슈 #102, 서버 voice_match): 한 곳이 확실하면 거래처 칸에 넣고 '들은 말 → 맞춤'을 작게,
+   * 여러 곳이면 후보 버튼, 제품 이름은 고쳐 넣고 밑줄 + 눌러서 되돌리기.
+   */
+  async function voiceFix(text, alts) {
+    const box = $('#rFix');
+    if (!box) return;
+    let r = null;
+    try { r = await runOp('voice_match', { text: text, alts: alts || '', client: $('#rClient').value.trim() }); } catch { return; }
+    if (!box.isConnected || !r) return;
+    const ta = $('#rText');
+    if (r.text && r.text !== text && ta) ta.value = ta.value.replace(text, r.text);
+    let h = '';
+    const c = r.client;
+    if (c && c.match) {
+      if (!$('#rClient').value.trim() || normName($('#rClient').value) !== normName(c.match)) $('#rClient').value = c.match;
+      if (c.heard !== c.match && !c.exact) h += '<span class="mu sm">' + esc('들은 말: ' + c.heard + ' → ' + c.match + '로 맞춤') + '</span>';
+    } else if (c && c.candidates.length) {
+      h += '<span class="mu sm">' + esc("'" + c.heard + "' — 어느 거래처인가요?") + '</span><div class="btns">' + c.candidates.map((n) => '<button class="chip" data-vc="' + esc(n) + '">' + esc(n) + '</button>').join('') + '</div>';
+    }
+    (r.products || []).forEach((p, i) => {
+      if (ta && ta.value.indexOf(p.heard) >= 0) { ta.value = ta.value.split(p.heard).join(p.match); h += '<button class="lnk vfx" data-vp="' + i + '"><u>' + esc(p.match) + '</u> ' + esc('(들은 말 ' + p.heard + ', 눌러서 되돌리기)') + '</button>'; }
+    });
+    box.innerHTML = h;
+    $$('[data-vc]', box).forEach((b) => { b.onclick = () => { $('#rClient').value = b.dataset.vc; box.querySelector('.btns').style.display = 'none'; }; });
+    $$('[data-vp]', box).forEach((b) => {
+      b.onclick = () => { const p = r.products[+b.dataset.vp]; ta.value = ta.value.split(p.match).join(p.heard); b.hidden = true; };
+    });
+  }
+  function normName(s) { return String(s || '').replace(/[\s()\-_.,·]/g, '').toLowerCase(); }
 
   async function organize() {
     const text = $('#rText').value.trim();
@@ -1592,7 +1635,8 @@ const GPT_URL = "";
       out.innerHTML = '<div class="cd"><span class="mu">알파가 정리하는 중…</span></div>';
       try {
         draft = await S.sample.json('영업사원이 방문 뒤 말한 내용을 일지로 정리한다. 오늘은 ' + fmtDate_(now_(), 'yyyy-MM-dd (E)') + '.\n' +
-          '규칙: 말한 사실만, 2~4문장. 상대 날짜는 YYYY-MM-DD로. 없는 항목은 빈 문자열.\n' +
+          '규칙: 말한 사실만, 2~4문장. 상대 날짜는 YYYY-MM-DD로. 없는 항목은 빈 문자열. 음성 인식이라 거래처·제품 이름이 틀릴 수 있다: 아래 이름과 소리가 비슷하면 그 이름으로 고치되 없는 이름은 지어내지 않는다.\n' +
+          '맞춘 이름: ' + ($('#rFix') ? $('#rFix').textContent.slice(0, 300) : '') + '\n' +
           'JSON 하나만: {"content":"","nextAction":"","nextDate":"","tags":"","reason":"감소·이탈 사유가 있으면 한 줄"}\n\n거래처: ' + client + '\n내용: ' + text, { modelTier: 'quick', cache: false });
       } catch { draft = null; }
     }
@@ -2599,37 +2643,134 @@ const GPT_URL = "";
     }
   }
 
+  /*
+   * 말로 입력(이슈 #102): 누르면 빨간 버튼·퍼지는 고리·정지(■) 아이콘, '듣는 중… 다시 누르면 끝 0:12', 소리 크기 막대 5칸,
+   * 중간 결과는 회색 줄로 바로, 확정되면 내용 칸에. 크롬이 조용함 때문에 스스로 끝내면 사용자가 끝낼 때까지 다시 시작(최대 3분).
+   * 끝나면 S.dict.onDone(글, 다른 후보들)로 화면이 이름 맞추기를 한다.
+   */
   function setupDictation() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) return;
+    const MAX_MS = 180000;
     let rec = null;
+    let st = null; // 이번 녹음 상태
+    const fmtT = (ms) => Math.floor(ms / 60000) + ':' + String(Math.floor(ms / 1000) % 60).padStart(2, '0');
+    const buzz = () => { try { if (navigator.vibrate) navigator.vibrate(30); } catch { /* 진동 없는 기기 */ } };
+    const paint = (on) => {
+      const m = $('#rMic');
+      if (m) { m.classList.toggle('on', on); m.setAttribute('aria-label', on ? '말하기 끝내기' : '말로 입력'); m.innerHTML = on ? MIC_STOP : MIC_ICON; }
+      const lv = $('#rLvl');
+      if (lv) lv.hidden = !on;
+      const it = $('#rInterim');
+      if (it && !on) it.textContent = '';
+    };
+    const tick = () => {
+      if (!st) return;
+      const el = $('#rState');
+      if (el) el.textContent = '듣는 중… 다시 누르면 끝 ' + fmtT(Date.now() - st.t0);
+    };
+    async function meter() {
+      // 소리 크기 막대: 마이크 입력 크기(되는 기기만). 안 되면 막대만 빠진다
+      try {
+        const ms = await navigator.mediaDevices.getUserMedia({ audio: true });
+        if (!st) { ms.getTracks().forEach((t) => t.stop()); return; }
+        const ac = new (window.AudioContext || window.webkitAudioContext)();
+        const an = ac.createAnalyser();
+        an.fftSize = 256;
+        ac.createMediaStreamSource(ms).connect(an);
+        const buf = new Uint8Array(an.fftSize);
+        st.audio = { ms: ms, ac: ac };
+        const loop = () => {
+          if (!st || !st.audio) return;
+          an.getByteTimeDomainData(buf);
+          let peak = 0;
+          for (let i = 0; i < buf.length; i++) peak = Math.max(peak, Math.abs(buf[i] - 128));
+          const n = Math.min(5, Math.round((peak / 64) * 5));
+          $$('#rLvl i').forEach((b, i) => b.classList.toggle('on', i < n));
+          requestAnimationFrame(loop);
+        };
+        loop();
+      } catch { const lv = $('#rLvl'); if (lv) lv.hidden = true; }
+    }
+    function finish(note) {
+      const s0 = st;
+      st = null;
+      if (!s0) return;
+      clearInterval(s0.timer);
+      if (s0.audio) { s0.audio.ms.getTracks().forEach((t) => t.stop()); try { s0.audio.ac.close(); } catch { /* 무시 */ } }
+      if (s0.lock) s0.lock.release().catch(() => { /* 무시 */ });
+      paint(false);
+      const el = $('#rState');
+      if (el) el.textContent = '눌러서 말하기';
+      buzz();
+      const said = s0.said.trim();
+      if (said) {
+        toast(note || '말한 내용을 넣었습니다');
+        if (typeof S.dict.onDone === 'function') S.dict.onDone(said, s0.alts.map((x) => x.trim()).filter((x) => x && x !== said).join('\n'));
+      } else toast(note || '들린 말이 없습니다. 다시 눌러 말해 주세요.');
+    }
+    function run() {
+      rec = new SR();
+      rec.lang = 'ko-KR';
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.maxAlternatives = 3;
+      rec.onresult = (e) => {
+        if (!st) return;
+        let interim = '';
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          const r = e.results[i];
+          if (r.isFinal) {
+            const before = st.said;
+            st.said += r[0].transcript + ' ';
+            for (let k = 1; k < 3; k++) st.alts[k - 1] = (st.alts[k - 1] !== undefined ? st.alts[k - 1] : before) + (r[k] ? r[k].transcript : r[0].transcript) + ' ';
+          } else interim += r[0].transcript;
+        }
+        const t = $(S.dictTarget);
+        if (t) t.value = (st.base ? st.base + ' ' : '') + st.said.trim();
+        const it = $('#rInterim');
+        if (it) it.textContent = interim;
+      };
+      rec.onerror = (e) => {
+        if (e && (e.error === 'no-speech' || e.error === 'aborted')) return; // 조용함: onend에서 다시 시작
+        if (st) st.stopped = true;
+        finish('마이크를 쓸 수 없습니다. 적어 주세요.');
+      };
+      rec.onend = () => {
+        if (!st) return;
+        if (!st.stopped && Date.now() - st.t0 < MAX_MS) { try { run(); return; } catch { /* 다시 못 열면 끝 */ } }
+        finish(st.stopped ? '' : '3분이 지나 말하기를 끝냈습니다. 다시 누르면 이어서 받습니다.');
+      };
+      rec.start();
+    }
     S.dict = {
+      onDone: null,
+      active() { return !!st; },
       start() {
         return new Promise((resolve, reject) => {
           try {
-            rec = new SR();
-            rec.lang = 'ko-KR';
-            rec.continuous = true;
             const el = $(S.dictTarget);
-            const base = el ? el.value.trim() : '';
-            let said = '';
-            rec.onresult = (e) => {
-              for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) said += e.results[i][0].transcript + ' ';
-              const t = $(S.dictTarget);
-              if (t) t.value = (base ? base + ' ' : '') + said.trim();
-            };
-            rec.onend = () => { const m = $('#rMic'); if (m) m.classList.remove('on'); };
-            rec.onerror = () => { toast('마이크를 쓸 수 없습니다. 적어 주세요.'); };
-            rec.start();
-            const m = $('#rMic');
-            if (m) m.classList.add('on');
+            st = { t0: Date.now(), said: '', alts: [], base: el ? el.value.trim() : '', stopped: false };
+            run();
+            paint(true);
+            buzz();
+            tick();
+            st.timer = setInterval(tick, 1000);
+            meter();
+            if (navigator.wakeLock) navigator.wakeLock.request('screen').then((l) => { if (st) st.lock = l; else l.release(); }).catch(() => { /* 되는 기기만 */ });
             resolve();
-          } catch (e) { reject(e); }
+          } catch (e) { st = null; paint(false); reject(e); }
         });
       },
-      stop() { if (rec) rec.stop(); },
+      stop() {
+        if (!st) return;
+        st.stopped = true;
+        try { rec.stop(); } catch { finish(); }
+      },
     };
   }
+  const MIC_ICON = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+  const MIC_STOP = '<svg width="24" height="24" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="#fff"/></svg>';
 
   /* 바깥 주소(웹 페이지)에서만: 휴대폰 홈 화면에 앱처럼 설치 */
   function setupInstall() {
