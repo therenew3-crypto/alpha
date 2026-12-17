@@ -629,6 +629,10 @@ const GPT_URL = "";
   // 기본 PIN(000000) 바꾸기 권유(이슈 #61): 한 번만 묻고, '나중에'를 누른 날을 기억한다(7일 뒤 더보기에 작은 안내 한 줄)
   const PIN_ASK = () => 'alphaPinAsk:' + ((S.rep && (S.rep.id || S.rep.name)) || '');
   const shortName = (n) => String(n || '').replace(/치과의원|치과병원/, '치과');
+  // 보는 중인 사람이 본부장·관리자면 그 사람의 본부장·관리자 화면 그대로(이슈 #130). ownMgr = 팀 현황 같은 관리자 화면을 그릴 때
+  const viewedRole = () => { const r = ((S.rep && S.rep.reps) || []).find((x) => x.name === S.viewAs); return r ? r.role : ''; };
+  const ownMgr = () => isMgr() && (!S.viewAs || ['본부장', '관리자'].indexOf(viewedRole()) >= 0);
+  const viewingLine = () => (isMgr() && S.viewAs ? '<span class="mu" id="rWho">' + esc(S.viewAs + ' 님 화면을 보는 중 — 저장은 본인 계정에서') + '</span>' : '');
 
   function screenShell(html) {
     S.painted = paintSeq;
@@ -744,7 +748,7 @@ const GPT_URL = "";
   /* ---------- 1. 홈(출근 전): 재고 검색이 맨 위, 오늘 동선, 바로가기, 알림 ---------- */
   function renderToday() {
     // 본부장·관리자(보는 사람을 고르지 않았을 때): 동선 대신 팀 현황(이슈 #30)
-    if (isMgr() && !S.viewAs) { S.prefetch = null; return lastFirst('team', { board: 'Y' }, paintBoard); }
+    if (ownMgr()) { S.prefetch = null; return lastFirst('team', { board: 'Y' }, paintBoard); }
     // 로그인 응답에 함께 온 첫 화면(또는 받는 중인 약속)은 한 번만 쓴다
     const pre = S.prefetch;
     S.prefetch = null;
@@ -773,7 +777,7 @@ const GPT_URL = "";
       h += '<div class="cd">' + cardLabel('챙길 거래처 ' + b.alerts.length) + '<div class="list">' + b.alerts.map((a) => briefRow(a.client, esc(a.client) + '<br><span class="mu">' + esc(a.text) + '</span>', tagHtml(a.tag))).join('') + '</div></div>';
     }
     // 본부장·관리자 본인 홈: 오늘 다녀온 곳(팀 카드). 다른 사원 화면을 보는 중이면 영업사원 화면과 똑같이 두지 않는다(이슈 #100)
-    if (isMgr() && !S.viewAs) h += '<div id="trailHome"></div>';
+    if (ownMgr()) h += '<div id="trailHome"></div>';
     // 금주의 프로모션(이슈 #88): 진행 특판 자리에서 그 목록을 대신. 품명 굵게, 마감 D-n·권할 곳 수는 숫자로 크게(색은 D-3 이하만)
     if (b.promo && b.promo.items.length) h += promoHtml(b.promo);
     else if (b.specials && b.specials.length && b.promo === undefined) h += '<div class="cd">' + spHead(b.specialCount || b.specials.length, true) + spRows(b.specials.slice(0, 3)) + '</div>'; // 예전 사본
@@ -828,7 +832,7 @@ const GPT_URL = "";
     });
     spWire(scr());
     weeklyWire();
-    if (isMgr() && !S.viewAs) trailHome();
+    if (ownMgr()) trailHome();
   }
 
   /* 본부장·관리자 홈: '오늘 다녀온 곳' 작은 카드(이름 + 방문 수). 자세한 것은 눌러서 */
@@ -976,7 +980,7 @@ const GPT_URL = "";
 
   /* 담당자 상세: 12개월 추이(전년 같은 달 선), 줄어든 거래처, 이탈 위험 거래처, 다녀온 곳, 이 사원 화면으로 보기 */
   async function renderBoardRep() {
-    if (!isMgr() || S.viewAs || !S.arg) return go('today'); // 사원 화면을 보는 중이면 그 사원 홈으로
+    if (!ownMgr() || !S.arg) return go('today'); // 사원 화면을 보는 중이면 그 사원 홈으로
     // 팀 현황에 담당자 상세가 모두 들어 있으면 다시 묻지 않고 바로 연다(이슈 #34). 없을 때만 그 사원 것을 따로 묻는다
     const held = lsGet(lastKey('team', { board: 'Y' }), null);
     let r = held && held.data && held.data.details && held.data.details[S.arg] ? held.data : null;
@@ -1614,14 +1618,14 @@ const GPT_URL = "";
   async function renderRecord() {
     const client = S.arg || '';
     let h = '<b class="hd">방문 기록</b><span class="mu">말하거나 적으면 알파가 정리합니다. 저장 전에 확인합니다.</span>';
-    if (isMgr() && S.viewAs) h += '<span class="mu" id="rWho">' + esc(S.viewAs + ' 님 화면을 보는 중 — 기록은 ' + S.rep.name + ' 이름으로 저장') + '</span>';
+    h += viewingLine(); // 보는 중에는 읽기 전용(이슈 #130): 정리·저장 버튼을 막는다
     h += '<input id="rClient" placeholder="거래처 이름" value="' + esc(client) + '">';
     // 녹음 중 표시(이슈 #102): 빨간 버튼·고리·정지 아이콘·경과 시간·소리 크기 막대, 중간 결과는 회색 줄
     h += '<div class="rec"><div class="micw"><button class="mic" id="rMic" aria-label="말로 입력" ' + (S.dict ? '' : 'hidden') + '><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>' +
       '<span class="lvl" id="rLvl" hidden aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></div><span class="mono" id="rState">' + (S.dict ? '눌러서 말하기' : '아래에 적어 주세요') + '</span></div>';
     h += '<textarea id="rText" rows="4" placeholder="예: 원장님이 경쟁사 견본 써 봤는데 입자가 안 맞는대. 세트 가격이면 다시 쓰겠다고. 다음 주 화요일에 견적 드리기로."></textarea>';
     h += '<span class="mu itm" id="rInterim" aria-live="polite"></span><div id="rFix"></div>';
-    h += '<button class="bt" id="rOrg">' + (S.sample ? '알파가 정리' : '확인하고 저장') + '</button><div id="rOut"></div>';
+    h += '<button class="bt" id="rOrg"' + (isMgr() && S.viewAs ? ' disabled' : '') + '>' + (S.sample ? '알파가 정리' : '확인하고 저장') + '</button><div id="rOut"></div>';
     screenShell(h);
     if (S.dict) {
       $('#rMic').onclick = () => {
@@ -1799,7 +1803,7 @@ const GPT_URL = "";
 
   /* ---------- 6. 내 거래처 정리(주간) ---------- */
   function renderPortfolio() {
-    if (isMgr() && !S.viewAs) return lastFirst('portfolio', {}, paintAllClients); // 본부장·관리자 본인: 전체 거래처 현황(이슈 #43)
+    if (ownMgr()) return lastFirst('portfolio', {}, paintAllClients); // 본부장·관리자 본인: 전체 거래처 현황(이슈 #43)
     return lastFirst('portfolio', {}, paintPortfolio);
   }
   /* 전체 거래처 현황(이슈 #43): 상태별 개수(누르면 거르기) → 담당·지역 고르기 → 목록(누르면 거래처 브리핑) */
@@ -2012,9 +2016,9 @@ const GPT_URL = "";
         const out = $('#kk' + b.dataset.kk);
         b.hidden = true;
         out.hidden = false;
-        out.innerHTML = (isMgr() && S.viewAs ? '<span class="mu">' + esc(S.viewAs + ' 님 화면을 보는 중 — 보냄 기록은 ' + S.rep.name + ' 이름으로 저장') + '</span>' : '') +
+        out.innerHTML = viewingLine() +
           s.items.map((it, j) => '<div class="kkc"><b>' + esc(it.client) + '</b><div class="kt"><div class="kb">' + esc(it.kakaoText || '').replace(/\n/g, '<br>') + '</div></div>' +
-            '<div class="btns2"><button class="bt bo" data-cp="' + j + '">복사</button><button class="bt bo" data-sent="' + j + '">보냄</button></div></div>').join('') +
+            '<div class="btns2"><button class="bt bo" data-cp="' + j + '">복사</button><button class="bt bo" data-sent="' + j + '"' + (isMgr() && S.viewAs ? ' disabled' : '') + '>보냄</button></div></div>').join('') +
           '<span class="mu sm">가격·혜택은 약속하지 않는 안내문입니다. 보낸 뒤 \'보냄\'을 누르면 연락 기록으로 남고 2주 동안 제안 맨 뒤로 갑니다.</span>';
         $$('[data-cp]', out).forEach((c) => {
           c.onclick = async () => {
@@ -2666,11 +2670,21 @@ const GPT_URL = "";
     const sel = $('#viewAs');
     const reps = (S.rep && S.rep.reps) || [];
     if (!isMgr() || !reps.length) { sel.hidden = true; S.viewAs = ''; return; }
-    const field = reps.filter((r) => MGR_ROLES.indexOf(r.role) < 0);
-    if (S.viewAs && !reps.some((r) => r.name === S.viewAs)) S.viewAs = '';
+    // 관리자는 사용 중인 전원(대표·총괄·본부장 포함, 이슈 #130), 본부장은 지금처럼 자기 본부 영업사원만
+    const admin = S.rep.role === '관리자';
+    const list = reps.filter((r) => r.name !== S.rep.name && (admin || MGR_ROLES.indexOf(r.role) < 0));
+    if (S.viewAs && !list.some((r) => r.name === S.viewAs)) S.viewAs = '';
+    // 묶음: 경영진(관리자) → 영업총괄 → 본부마다(본부장 먼저) → 본부 미지정. 묶음 제목은 목록의 작은 회색 글씨(optgroup)
+    const groupOf = (r) => (r.role === '관리자' ? '경영진' : r.team === '영업총괄' ? '영업총괄' : r.division || '본부 미지정');
+    const order = (g) => (g === '경영진' ? 0 : g === '영업총괄' ? 1 : g === '본부 미지정' ? 9 : 2);
+    const groups = [];
+    list.forEach((r) => { const g = groupOf(r); let x = groups.find((y) => y.g === g); if (!x) groups.push((x = { g: g, rs: [] })); x.rs.push(r); });
+    groups.sort((a, b) => order(a.g) - order(b.g) || a.g.localeCompare(b.g, 'ko'));
+    groups.forEach((x) => x.rs.sort((a, b) => Number(MGR_ROLES.indexOf(b.role) >= 0) - Number(MGR_ROLES.indexOf(a.role) >= 0)));
+    const opt = (r) => '<option value="' + esc(r.name) + '">' + esc(r.name) + (MGR_ROLES.indexOf(r.role) >= 0 ? ' · ' + esc(r.team === '영업총괄' ? '영업총괄' : r.role) : r.team && !admin ? ' · ' + esc(r.team) : '') + '</option>';
     // 기본은 본인(나) = 팀 현황. 저장해 둔 사원이 있을 때만 그 사원 화면(이슈 #32: 로그인한 사람과 보는 사람이 어긋나던 것)
     sel.innerHTML = '<option value="">' + esc(S.rep.name) + '(나)</option>' +
-      field.map((r) => '<option value="' + esc(r.name) + '">' + esc(r.name) + (r.team ? ' · ' + esc(r.team) : '') + '</option>').join('');
+      (admin ? groups.map((x) => '<optgroup label="' + esc(x.g) + '">' + x.rs.map(opt).join('') + '</optgroup>').join('') : list.map(opt).join(''));
     sel.value = S.viewAs;
     sel.hidden = false;
     const viewing = () => { $('#who').textContent = S.viewAs ? '보는 중: ' + S.viewAs : ''; };
