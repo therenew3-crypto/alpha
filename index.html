@@ -1583,12 +1583,14 @@ const GPT_URL = "";
       x.onclick = () => { const open = x.getAttribute('aria-expanded') !== 'true'; x.setAttribute('aria-expanded', String(open)); x.nextElementSibling.hidden = !open; };
     });
   }
-  // 원장 한 줄(이슈 #63): 병원이 공개한 학력·전문의·의사 수. 누르면 뽑은 줄 그대로와 출처·확인일, 담당이 고치기
+  // 원장 한 줄(이슈 #63·#127): 병원이 공개한 학력 · 전문의 · 학회(있는 것만). 의사·전문의 수는 작은 회색 줄.
+  // 다 비면 '공개된 학력·학회 정보를 찾지 못했습니다(심평원·홈페이지 MM-DD 확인)'. 누르면 뽑은 줄 그대로와 출처·확인일, 담당이 고치기
   function directorLine(c) {
     const d = c.directorProfile;
-    if (!d || (!d.line && !d.note)) return '';
+    if (!d || (!d.line && !d.note && !d.missing && !d.counts)) return '';
     const lines = [d.education, d.specialist, d.society].filter(Boolean).join('\n').split('\n').filter(Boolean);
-    return '<details class="ntc dpf"><summary><b>원장</b> ' + esc(d.line || '정보 확인 필요') + '</summary>' +
+    const none = '공개된 학력·학회 정보를 찾지 못했습니다(심평원·홈페이지' + (d.checkedAt ? ' ' + String(d.checkedAt).slice(5) : '') + ' 확인)';
+    return '<details class="ntc dpf"><summary>' + (d.line ? esc(d.line) : '<span class="mu">' + esc(none) + '</span>') + (d.counts ? '<br><span class="mu sm">' + esc(d.counts) + '</span>' : '') + '</summary>' +
       lines.map((x) => '<span class="mu">' + esc(x) + '</span>').join('') +
       (d.note ? '<span class="mu">메모: ' + esc(d.note) + '</span>' : '') +
       '<span class="mu">' + esc((d.source ? '출처 ' + d.source : '') + (d.checkedAt ? ' · 확인 ' + d.checkedAt : '') + (d.status && d.status !== '자동' ? ' · ' + d.status : '')) + '</span>' +
