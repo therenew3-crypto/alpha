@@ -873,13 +873,16 @@ const GPT_URL = "";
       T.nums(r).map((n) => '<span><i>' + esc(n[0]) + '</i><b>' + esc(n[1]) + '</b>' + (n[3] ? '<i' + (n[4] < 0 ? ' class="redt"' : '') + '>' + esc(n[3]) + '</i>' : '') + '</span>').join('') + '</span>' +
       (r.flag ? '<span class="flag' + (r.urgent ? '' : ' gy') + '">' + esc(r.flag) + '</span>' : '') + '</button>').join('') + '</div>';
   }
-  function paintBoard(b) {
-    if (b.__error) return screenShell(errCard(b.__error));
+  function paintBoard(b0) {
+    if (b0.__error) return screenShell(errCard(b0.__error));
+    // 본부 칩을 고르면 큰 카드도 그 본부 기준(이슈 #99). 담당자 목록·표는 원래대로 b0에서 거른다
+    const dv = multiDiv(b0) && S.boardDiv && S.boardDiv !== '전체' ? b0.divisions.find((d) => d.name === S.boardDiv) : null;
+    const b = dv && dv.total ? Object.assign({}, b0, { total: dv.total, scope: dv.name, periods: Object.assign({}, b0.periods, dv.periods) }) : b0;
     const t = b.total;
     const tab = b.periods && BOARD_TAB[S.boardTab] ? S.boardTab : b.periods ? lsGet('alphaBoardTab', 'month') : 'month';
     const head = b.periods ? BOARD_TAB[tab].head(b) : BOARD_TAB.month.head(b);
     const divs = multiDiv(b) ? '<div class="btns" id="bdDivs">' + ['전체'].concat(b.divisions.map((d) => d.name)).map((n) => '<button class="chip' + ((S.boardDiv || '전체') === n ? ' on' : '') + '" data-div="' + esc(n) + '">' + esc(n) + '</button>').join('') + '</div>' +
-      '<div class="cd">' + cardLabel('본부별 · ' + b.baseLabel) + b.divisions.map((d) => '<span class="mu" data-divrow>' + esc(d.name + ' ' + d.monthText + ' · 전월 ' + pctText(d.momPct) + ' · ' + d.reps + '명' + (d.flags ? ' · 주의 ' + d.flags : '')) + '</span>').join('') + '</div>' : '';
+      (dv ? '' : '<div class="cd">' + cardLabel('본부별 · ' + b.baseLabel) + b.divisions.map((d) => '<span class="mu" data-divrow>' + esc(d.name + ' ' + d.monthText + ' · 전월 ' + pctText(d.momPct) + ' · ' + d.reps + '명' + (d.flags ? ' · 주의 ' + d.flags : '')) + '</span>').join('') + '</div>') : '';
     let h = b.periods ? '<div class="btns" id="bdTabs" role="tablist">' + BOARD_TABS.map((x) => '<button class="chip' + (x[0] === tab ? ' on' : '') + '" role="tab" data-tab2="' + x[0] + '">' + esc(x[1]) + '</button>').join('') + '</div>' +
       '<span class="mu sm">' + esc(b.periods.basis) + '</span>' : '';
     h += divs;
@@ -909,10 +912,10 @@ const GPT_URL = "";
     h += '<div id="trailHome"></div>';
     h += (b.notes || []).map((n) => '<p class="mu">' + esc(n) + '</p>').join('') + '<p class="mu">' + esc('데이터 기준 ' + b.dataAsOf) + '</p>';
     screenShell(h);
-    $$('[data-sort]', scr()).forEach((el) => { el.onclick = () => { S.boardSort = el.dataset.sort; paintBoard(b); }; });
-    $$('[data-div]', scr()).forEach((el) => { el.onclick = () => { S.boardDiv = el.dataset.div; paintBoard(b); }; });
-    $$('[data-tab2]', scr()).forEach((el) => { el.onclick = () => { S.boardTab = el.dataset.tab2; lsSet('alphaBoardTab', S.boardTab); paintBoard(b); }; });
-    if ($('#bdTable')) $('#bdTable').onclick = () => { S.boardTable = !S.boardTable; paintBoard(b); };
+    $$('[data-sort]', scr()).forEach((el) => { el.onclick = () => { S.boardSort = el.dataset.sort; paintBoard(b0); }; });
+    $$('[data-div]', scr()).forEach((el) => { el.onclick = () => { S.boardDiv = el.dataset.div; paintBoard(b0); }; });
+    $$('[data-tab2]', scr()).forEach((el) => { el.onclick = () => { S.boardTab = el.dataset.tab2; lsSet('alphaBoardTab', S.boardTab); paintBoard(b0); }; });
+    if ($('#bdTable')) $('#bdTable').onclick = () => { S.boardTable = !S.boardTable; paintBoard(b0); };
     $$('.qai', scr()).forEach((el) => { el.onclick = () => el.classList.toggle('on'); });
     if ($('#qaAll')) $('#qaAll').onclick = (e) => { $$('.qai[hidden]', scr()).forEach((el) => { el.hidden = false; }); e.currentTarget.hidden = true; };
     if (b.specialRank) paintRankBox($('#spRankBox'), b.specialRank, 0, false);
@@ -1911,7 +1914,8 @@ const GPT_URL = "";
       const body = '<div class="list">' + row('data-go="status"', IC.grid, '데이터 상태', '들어온 자료와 켜진 기능') +
         row('data-go="kakao"', IC.chat, '카톡 붙여넣기', '단톡방 대화를 복사해 붙이면 방문 기록·특판으로') +
         row('data-go="trail"', IC.pin, '다녀온 곳', '사원별 하루 보고 순서·동선 점검') +
-        row('data-go="diagnosis"', IC.grid, '거래처 진단', '사원별 관리 상태·담당 없는 거래처') + '</div>' +
+        row('data-go="diagnosis"', IC.grid, '거래처 진단', '사원별 관리 상태·담당 없는 거래처') +
+        row('id="repsReload"', IC.grid, '사원 정보 다시 읽기', '영업사원 시트(팀·역할·사용)를 고친 뒤 바로 반영') + '</div>' +
         (dp.length ? '<p class="mu">' + esc('기본 PIN(000000) 사용 ' + dp.length + '명: ' + dp.slice(0, 8).join(', ') + (dp.length > 8 ? ' 외' : '')) + '</p>' : '') +
         (admin.length ? '<div class="btns2">' + admin.map((a) => '<button class="bt bo" data-go="' + esc(a[0]) + '">' + esc(a[1]) + '</button>').join('') + '</div>' : '');
       h += S.viewAs ? '<details class="cd mgm" id="mgrMore"><summary class="row"><b>관리 메뉴</b><span class="mu" aria-hidden="true">⌄</span></summary>' + body + '</details>'
@@ -1922,6 +1926,11 @@ const GPT_URL = "";
     screenShell(h);
     const out = $('#moreOut');
     if (out) out.onclick = () => S.logout();
+    const rr = $('#repsReload');
+    if (rr) rr.onclick = async () => {
+      const r = await runOp('reps_reload', {});
+      if (r && !r.__error) toast(r.note || '사원 정보를 다시 읽었습니다.');
+    };
     loadPerf();
   }
   /* 내 실적 카드(이슈 #77): 숫자는 sales(daily)·mileage(months) 값 그대로. 누르면 제품군별 늘고 준 것 */
