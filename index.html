@@ -370,6 +370,14 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 /* 최근 공지(이슈 #60): 홈 맨 아래 한 줄 */
 .ntc{border-top:0;padding:0 2px}.ntc>summary{min-height:40px}.pre{white-space:pre-wrap}
 .dpf{display:flex;flex-direction:column;gap:4px}.dpf>summary{cursor:pointer}.dpf #dEdit{display:flex;flex-direction:column;gap:8px;margin-top:6px}.dpf #dEdit[hidden]{display:none}
+/* 더보기 내 실적 카드(이슈 #77): 누적 선 차트·마일리지 작은 막대 */
+.prf>summary{list-style:none;cursor:pointer;display:flex;flex-direction:column;gap:8px}.prf>summary::-webkit-details-marker{display:none}
+.pch{width:100%;height:80px;display:block}.pch .ax{stroke:var(--line);stroke-width:1}
+.pch polyline{fill:none;stroke-width:2.2;vector-effect:non-scaling-stroke;stroke-linejoin:round}.pch .cu{stroke:var(--ink)}.pch .pv{stroke:var(--mut);stroke-dasharray:4 4;stroke-width:1.6}
+.mlb{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;align-items:end;height:56px}.mlb span{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;height:100%}
+.mlb i{display:block;width:60%;border-radius:3px;background:var(--bg2)}.mlb i.on{background:var(--ink)}.mlb em{font-style:normal;font-size:11.5px;color:var(--mut)}
+.mgm>summary{list-style:none;cursor:pointer;min-height:44px}.mgm>summary::-webkit-details-marker{display:none}.mgm[open]>summary .mu{transform:rotate(180deg)}
+.prd{display:flex;flex-direction:column;gap:4px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
 
 </style>
 </head>
@@ -1725,34 +1733,74 @@ const GPT_URL = "";
     const d = lsGet(PIN_ASK(), '');
     return !!(S.rep && S.rep.defaultPin && d && now_().getTime() - new Date(d + 'T00:00:00').getTime() >= 7 * 86400000);
   }
+  /* 더보기(이슈 #77): 영업사원 본인 것만 — 내 실적 카드(이 화면의 강조 하나) → 기록·배송·지역·알파 → 알파에게 바로 묻기 → PIN 바꾸기.
+     본부장·관리자는 그 아래 '관리' 묶음 하나(데이터 상태·카톡 붙여넣기·다녀온 곳·거래처 진단·기본 PIN·관리 버튼). 다른 사원 화면을 보는 중이면 접힌 한 줄. */
   function renderMore() {
     let h = '<b class="hd">더보기</b>';
     const row = (attr, icon, title, sub) => '<button class="row lk" ' + attr + '><span style="display:flex;gap:12px;align-items:center"><span class="qi" style="width:40px;height:40px;border-radius:13px;display:flex;align-items:center;justify-content:center;background:var(--bg2);flex:none">' + icon + '</span><span><b>' + esc(title) + '</b>' + (sub ? '<br><span class="mu">' + esc(sub) + '</span>' : '') + '</span></span><span class="mu">›</span></button>';
+    h += '<div id="perf"></div>';
     h += '<div class="cd"><div class="list">' +
       row('data-go="record"', IC.pen, '방문 기록', '말하거나 적으면 정리해서 저장') +
       row('data-go="ship"', IC.truck, '배송·송장 조회', '거래처 이름이나 송장번호로') +
       row('data-go="area"', IC.pin, '지역 방문 리스트', '갈 지역의 우선순위 거래처') +
       row('data-ask=""', IC.chat, '알파에게 묻기', 'ChatGPT 알파 대화창 열기') + '</div></div>';
     const items = [
-      ['말로 주문', '미소담치과에 리뉴오스 0.5g 3개 주문 넣어 줘'],
-      ['이번 달 실적', '이번 달 내 실적 어때? 목표까지 얼마 남았어?'], ['마일리지', '내 마일리지 얼마나 쌓였어?'], ['줄어든 제품군', '올해 작년보다 줄어든 제품군 있어?'],
+      ['말로 주문', '미소담치과에 리뉴오스 0.5g 3개 주문 넣어 줘'], ['줄어든 제품군', '올해 작년보다 줄어든 제품군 있어?'],
       ['제품 소개 한 장', '리뉴 멤브레인 처음 소개하려는데 정리해 줘'], ['행사 일정', '다음 주까지 행사 일정 알려 줘'], ['새 문의', '나한테 들어온 새 문의 있어?'], ['부스 문의 등록', '부스에서 ○○치과 원장님 문의 받았어. '],
     ];
     h += '<span class="lb">알파에게 바로 묻기</span><div class="grid2">' + items.map((i) => '<button class="cd lk" data-ask="' + esc(i[1]) + '"><b>' + esc(i[0]) + '</b></button>').join('') + '</div>';
-    h += '<div class="cd"><div class="list">' + row('data-go="status"', IC.grid, '데이터 상태', '들어온 자료와 켜진 기능') +
-      row('data-go="pin"', IC.pen, 'PIN 바꾸기', pinLate() ? '아직 기본 PIN(000000)입니다 — 기억하기 쉬운 번호로 바꿔 보세요' : '지금 PIN 확인 후 새 PIN으로') +
-      (isMgr() ? row('data-go="kakao"', IC.chat, '카톡 붙여넣기(본부장·관리자)', '단톡방 대화를 복사해 붙이면 방문 기록·특판으로') : '') +
-      (isMgr() ? row('data-go="trail"', IC.pin, '다녀온 곳(본부장·관리자)', '사원별 하루 보고 순서·동선 점검') : '') +
-      (isMgr() ? row('data-go="diagnosis"', IC.grid, '거래처 진단(본부장)', '사원별 관리 상태·담당 없는 거래처') : '') + '</div></div>';
-    const dp = (isMgr() && S.rep.defaultPinReps) || [];
-    if (dp.length) h += '<p class="mu">' + esc('기본 PIN(000000) 사용 ' + dp.length + '명: ' + dp.slice(0, 8).join(', ') + (dp.length > 8 ? ' 외' : '')) + '</p>';
-    const admin = moreAdmin();
-    if (admin.length) h += '<div class="cd">' + cardLabel('관리') + '<div class="btns2">' + admin.map((a) => '<button class="bt bo" data-go="' + esc(a[0]) + '">' + esc(a[1]) + '</button>').join('') + '</div></div>';
+    h += '<div class="cd"><div class="list">' + row('data-go="pin"', IC.pen, 'PIN 바꾸기', pinLate() ? '아직 기본 PIN(000000)입니다 — 기억하기 쉬운 번호로 바꿔 보세요' : '지금 PIN 확인 후 새 PIN으로') + '</div></div>';
+    if (isMgr()) {
+      const dp = S.rep.defaultPinReps || [];
+      const admin = moreAdmin();
+      const body = '<div class="list">' + row('data-go="status"', IC.grid, '데이터 상태', '들어온 자료와 켜진 기능') +
+        row('data-go="kakao"', IC.chat, '카톡 붙여넣기', '단톡방 대화를 복사해 붙이면 방문 기록·특판으로') +
+        row('data-go="trail"', IC.pin, '다녀온 곳', '사원별 하루 보고 순서·동선 점검') +
+        row('data-go="diagnosis"', IC.grid, '거래처 진단', '사원별 관리 상태·담당 없는 거래처') + '</div>' +
+        (dp.length ? '<p class="mu">' + esc('기본 PIN(000000) 사용 ' + dp.length + '명: ' + dp.slice(0, 8).join(', ') + (dp.length > 8 ? ' 외' : '')) + '</p>' : '') +
+        (admin.length ? '<div class="btns2">' + admin.map((a) => '<button class="bt bo" data-go="' + esc(a[0]) + '">' + esc(a[1]) + '</button>').join('') + '</div>' : '');
+      h += S.viewAs ? '<details class="cd mgm" id="mgrMore"><summary class="row"><b>관리 메뉴</b><span class="mu" aria-hidden="true">⌄</span></summary>' + body + '</details>'
+        : '<div class="cd" id="mgrMore">' + cardLabel('관리(본부장·관리자)') + body + '</div>';
+    }
     // 로그아웃은 머리줄이 아니라 여기 맨 아래(이슈 #62). 검증판처럼 로그아웃이 없는 화면에서는 보이지 않는다
     if (typeof S.logout === 'function') h += '<button class="bt bo wide" id="moreOut">로그아웃</button>';
     screenShell(h);
     const out = $('#moreOut');
     if (out) out.onclick = () => S.logout();
+    loadPerf();
+  }
+  /* 내 실적 카드(이슈 #77): 숫자는 sales(daily)·mileage(months) 값 그대로. 누르면 제품군별 늘고 준 것 */
+  async function loadPerf() {
+    const my = paintSeq;
+    const [s, m] = await Promise.all([safe('sales', { period: 'this_month', daily: 'Y' }), safe('mileage', { months: 'Y' })]);
+    const box = $('#perf');
+    if (my !== paintSeq || !box || s.__error || !s.amountText) return; // 매출 자료가 없는 사람(판매하지 않는 관리자 등)은 카드 없음
+    box.innerHTML = perfHtml(s, m.__error ? null : m);
+  }
+  function perfHtml(s, m) {
+    const pct = s.achievementPct;
+    const goal = s.target ? '<div class="bar" role="img" aria-label="목표 달성률 ' + esc(pct) + '%"><div style="width:' + Math.min(100, Math.max(0, pct || 0)) + '%"></div></div>' +
+      '<span class="row sm"><span><b class="num">' + esc(pct) + '%</b> · 목표 ' + esc(s.targetText) + '</span><span class="mu">' + esc(s.remainingText) + '</span></span>' +
+      (s.perDayText ? '<span class="mu">남은 영업일 ' + s.daysLeft + '일 · 하루 ' + esc(s.perDayText) + '씩이면 목표</span>' : '') : '';
+    let chart = '';
+    const d = s.daily;
+    if (d && d.cum && d.cum.length) {
+      const n = Math.max(d.prevCum.length, new Date(+d.month.slice(0, 4), +d.month.slice(5, 7), 0).getDate());
+      const top = Math.max(1, d.cum[d.cum.length - 1], d.prevCum[d.prevCum.length - 1] || 0);
+      const pts = (a) => a.map((v, i) => ((i / (n - 1)) * 300).toFixed(1) + ',' + (76 - (Math.max(0, v) / top) * 70).toFixed(1)).join(' ');
+      chart = '<svg class="pch" viewBox="0 0 300 80" preserveAspectRatio="none" role="img" aria-label="이번 달 누적 매출과 지난달 같은 날까지 누적"><line x1="0" y1="76" x2="300" y2="76" class="ax"/>' +
+        '<polyline points="' + pts(d.prevCum) + '" class="pv"/><polyline points="' + pts(d.cum) + '" class="cu"/></svg>' +
+        '<span class="mu sm">실선 이번 달 · 점선 지난달 · 지난달 같은 날까지 ' + esc(d.prevSameDayText) + '</span>';
+    }
+    let mil = '';
+    if (m && m.months) {
+      const mx = Math.max(1, ...m.months.map((x) => x.points));
+      mil = '<div class="row"><span>마일리지 이번 달 <b class="num">' + esc(m.monthText || '0원') + '</b></span><span class="mu">올해 ' + esc(m.totalText) + '</span></div>' +
+        '<div class="mlb" role="img" aria-label="최근 6개월 마일리지">' + m.months.map((x, i) => '<span title="' + esc(x.month + ' ' + x.pointsText) + '"><i style="height:' + Math.max(2, Math.round((x.points / mx) * 36)) + 'px"' + (i === m.months.length - 1 ? ' class="on"' : '') + '></i><em>' + (+x.month.slice(5)) + '월</em></span>').join('') + '</div>';
+    }
+    const ch = '<div class="prd">' + (s.changes ? '<span class="mu">전년 같은 기간보다 늘어난 제품군: ' + esc((s.changes.up || []).join(', ') || '없음') + '</span><span class="mu">줄어든 제품군: ' + esc((s.changes.down || []).join(', ') || '없음') + '</span>' : '<span class="mu">제품군별 비교 자료가 없습니다.</span>') + '</div>';
+    return '<details class="cd prf"><summary>' + cardLabel('이번 달 실적') + '<b class="big num">' + esc(s.amountText) + '</b>' + goal + chart + mil +
+      '<span class="mu sm">자료 기준 ' + esc(s.dataAsOf) + ' · 누르면 제품군별로 봅니다</span></summary>' + ch + '</details>';
   }
 
   /* ---------- 10-1. 카톡 붙여넣기(본부장·관리자): 단톡방 대화를 복사해 붙이면 방문 기록·특판 공지로 저장 ---------- */
