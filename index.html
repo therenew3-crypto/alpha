@@ -1305,7 +1305,7 @@ const GPT_URL = "";
       x.legMin = d > 0 ? d : null;
     });
     let o = '<div class="cd">';
-    if (r.engine === 'TMAP') {
+    if (r.engine !== '구역') {
       o += '<div class="sum"><div><span class="mu">출발</span><b>' + esc(r.startAt) + '</b></div><div><span class="mu">이동</span><b>' + esc(km(r.totalKm)) + '</b></div><div><span class="mu">총 소요</span><b>' + esc(hm(r.totalMin)) + '</b></div>' + (r.returnAt ? '<div><span class="mu">복귀</span><b>' + esc(r.returnAt) + '</b></div>' : '') + '</div>';
     } else {
       o += cardLabel('방문 순서(구역 기준)');
@@ -1338,7 +1338,7 @@ const GPT_URL = "";
     if (r.suggestions && r.suggestions.length) {
       o += '<div class="cd">' + cardLabel('가는 길에 들를 만한 곳') + '<div class="way">' + r.suggestions.map((g) => '<div class="it"><div><b>' + esc(g.client) + '</b><span class="mu">' + esc(g.why) + '</span><span class="det">' + esc(g.between) + ' 사이 · 약 ' + esc(km(g.detourKm)) + ' 더</span></div>' +
         '<button class="bt sm red" data-add="' + esc(g.client) + '">' + IC.plus + '추가</button></div>').join('') + '</div><span class="mu">길에서 3km 안쪽으로 돌아가는 챙길 거래처(매출 감소·주문 시점 지남·새 거래처·미수·끊긴 곳)입니다. 돌아가는 거리는 추정치입니다.</span></div>';
-    } else if (r.engine === 'TMAP') {
+    } else if (r.engine !== '구역') {
       o += '<div class="cd"><span class="mu">가는 길에 3km 안쪽으로 들를 만한 챙길 거래처가 없습니다.</span></div>';
     }
     out.innerHTML = o;
@@ -1997,6 +1997,7 @@ const GPT_URL = "";
     h += '<div class="cd">' + cardLabel('기능') + d.features.map((f) => '<div class="row"><span>' + esc(f.feature) + (f.missing.length ? '<br><span class="mu">필요: ' + esc(f.missing.join(', ')) + '</span>' : '') + '</span><span class="tg ' + (f.state === '켜짐' ? 'gn' : f.state === '일부' ? 'bl' : 'rd') + '">' + esc(f.state) + '</span></div>').join('') + '</div>';
     if (d.unknownReps && d.unknownReps.length) h += '<div class="cd red">' + cardLabel('영업사원 시트에 없는 담당 이름', true) + '<span class="mu">' + esc(d.unknownRepsNote) + '</span><span>' + esc(d.unknownReps.map((u) => u.name + ' ' + u.clients + '곳').join(' · ')) + '</span></div>';
     h += '<div class="cd">' + cardLabel('메일 자동 반영') + '<span>' + (d.mail.on ? '켜짐' : '꺼짐 — 사무실에서 시트 메뉴로 켭니다') + '</span>' + (d.mail.last ? '<span class="mu">마지막: ' + esc(d.mail.last.at + ' ' + d.mail.last.from + ' · ' + d.mail.last.result) + '</span>' : '') + '</div>';
+    if (d.tmap) h += '<div class="cd">' + cardLabel('지도(TMAP) 사용') + '<span class="mu">' + esc(d.tmap.text) + '</span></div>';
     if (d.fast && d.fast.on) h += '<div class="cd">' + cardLabel('빠른 조회(D1 사본)') + '<span>' + esc(d.fast.syncedAt ? 'D1 기준 시각 ' + d.fast.syncedAt : '아직 보낸 사본 없음') + '</span>' + (d.fast.prewarm ? '<span class="mu">' + esc(d.fast.prewarm) + '</span>' : '') + (d.fast.dirty ? '<span class="mu">' + esc('마지막 바뀜 ' + d.fast.dirty) + '</span>' : '') + (d.fast.note ? '<span class="mu">' + esc(d.fast.note) + '</span>' : '') + '</div>';
     screenShell(h);
   }
