@@ -360,8 +360,11 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .sg{border-top:1px solid var(--line);padding-top:4px;display:flex;flex-direction:column;gap:8px}
 .sg>summary{list-style:none;cursor:pointer;min-height:48px;align-items:center}
 .sg>summary::-webkit-details-marker{display:none}
-.sg>summary>span:first-child::after{content:' ›';color:var(--mut);display:inline-block;transition:transform .15s}
-.sg[open]>summary>span:first-child::after{transform:rotate(90deg)}
+/* 펼침 표시(이슈 #75): 요약 줄 오른쪽 44px, 진한 ⌄ → 펼치면 ⌃ */
+.sg .chv{flex:none;width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:var(--bg2);color:var(--ink);font-size:20px;font-weight:800}
+.sg .chv::after{content:'⌄';line-height:1;margin-top:-8px}.sg[open] .chv::after{content:'⌃';margin-top:8px}
+.sgh{font-size:15px}
+.sgb{min-height:38px;font-size:15px;padding:0 12px;white-space:nowrap}.sgb svg{width:17px;height:17px}.sgb.on{border-color:var(--ink)}
 .kks{display:flex;flex-direction:column;gap:14px}.kkc{display:flex;flex-direction:column;gap:6px}
 .tg.sm{font-size:11px;padding:3px 6px;vertical-align:1px}
 /* 최근 공지(이슈 #60): 홈 맨 아래 한 줄 */
@@ -1616,31 +1619,74 @@ const GPT_URL = "";
     screenShell(h);
     if (p.suggestions.length) wireSuggest(p);
   }
-  /* 알파 제안(이슈 #52): 지역 묶음을 누르면 펼쳐서 거래처 전부·한 줄 정보·왜 이 제안인지 → 묶음 행동 하나(카톡 안내문 / 이 지역 동선에 넣기 / 주소 확인 안내).
-     거래처 줄은 누르면 거래처 브리핑, 오른쪽 작은 버튼은 동선에 추가·방문 기록. 카톡 안내문은 복사 → '보냄'을 누르면 일지(연락 기록)로 남고 2주 동안 맨 뒤로 간다. */
+  /* 알파 제안(이슈 #52·#75): 지역 묶음 줄 어디를 눌러도 펼쳐진다(오른쪽 ⌄). 펼치면 맨 위 한 줄에 버튼이 하는 일, 거래처 줄마다 묶음 종류별 버튼 하나:
+     카톡 묶음 '안내문 복사' → '복사됨 · 보냄 기록'(누르면 일지로 남고 2주 동안 맨 뒤로) / 방문 묶음 '동선에 추가' → '동선에 추가됨 ✓'(다시 누르면 빼기).
+     거래처 줄은 누르면 거래처 브리핑. 묶음 전체 행동은 아래 작은 링크 한 줄('n곳 모두 동선에 추가' 등). */
+  const SG_HOW = { kakao: '버튼을 누르면 카톡 안내문이 복사됩니다', visit: '버튼을 누르면 오늘 동선에 들어갑니다' };
   function suggestHtml(p) {
-    const row = (it) => {
+    const must = lsGet(mustKey(), []);
+    const btn = (s, it) => s.kind === 'kakao' ? '<button class="bt bo sgb" data-cp1="' + esc(it.client) + '">' + IC.chat + '안내문 복사</button>'
+      : s.kind === 'visit' ? '<button class="bt bo sgb' + (must.indexOf(it.client) >= 0 ? ' on' : '') + '" data-must="' + esc(it.client) + '">' + (must.indexOf(it.client) >= 0 ? '동선에 추가됨 ✓' : IC.nav + '동선에 추가') + '</button>' : '';
+    const row = (s) => (it) => {
       const meta = [it.lastOrder ? '마지막 주문 ' + it.daysAgo + '일 전' : '', '올해 ' + it.thisYearText + ' · 작년 ' + it.lastYearText, it.top, it.lastVisit ? '방문 ' + it.lastVisit : '방문 기록 없음'].filter(Boolean).join(' · ');
       return '<div class="row lk sgr" data-c="' + esc(it.client) + '"><button class="rrb" data-go="visit" data-arg="' + esc(it.client) + '"><b>' + esc(it.client) + '</b>' +
         (it.contactedDays !== null && it.contactedDays !== undefined ? ' <span class="tg gn">연락함 ' + (it.contactedDays ? it.contactedDays + '일 전' : '오늘') + '</span>' : '') +
         '<br><span class="mu">' + esc(meta) + '</span>' + (it.receivableText ? '<br><span class="mu redt">미수 ' + esc(it.receivableText) + '</span>' : '') + '</button>' +
-        '<span class="rowr"><button class="bt sm bo" data-must="' + esc(it.client) + '">동선</button><button class="bt sm bo" data-go="record" data-arg="' + esc(it.client) + '">기록</button></span></div>';
+        (btn(s, it) ? '<span class="rowr">' + btn(s, it) + '</span>' : '') + '</div>';
     };
-    const act = (s, i) => s.kind === 'kakao' ? '<button class="bt red wide" data-kk="' + i + '">카톡 안내문 만들기</button><div class="kks" id="kk' + i + '" hidden></div>'
-      : s.kind === 'visit' ? '<button class="bt red wide" data-rt="' + i + '">' + IC.nav + '이 지역 동선에 넣기</button>'
+    const act = (s, i) => s.kind === 'kakao' ? '<button class="lnk" data-kk="' + i + '">' + s.items.length + '곳 안내문 모두 보기</button><div class="kks" id="kk' + i + '" hidden></div>'
+      : s.kind === 'visit' ? '<button class="lnk" data-rt="' + i + '">' + s.items.length + '곳 모두 동선에 추가</button>'
         : '<span class="note">주소가 없어 동선에 넣을 수 없습니다. 거래처 브리핑에서 주소를 확인하거나 사무실에 주소 입력을 요청해 주세요.</span>';
-    return '<div class="cd red">' + cardLabel('알파 제안 · 못 돌보는 ' + p.neglected + '곳', true) + p.suggestions.map((s, i) => '<details class="sg"><summary class="row"><span>' + esc(s.region) + ' ' + s.count + '곳<br><span class="mu">' + esc(s.clients.join(', ')) + '</span></span><span class="tg">' + esc(s.suggest) + '</span></summary>' +
-      (s.items ? '<span class="mu">' + esc(s.why) + '</span><div class="list">' + s.items.map(row).join('') + '</div>' + act(s, i) : '') + '</details>').join('') +
+    return '<div class="cd red">' + cardLabel('알파 제안 · 못 돌보는 ' + p.neglected + '곳', true) + p.suggestions.map((s, i) => '<details class="sg"><summary class="row"><span><b>' + esc(s.region) + ' ' + s.count + '곳</b><br><span class="mu">권하는 방법: ' + esc(s.suggest) + '</span><br><span class="mu">' + esc(s.clients.join(', ')) + '</span></span><span class="chv" aria-hidden="true"></span></summary>' +
+      (s.items ? (SG_HOW[s.kind] ? '<b class="sgh">' + esc(SG_HOW[s.kind]) + '</b>' : '') + '<span class="mu">' + esc(s.why) + '</span><div class="list">' + s.items.map(row(s)).join('') + '</div>' + act(s, i) : '') + '</details>').join('') +
       '<span class="mu sm">지역을 누르면 거래처와 바로 할 일을 봅니다.</span></div>';
+  }
+  // 카톡 안내문을 보냈다고 기록(일지) — 줄 버튼 '복사됨 · 보냄 기록'과 '안내문 모두 보기'의 '보냄'이 같이 쓴다
+  async function sentLog(client, c, idle) {
+    c.disabled = true;
+    c.textContent = '기록하는 중';
+    try {
+      await runOp('journal_create', { client: client, content: '알파 제안: 카톡 안내문 보냄(카톡 주문·택배 권유).' });
+      c.textContent = '연락함 오늘';
+    } catch (e) {
+      c.disabled = false;
+      c.textContent = idle;
+      toast('기록하지 못했습니다. 다시 눌러 주세요. ' + e.message.replace(/^[A-Z_]+: /, ''));
+    }
   }
   function wireSuggest(p) {
     const box = scr();
+    const item = (name) => { for (const s of p.suggestions) for (const it of s.items || []) if (it.client === name) return it; return null; };
     $$('[data-must]', box).forEach((b) => {
       b.onclick = () => {
+        const name = b.dataset.must;
         const list = lsGet(mustKey(), []);
-        if (list.indexOf(b.dataset.must) < 0) { if (list.length >= 15) { toast('꼭 갈 곳은 15곳까지 고를 수 있습니다.'); return; } list.push(b.dataset.must); lsSet(mustKey(), list); }
+        const k = list.indexOf(name);
+        if (k >= 0) {
+          list.splice(k, 1);
+          b.classList.remove('on');
+          b.innerHTML = IC.nav + '동선에 추가';
+          toast(shortName(name) + ': 오늘 동선에서 뺐습니다.');
+        } else {
+          if (list.length >= 15) { toast('꼭 갈 곳은 15곳까지 고를 수 있습니다.'); return; }
+          list.push(name);
+          b.classList.add('on');
+          b.textContent = '동선에 추가됨 ✓';
+          toast(shortName(name) + ': 오늘 동선에 넣었습니다(동선 탭).');
+        }
+        lsSet(mustKey(), list);
         S.must = list;
-        toast(shortName(b.dataset.must) + ': 오늘 꼭 갈 곳에 넣었습니다(동선 탭).');
+      };
+    });
+    $$('[data-cp1]', box).forEach((b) => {
+      b.onclick = async () => {
+        const name = b.dataset.cp1;
+        if (b.dataset.done) return sentLog(name, b, '복사됨 · 보냄 기록');
+        const it = item(name);
+        try { await navigator.clipboard.writeText((it && it.kakaoText) || ''); } catch { toast('복사가 막혀 있습니다. 아래 \'안내문 모두 보기\'에서 길게 눌러 복사하세요.'); return; }
+        b.dataset.done = '1';
+        b.textContent = '복사됨 · 보냄 기록';
+        toast(shortName(name) + ' 안내문을 복사했습니다. 카톡에 붙여 넣으세요.');
       };
     });
     $$('[data-rt]', box).forEach((b) => {
@@ -1668,21 +1714,7 @@ const GPT_URL = "";
             try { await navigator.clipboard.writeText(s.items[+c.dataset.cp].kakaoText); toast('복사했습니다. 카톡에 붙여 넣으세요.'); } catch { toast('복사가 막혀 있습니다. 안내문을 길게 눌러 복사하세요.'); }
           };
         });
-        $$('[data-sent]', out).forEach((c) => {
-          c.onclick = async () => {
-            const it = s.items[+c.dataset.sent];
-            c.disabled = true;
-            c.textContent = '기록하는 중';
-            try {
-              await runOp('journal_create', { client: it.client, content: '알파 제안: 카톡 안내문 보냄(카톡 주문·택배 권유).' });
-              c.textContent = '연락함 오늘';
-            } catch (e) {
-              c.disabled = false;
-              c.textContent = '보냄';
-              toast('기록하지 못했습니다. 다시 눌러 주세요. ' + e.message.replace(/^[A-Z_]+: /, ''));
-            }
-          };
-        });
+        $$('[data-sent]', out).forEach((c) => { c.onclick = () => sentLog(s.items[+c.dataset.sent].client, c, '보냄'); });
       };
     });
   }
