@@ -370,6 +370,10 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .tgl{min-height:38px;padding:0 4px;text-decoration:underline}
 .trg,.afc{display:flex;flex-direction:column;gap:8px;padding:4px 0 8px}.trg[hidden],.trs[hidden],.afc[hidden]{display:none}
 .trg .btns{flex-wrap:wrap}.trm{min-height:40px}
+/* 홈 인사(이슈 #79): 인사 줄 전체가 버튼, 그다음 두 줄은 작은 링크 */
+.fcm{border:0;background:none;padding:0;text-align:left;font:inherit;color:inherit;display:flex;flex-direction:column;gap:4px;cursor:pointer}
+.fcn{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-top:6px}.fcn .lnk{min-height:32px;text-align:left}
+#fcList[hidden]{display:none}#fcList{margin-top:10px}
 .kks{display:flex;flex-direction:column;gap:14px}.kkc{display:flex;flex-direction:column;gap:6px}
 .tg.sm{font-size:11px;padding:3px 6px;vertical-align:1px}
 /* 최근 공지(이슈 #60): 홈 맨 아래 한 줄 */
@@ -711,9 +715,14 @@ const GPT_URL = "";
   }
   function paintToday(b) {
     if (b.__error) return screenShell(errCard(b.__error));
-    const region = (b.mainRegion || '').split(' ').pop();
     const pf = b.performance || {};
-    let h = '<div class="hello"><span class="mu">' + esc(b.date) + '</span><b class="hd">' + esc((isMgr() && S.viewAs) || S.rep.name) + ' 님,<br>' + (region ? '오늘은 ' + esc(region) + '입니다' : '오늘 일정을 정리했습니다') + '</b></div>';
+    // 홈 인사(이슈 #79): 오늘 가장 챙길 일 하나(이 화면의 강조) + 작은 이유 한 줄, 아래 '그다음' 둘. 누르면 해당 거래처 목록
+    const fc = b.focus || {};
+    const fcItems = [fc.main].concat(fc.next || []).filter(Boolean);
+    let h = '<div class="hello"><span class="mu">' + esc(b.date) + '</span>' + (fc.main
+      ? '<button class="fcm" data-fc="0"><b class="hd">' + esc((isMgr() && S.viewAs) || S.rep.name) + ' 님,<br>' + esc(fc.main.title) + '</b><span class="mu">' + esc([fc.main.why, fc.main.progress].filter(Boolean).join(' · ')) + ' ›</span></button>'
+      : '<b class="hd">' + esc((isMgr() && S.viewAs) || S.rep.name) + ' 님,<br>오늘 일정을 정리했습니다</b>') +
+      (fcItems.length > 1 ? '<div class="fcn">' + fcItems.slice(1).map((x, i) => '<button class="lnk" data-fc="' + (i + 1) + '">그다음 · ' + esc(x.title) + ' ›</button>').join('') + '</div>' : '') + '<div id="fcList" hidden></div></div>';
     spBadge(b.specialCount || 0);
     if (S.rep && S.rep.defaultPin && !S.viewAs && !lsGet(PIN_ASK(), '')) {
       h += '<div class="cd" id="pinAsk"><span>PIN을 기억하기 쉬운 번호로 바꾸시겠어요?</span><span class="mu">지금은 기본 PIN(000000)입니다.</span>' +
@@ -722,7 +731,7 @@ const GPT_URL = "";
     // 순서(이슈 #14): 오늘 동선 → 챙길 거래처 → 진행 중 특판(간단한 목록) → 그 밖의 카드. 재고 검색은 특판·재고 탭에서만
     h += '<div class="cd dark">' + cardLabel('오늘 동선', true) + '<b class="big">방문 ' + b.route.length + '곳</b><span class="mu2">' +
       esc(b.route.map((r) => (r.time ? r.time + ' ' : '') + shortName(r.client)).slice(0, 4).join(' → ') || '등록된 방문 없음 — 꼭 갈 곳을 고르면 순서를 짜 드립니다') +
-      '</span><button class="bt red" data-go="route">' + IC.nav + '동선 짜기</button></div>';
+      '</span>' + (b.mainRegion ? '<span class="mu2">' + esc(b.mainRegion + (b.mainRegionCount ? ' ' + b.mainRegionCount + '곳' : '')) + '</span>' : '') + '<button class="bt red" data-go="route">' + IC.nav + '동선 짜기</button></div>';
     if (b.alerts && b.alerts.length) {
       h += '<div class="cd">' + cardLabel('챙길 거래처 ' + b.alerts.length) + '<div class="list">' + b.alerts.map((a) => briefRow(a.client, esc(a.client) + '<br><span class="mu">' + esc(a.text) + '</span>', tagHtml(a.tag))).join('') + '</div></div>';
     }
@@ -748,6 +757,18 @@ const GPT_URL = "";
         (n.sched ? '<button class="bt bo" data-sch="' + i + '">내 일정에 넣기 (' + esc(n.sched.date.slice(5) + (n.sched.time ? ' ' + n.sched.time : '')) + ')</button>' : '') + '</div>').join('') + '</details>';
     h += '<p class="mu">' + esc('데이터 기준 ' + b.dataAsOf) + '</p>';
     screenShell(h);
+    $$('[data-fc]', scr()).forEach((el) => {
+      el.onclick = () => {
+        const x = fcItems[+el.dataset.fc];
+        if (x.go) return go(x.go);
+        const box = $('#fcList');
+        if (!box.hidden && box.dataset.k === x.key) { box.hidden = true; return; }
+        box.dataset.k = x.key;
+        box.hidden = false;
+        box.innerHTML = '<div class="cd">' + cardLabel(x.title) + '<span class="mu">' + esc(x.why) + '</span><div class="list">' + x.clients.slice(0, 10).map((c) => briefRow(c, esc(c))).join('') + '</div>' +
+          (x.clients.length > 10 ? '<span class="mu sm">외 ' + (x.clients.length - 10) + '곳</span>' : '') + '</div>';
+      };
+    });
     if ($('#pinLater')) $('#pinLater').onclick = () => { lsSet(PIN_ASK(), fmtDate_(now_())); $('#pinAsk').style.display = 'none'; };
     if ($('#pinNow')) $('#pinNow').addEventListener('click', () => lsSet(PIN_ASK(), fmtDate_(now_())));
     $$('[data-sch]', scr()).forEach((el) => {
