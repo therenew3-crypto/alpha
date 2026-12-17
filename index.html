@@ -29,15 +29,15 @@ button{cursor:pointer}
 #busy .bar{position:absolute;left:0;right:0;top:0;height:5px;overflow:hidden;background:color-mix(in srgb,var(--red) 25%,transparent)}
 #busy .bar i{position:absolute;top:0;bottom:0;width:45%;background:linear-gradient(90deg,transparent,#FF4D45 30%,#FF4D45 70%,transparent);box-shadow:0 0 10px #FF4D45;animation:busy 1s cubic-bezier(.4,0,.2,1) infinite}
 @keyframes busy{from{left:-45%}to{left:100%}}
-/* 0.3초 넘게 걸리면 위쪽 가운데에 '불러오는 중' 알림이 뜬다 */
-#busy .pillb{position:absolute;left:50%;top:calc(72px + env(safe-area-inset-top));transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:10px 18px;border-radius:18px;
-  background:var(--ink);color:var(--card);font-size:15px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.35);opacity:0;animation:pillin .2s .3s ease-out forwards}
-#busy .pillb{flex-wrap:wrap;justify-content:center;max-width:92vw;text-align:center}
-#busy .pillb small{flex-basis:100%;font-size:11.5px;font-weight:500;opacity:.7;margin-top:-4px}
+/* 3초 넘게 걸리면 아래쪽에 작은 안내(이슈 #48). 8초 넘으면 '자료가 많아 조금 더 걸립니다'로 바뀐다 */
+#busy .pillb{display:none;position:absolute;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);align-items:center;gap:8px;padding:6px 14px;border-radius:14px;
+  background:var(--ink);color:var(--card);font-size:13px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.25);animation:pillin .2s ease-out}
+#busy.pill .pillb{display:flex}
 #busy .pillb .wave i{background:#FF4D45}
-/* 화면에 자리 표시·동선 계산 화면이 이미 있으면 위쪽 알림은 겹치지 않게 숨긴다 */
-body:has(.sk-wrap,.rsearch) #busy .pillb{display:none}
-@keyframes pillin{from{opacity:0;transform:translate(-50%,-6px)}to{opacity:1;transform:translate(-50%,0)}}
+#busy .msg .m1,#busy .msg .m2{animation:none}#busy .msg .m2{opacity:0}#busy.slow .msg .m1{opacity:0}#busy.slow .msg .m2{opacity:1}
+/* 화면에 자리 표시·동선 계산 화면이 있거나, 직전 결과를 이미 보여 주는 중(#stale)이면 안내는 띄우지 않고 막대만 */
+body:has(.sk-wrap,.rsearch,#stale) #busy .pillb{display:none}
+@keyframes pillin{from{opacity:0;transform:translate(-50%,6px)}to{opacity:1;transform:translate(-50%,0)}}
 
 .primary:disabled{opacity:.75}
 /* 로그인 */
@@ -357,7 +357,7 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 </head>
 <body>
 <div id="boot" role="status"><span class="mark"><i><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M40.9 76.3Q32.1 76.3 27 69.6Q22 62.9 22 51Q22 38.1 28.1 30.9Q34.2 23.7 44.4 23.7Q55.4 23.7 60.1 35.4H60.4L62.9 25H78V27.1Q74.1 33.3 69.5 49.4Q71 57.6 72.3 62Q73.5 66.5 75.3 70.5L77.8 71.3V75.3H60.8Q59.2 70.9 57.9 63.6H57.6Q53.8 70.5 49.9 73.4Q46 76.3 40.9 76.3ZM46.2 29.9Q41.8 29.9 39.8 34.9Q37.7 40 37.7 50.7Q37.7 59.1 39.5 63.9Q41.2 68.6 44.5 68.6Q48.1 68.6 51.3 63.9Q54.6 59.2 57 49.9Q56 40.1 53.3 35Q50.5 29.9 46.2 29.9Z"/></svg></i></span>불러오는 중…</div>
-<div id="busy" role="progressbar" aria-label="불러오는 중" hidden><div class="bar"><i></i></div><div class="pillb"><span class="msg"><span class="m1"><span class="wave" aria-hidden="true"><i></i><i></i><i></i></span><span id="busyMsg">자료 가져오는 중</span></span><span class="m2"><span class="wave" aria-hidden="true"><i></i><i></i><i></i></span>자료가 많아 조금 더 걸립니다</span></span><small>테스트 환경에서는 시간이 좀 더 걸립니다.</small></div></div>
+<div id="busy" role="progressbar" aria-label="불러오는 중" hidden><div class="bar"><i></i></div><div class="pillb"><span class="msg"><span class="m1"><span class="wave" aria-hidden="true"><i></i><i></i><i></i></span><span id="busyMsg">자료 가져오는 중</span></span><span class="m2"><span class="wave" aria-hidden="true"><i></i><i></i><i></i></span>자료가 많아 조금 더 걸립니다</span></span></div></div>
 <section id="login" hidden>
   <span class="mark"><i><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M40.9 76.3Q32.1 76.3 27 69.6Q22 62.9 22 51Q22 38.1 28.1 30.9Q34.2 23.7 44.4 23.7Q55.4 23.7 60.1 35.4H60.4L62.9 25H78V27.1Q74.1 33.3 69.5 49.4Q71 57.6 72.3 62Q73.5 66.5 75.3 70.5L77.8 71.3V75.3H60.8Q59.2 70.9 57.9 63.6H57.6Q53.8 70.5 49.9 73.4Q46 76.3 40.9 76.3ZM46.2 29.9Q41.8 29.9 39.8 34.9Q37.7 40 37.7 50.7Q37.7 59.1 39.5 63.9Q41.2 68.6 44.5 68.6Q48.1 68.6 51.3 63.9Q54.6 59.2 57 49.9Q56 40.1 53.3 35Q50.5 29.9 46.2 29.9Z"/></svg></i>리뉴메디칼</span>
   <h1>리뉴 알파</h1>
@@ -428,18 +428,31 @@ const GPT_URL = "";
   }
 
   /* ---------- 서버 호출 ---------- */
-  // 서버를 기다리는 동안 맨 위 빨간 막대를 흘린다(0.12초 안에 끝나면 보이지 않음).
+  // 서버를 기다리는 동안 표시는 단계별로(이슈 #48): 0.8초 안에 끝나면 아무것도 띄우지 않고, 0.8초가 넘으면 맨 위 얇은 막대만,
+  // 3초가 넘으면 아래쪽에 작은 안내, 8초가 넘으면 '자료가 많아 조금 더 걸립니다'. 원래 오래 걸리는 조회(QUIET)는 막대만 쓴다(화면 자체가 진행을 보여 줌).
+  const BUSY_BAR = 800;
+  const BUSY_PILL = 3000;
+  const BUSY_SLOW = 8000;
   let busyN = 0;
-  let busyT = null;
+  let busyLoud = 0;
+  let busyTs = [];
   const OP_WAIT = { me: '로그인하는 중', briefing: '오늘 일정 정리하는 중', products: '창고 재고 확인하는 중', clients: '거래처 찾는 중', client: '거래처 정보 찾는 중',
     portfolio: '내 거래처 관리 상태 보는 중', visit_list: '빠른 길 찾는 중', shipments: '출고·송장 찾는 중', journal_create: '기록 저장하는 중', schedule_create: '일정 넣는 중', order_create: '주문 저장하는 중' };
-  function busy(d, op) {
+  const isQuiet = (op, params) => op === 'visit_list' || (op === 'team' && !!(params && params.target));
+  function busy(d, op, quiet) {
     busyN = Math.max(0, busyN + d);
+    if (!quiet) busyLoud = Math.max(0, busyLoud + d);
     const el = $('#busy');
     if (!el) return;
-    if (d > 0) $('#busyMsg').textContent = OP_WAIT[op] || '자료 가져오는 중';
-    if (busyN && el.hidden && !busyT) busyT = setTimeout(() => { busyT = null; if (busyN) el.hidden = false; }, 120);
-    if (!busyN) { clearTimeout(busyT); busyT = null; el.hidden = true; }
+    if (d > 0 && !quiet) $('#busyMsg').textContent = OP_WAIT[op] || '자료 가져오는 중';
+    if (busyN && !busyTs.length) {
+      busyTs = [
+        setTimeout(() => { if (busyN) el.hidden = false; }, BUSY_BAR),
+        setTimeout(() => { if (busyLoud) el.classList.add('pill'); }, BUSY_PILL),
+        setTimeout(() => { if (busyLoud) el.classList.add('slow'); }, BUSY_SLOW),
+      ];
+    }
+    if (!busyN) { busyTs.forEach(clearTimeout); busyTs = []; el.hidden = true; el.classList.remove('pill', 'slow'); }
   }
   // 응답 속도 측정: 요청~응답 전체 대기를 재어 두었다가 다음 요청에 '기능:밀리초'(_w)로 함께 보낸다(서버 감사로그 '휴대폰 대기ms')
   // 같은 요청이 아직 답을 기다리는 중이면 새로 보내지 않고 그 답을 함께 쓴다(이슈 #29: 로그인 요청이 두 번 나가던 것)
@@ -449,11 +462,12 @@ const GPT_URL = "";
     const k = op + '|' + JSON.stringify(params || {});
     if (inflight[k]) return inflight[k];
     const bar = !SAVE_OPS[op]; // 저장은 화면이 먼저 끝나므로(이슈 #34) 위쪽 '기다리는 중' 막대를 띄우지 않는다
-    if (bar) busy(1, op);
+    const quiet = isQuiet(op, params);
+    if (bar) busy(1, op, quiet);
     const p = Object.assign({}, params || {});
     if (S.lastWait) { p._w = S.lastWait; S.lastWait = ''; }
     const t0 = Date.now();
-    inflight[k] = callServer(op, p, why).then((r) => { S.lastWait = op + ':' + Math.min(Date.now() - t0, 9999999); return r; }).finally(() => { delete inflight[k]; if (bar) busy(-1); });
+    inflight[k] = callServer(op, p, why).then((r) => { S.lastWait = op + ':' + Math.min(Date.now() - t0, 9999999); return r; }).finally(() => { delete inflight[k]; if (bar) busy(-1, op, quiet); });
     return inflight[k];
   }
   // 빠른 조회 서버(이슈 #24): 미리 계산해 둔 화면(로그인 첫 화면·홈·내 거래처·특판 목록)은 Cloudflare 사본에 먼저 묻는다.
@@ -562,9 +576,10 @@ const GPT_URL = "";
   /* 불러오는 동안 보이는 자리 표시(회색 상자가 반짝임). 화면을 여는 데 0.15초 넘게 걸리면 먼저 그린다. */
   let paintSeq = 0;
   // 기다리는 동안 문구: 무엇을 하는 중인지 말하고, 점이 움직인다. 3.5초가 넘으면 '조금 더 걸린다'로 바뀐다(글자만 CSS로).
-  const TEST_NOTE = '테스트 환경에서는 시간이 좀 더 걸립니다.';
+  // '테스트 환경…' 안내는 검증판에서만(실제 화면은 KEY가 있다, 이슈 #48)
+  const NOTE_HTML = typeof KEY === 'string' ? '' : '<span class="sk-n">테스트 환경에서는 시간이 좀 더 걸립니다.</span>';
   const WAVE = '<span class="wave" aria-hidden="true"><i></i><i></i><i></i></span>';
-  const waitHtml = (main, alt) => '<span class="sk-t"><span class="msg"><span class="m1">' + WAVE + esc(main) + '</span><span class="m2">' + WAVE + esc(alt || '자료가 많아 조금 더 걸립니다') + '</span></span></span><span class="sk-n">' + TEST_NOTE + '</span>';
+  const waitHtml = (main, alt) => '<span class="sk-t"><span class="msg"><span class="m1">' + WAVE + esc(main) + '</span><span class="m2">' + WAVE + esc(alt || '자료가 많아 조금 더 걸립니다') + '</span></span></span>' + NOTE_HTML;
   // 목록 줄은 눌러도 넘어가지 않고, 오른쪽 '브리핑' 버튼을 눌러야 방문 브리핑을 연다(불러오기가 길어 잘못 누르면 기다려야 하므로)
   const briefRow = (client, inner, tag, cls) => '<div class="row lk' + (cls || '') + '"><span>' + inner + '</span><span class="rowr">' + (tag || '') + '<button class="bt sm bo" data-go="visit" data-arg="' + esc(client) + '">브리핑</button></span></div>';
   const SCREEN_WAIT = { today: '오늘 일정 정리하는 중', route: '오늘 동선 준비하는 중', visit: '방문 브리핑 준비하는 중', record: '방문 기록 여는 중', proposal: '제안 자료 만드는 중', portfolio: '내 거래처 관리 상태 보는 중',
@@ -1191,7 +1206,7 @@ const GPT_URL = "";
       '<path id="rRoad" class="road" d="M20 92 C70 92 70 30 120 30 S170 88 215 70 S260 22 300 30"/><path class="road run" d="M20 92 C70 92 70 30 120 30 S170 88 215 70 S260 22 300 30"/>' +
       [[20, 92], [120, 30], [215, 70], [300, 30]].map((p, i) => '<g class="pt" style="--i:' + i + '"><circle class="ping" cx="' + p[0] + '" cy="' + p[1] + '" r="7"/><circle class="node" cx="' + p[0] + '" cy="' + p[1] + '" r="7"/></g>').join('') +
       '<circle class="car" r="6"><animateMotion dur="2.6s" repeatCount="indefinite"><mpath href="#rRoad" xlink:href="#rRoad"/></animateMotion></circle></svg></div>' +
-      '<b class="rstep" id="rStep">' + esc(steps[0]) + '</b><span class="mu"><span id="rSec">0</span>초 · 거래처가 많으면 10초쯤 걸립니다</span><span class="sk-n">' + TEST_NOTE + '</span><div class="rdots">' + steps.map((x, i) => '<i class="' + (i ? '' : 'on') + '"></i>').join('') + '</div></div>';
+      '<b class="rstep" id="rStep">' + esc(steps[0]) + '</b><span class="mu"><span id="rSec">0</span>초 · 거래처가 많으면 10초쯤 걸립니다</span>' + NOTE_HTML + '<div class="rdots">' + steps.map((x, i) => '<i class="' + (i ? '' : 'on') + '"></i>').join('') + '</div></div>';
     const t0 = Date.now();
     let k = 0;
     const tick = setInterval(() => {
