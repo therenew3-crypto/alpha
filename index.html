@@ -52,7 +52,7 @@ body:has(.sk-wrap,.rsearch,#stale,#sMore) #busy .pillb{display:none}
 #login input:focus{outline:none;border-color:var(--ink)}
 #loginErr{color:var(--redt);font-size:14.5px;min-height:20px}
 .primary{height:58px;border:0;border-radius:16px;background:var(--red);color:#fff;font-weight:800;font-size:18px}
-/* 위쪽 막대: 왼쪽 홈 버튼, 오른쪽 이름·로그아웃 */
+/* 위쪽 막대: 왼쪽 홈 버튼, 오른쪽 이름·보는 사람(로그아웃은 더보기 맨 아래, 이슈 #62) */
 header{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:10px;padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top));
   background:color-mix(in srgb,var(--bg) 82%,transparent);-webkit-backdrop-filter:saturate(1.6) blur(16px);backdrop-filter:saturate(1.6) blur(16px)}
 #homeBtn{border:0;background:none;padding:4px 6px 4px 2px;min-height:44px;display:inline-flex;align-items:center;gap:10px;color:var(--ink)}
@@ -63,7 +63,6 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 #viewAs{border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-size:14px;font-weight:700;padding:0 10px;min-height:38px;border-radius:999px;max-width:42vw}
 .installBtn{border:0;background:var(--red);color:#fff;font-size:13.5px;font-weight:700;padding:0 12px;min-height:38px;border-radius:999px}
 .install-wide{width:100%;margin-top:14px;min-height:52px;border-radius:16px;font-size:16px;background:var(--navy)}
-#outBtn{border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-size:13.5px;font-weight:700;padding:0 12px;min-height:38px;border-radius:999px}
 /* 아래 탭 막대(떠 있는 반투명 막대) */
 #nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));width:calc(100% - 20px);max-width:560px;z-index:10;
   display:grid;grid-template-columns:repeat(5,1fr);padding:6px;border-radius:24px;border:1px solid color-mix(in srgb,var(--line) 70%,transparent);
@@ -84,7 +83,7 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
    방향: 차 안·현장에서 한 손으로 보는 화면. 큰 글자, 높은 대비, 큰 터치 영역.
    색: 잉크(남색) #0F1B2D · 리뉴 빨강 #E3120B(주요 동작) · 재고 초록/주황/빨강(상태) · 차가운 회색 바탕
    눈에 띄는 요소는 하나 — 재고 화면의 큰 숫자. 나머지는 조용하게. */
-:root{color-scheme:light dark;
+:root{color-scheme:light; /* 밝은 화면 고정(대표 12-17, 이슈 #62): 휴대폰이 다크 모드여도 따르지 않는다 */
   --bg:light-dark(#F3F4F6,#080D17);--card:light-dark(#FFFFFF,#18233A);--bg2:light-dark(#E6E9EE,#26324D);--line:light-dark(#D9DDE4,#3A4867);
   --ink:light-dark(#0F1B2D,#F5F7FB);--mut:light-dark(#465060,#C2CADB);--navy:light-dark(#0F1B2D,#18243A);
   --red:#E3120B;--redt:light-dark(#B40E08,#FF8A82);--redbg:light-dark(#FDECEB,#3A1614);
@@ -95,7 +94,6 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
   --r-lg:22px;--r-md:16px;--r-sm:12px;
   --shadow:0 1px 2px light-dark(rgba(15,27,45,.06),rgba(0,0,0,.4)),0 6px 20px light-dark(rgba(15,27,45,.06),rgba(0,0,0,.25));
   --font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 #pane-screen{padding:0}
 .sc{display:flex;flex-direction:column;gap:14px;padding:18px 16px 28px;font-size:16px;line-height:1.5;font-family:var(--font)}
 .sc input,.sc textarea,.sc select{width:100%;border:1.5px solid var(--line);border-radius:var(--r-sm);padding:12px 14px;background:var(--card);font-size:16px;color:var(--ink);font-family:inherit;transition:border-color .15s}
@@ -107,10 +105,10 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .cd.dark{background:var(--navy);color:#fff;border-color:transparent}
 .cd.red{border-color:light-dark(#F4C7C4,#5A2522)}
 .cd.warn{background:var(--warnbg);border-color:transparent;box-shadow:none;color:var(--ink)}
-.lb{font-size:14.5px;font-weight:700;color:var(--mut);letter-spacing:-.01em}
+.lb{font-size:17px;font-weight:800;color:var(--ink);letter-spacing:-.01em}
 .lb.red{color:var(--redt)}.cd.dark .lb{color:#AFC0DA}.cd.dark .lb.red{color:#FF8A82}
 .big{font-size:28px;line-height:1.2;font-weight:800;letter-spacing:-.02em}
-.mu{color:var(--mut);font-size:15px}.mu2{color:#C6D0E0;font-size:14.5px}
+.mu{color:#6B7684;font-size:14.5px}.mu2{color:#C6D0E0;font-size:14.5px}
 .tg{flex:none;display:inline-flex;align-items:center;font-size:13px;font-weight:700;line-height:1;padding:5px 9px;border-radius:999px;background:var(--bg2);color:var(--mut);white-space:nowrap}
 .tg.rd{background:var(--redbg);color:var(--redt)}.tg.bl{background:var(--accbg);color:var(--acc)}.tg.gn{background:var(--okbg);color:var(--ok)}.tg.am{background:var(--warnbg);color:var(--warn)}
 .sc .row{display:flex;justify-content:space-between;align-items:center;gap:12px}
@@ -354,6 +352,7 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .bdv i{font-style:normal;font-size:12px;color:var(--mut)}.bdv i.redt{color:var(--redt)}
 .bdv b{font-size:14.5px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bdr .flag{max-width:none}
+.flag.gy{color:var(--mut)}
 .mu.sm{font-size:13px;display:block}
 /* 알파 제안 묶음(이슈 #52): 지역 줄을 누르면 펼침 */
 .sg{border-top:1px solid var(--line);padding-top:4px;display:flex;flex-direction:column;gap:8px}
@@ -390,7 +389,6 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
     <span class="who" id="who"></span>
     <select id="viewAs" hidden aria-label="보는 사람"></select>
     <button class="installBtn" id="installBtn" type="button" hidden>앱 설치</button>
-    <button id="outBtn">로그아웃</button>
   </header>
   <section id="pane-screen"></section>
   <nav id="nav" role="tablist" aria-label="화면">
@@ -596,8 +594,8 @@ const GPT_URL = "";
   const NOTE_HTML = typeof KEY === 'string' ? '' : '<span class="sk-n">테스트 환경에서는 시간이 좀 더 걸립니다.</span>';
   const WAVE = '<span class="wave" aria-hidden="true"><i></i><i></i><i></i></span>';
   const waitHtml = (main, alt) => '<span class="sk-t"><span class="msg"><span class="m1">' + WAVE + esc(main) + '</span><span class="m2">' + WAVE + esc(alt || '자료가 많아 조금 더 걸립니다') + '</span></span></span>' + NOTE_HTML;
-  // 목록 줄은 눌러도 넘어가지 않고, 오른쪽 '브리핑' 버튼을 눌러야 방문 브리핑을 연다(불러오기가 길어 잘못 누르면 기다려야 하므로)
-  const briefRow = (client, inner, tag, cls) => '<div class="row lk' + (cls || '') + '"><span>' + inner + '</span><span class="rowr">' + (tag || '') + '<button class="bt sm bo" data-go="visit" data-arg="' + esc(client) + '">브리핑</button></span></div>';
+  // 거래처 줄: 줄 전체를 누르면 방문 브리핑, 끝에 ›(대표 12-17, 이슈 #62)
+  const briefRow = (client, inner, tag, cls) => '<button class="row lk' + (cls || '') + '" data-go="visit" data-arg="' + esc(client) + '"><span>' + inner + '</span><span class="rowr">' + (tag || '') + '<span class="mu" aria-hidden="true">›</span></span></button>';
   const SCREEN_WAIT = { today: '오늘 일정 정리하는 중', route: '오늘 동선 준비하는 중', visit: '방문 브리핑 준비하는 중', record: '방문 기록 여는 중', proposal: '제안 자료 만드는 중', portfolio: '내 거래처 관리 상태 보는 중',
     more: '메뉴 여는 중', area: '지역 거래처 고르는 중', status: '자료 상태 확인하는 중', diagnosis: '거래처 진단하는 중', stock: '재고 화면 여는 중', ship: '배송 조회 여는 중', special: '특판 자세히 여는 중', kakao: '카톡 붙여넣기 여는 중', trail: '다녀온 곳 정리하는 중', pin: 'PIN 바꾸기 여는 중', board: '담당자 실적 정리하는 중' };
   const skel = (n, label) => '<div class="sk-wrap" role="status" aria-label="' + esc(label || '준비하는 중') + '"><i class="sk sk-h"></i>' + '<i class="sk sk-c"></i>'.repeat(n || 3) + waitHtml(label || '준비하는 중') + '</div>';
@@ -802,7 +800,7 @@ const GPT_URL = "";
     return '<div class="list bdc">' + rows.map((r) => (grouped && r.division !== prev && (prev = r.division) !== null ? '<span class="mu sm">' + esc(r.division) + '</span>' : '') + '<button class="bdr" data-go="board" data-arg="' + esc(r.rep) + '"><span class="bdn"><b>' + esc(r.rep) + '</b>' +
       '<span class="tg' + (r.status === '주의' ? ' rd' : '') + '">' + esc(r.status || '') + '</span></span><span class="bdv">' +
       T.nums(r).map((n) => '<span><i>' + esc(n[0]) + '</i><b>' + esc(n[1]) + '</b>' + (n[3] ? '<i' + (n[4] < 0 ? ' class="redt"' : '') + '>' + esc(n[3]) + '</i>' : '') + '</span>').join('') + '</span>' +
-      (r.flag ? '<span class="flag">' + esc(r.flag) + '</span>' : '') + '</button>').join('') + '</div>';
+      (r.flag ? '<span class="flag' + (r.urgent ? '' : ' gy') + '">' + esc(r.flag) + '</span>' : '') + '</button>').join('') + '</div>';
   }
   function paintBoard(b) {
     if (b.__error) return screenShell(errCard(b.__error));
@@ -816,13 +814,13 @@ const GPT_URL = "";
     h += divs;
     h += '<div class="cd dark">' + cardLabel((b.scope && b.scope !== '전체' ? b.scope : '팀 전체') + ' · ' + (tab === 'today' ? '오늘' : tab === 'week' ? '이번 주(' + b.periods.weekFrom.slice(5) + '~)' : b.baseLabel)) + '<b class="big">' + esc(head.big) + '</b><span class="mu2">' + esc(head.sub) + '</span>' +
       (tab === 'month' ? '<span class="mu2">' + esc('미수 ' + t.receivableText + ' · 그중 90일 넘은 것 ' + t.receivable90Text) + '</span>' : '') + '</div>';
-    if (b.periods) h += '<div class="cd">' + cardLabel('담당자별') + '<span class="mu">이름을 누르면 자세히 봅니다. 색은 \'주의\'만.</span>' + boardCards(b, tab) +
+    if (b.periods) h += '<div class="cd">' + cardLabel('담당자별') + '<span class="mu">이름을 누르면 자세히 봅니다. 빨간색은 급한 \'주의\'만.</span>' + boardCards(b, tab) +
       '<button class="lnk" id="bdTable">' + (S.boardTable ? '표 닫기' : '표로 보기(전체 항목)') + '</button></div>';
     const sortKey = S.boardSort || 'month';
     const rows = divRows(b).slice().sort((x, y) => (Number(y[sortKey]) || 0) - (Number(x[sortKey]) || 0));
     if (!b.periods || S.boardTable) h += '<div class="cd">' + cardLabel('담당자별 비교') + '<span class="mu">제목을 누르면 그 순서로, 이름을 누르면 자세히 봅니다.</span><div class="tbw"><table class="tb"><thead><tr><th>담당</th>' +
       BOARD_COLS.map((c) => '<th><button class="lnk' + (c[0] === sortKey ? ' on' : '') + '" data-sort="' + c[0] + '">' + esc(c[1]) + '</button></th>').join('') + '</tr></thead><tbody>' +
-      rows.map((r) => '<tr><th><button class="lnk" data-go="board" data-arg="' + esc(r.rep) + '">' + esc(r.rep) + '</button>' + (r.flag ? '<span class="flag">' + esc(r.flag) + '</span>' : '') + '</th>' +
+      rows.map((r) => '<tr><th><button class="lnk" data-go="board" data-arg="' + esc(r.rep) + '">' + esc(r.rep) + '</button>' + (r.flag ? '<span class="flag' + (r.urgent ? '' : ' gy') + '">' + esc(r.flag) + '</span>' : '') + '</th>' +
         BOARD_COLS.map((c) => '<td class="num">' + c[2](r) + '</td>').join('') + '</tr>').join('') +
       (b.unassigned ? '<tr class="un"><th>담당 미지정<span class="mu">' + esc(b.unassigned.names.slice(0, 4).join(', ') + (b.unassigned.names.length > 4 ? ' 외' : '')) + '</span></th>' +
         BOARD_COLS.map((c) => '<td class="num">' + c[2](b.unassigned) + '</td>').join('') + '</tr>' : '') +
@@ -1716,7 +1714,11 @@ const GPT_URL = "";
     if (dp.length) h += '<p class="mu">' + esc('기본 PIN(000000) 사용 ' + dp.length + '명: ' + dp.slice(0, 8).join(', ') + (dp.length > 8 ? ' 외' : '')) + '</p>';
     const admin = moreAdmin();
     if (admin.length) h += '<div class="cd">' + cardLabel('관리') + '<div class="btns2">' + admin.map((a) => '<button class="bt bo" data-go="' + esc(a[0]) + '">' + esc(a[1]) + '</button>').join('') + '</div></div>';
+    // 로그아웃은 머리줄이 아니라 여기 맨 아래(이슈 #62). 검증판처럼 로그아웃이 없는 화면에서는 보이지 않는다
+    if (typeof S.logout === 'function') h += '<button class="bt bo wide" id="moreOut">로그아웃</button>';
     screenShell(h);
+    const out = $('#moreOut');
+    if (out) out.onclick = () => S.logout();
   }
 
   /* ---------- 10-1. 카톡 붙여넣기(본부장·관리자): 단톡방 대화를 복사해 붙이면 방문 기록·특판 공지로 저장 ---------- */
@@ -2314,7 +2316,7 @@ const GPT_URL = "";
     $$('#nav button').forEach((b) => { b.onclick = () => { S.arg = ''; setTab(b.dataset.tab); window.scrollTo(0, 0); }; });
     $('#homeBtn').onclick = () => { S.arg = ''; setTab('today'); window.scrollTo(0, 0); };
     $('#loginForm').onsubmit = login;
-    $('#outBtn').onclick = logout;
+    S.logout = logout; // 더보기 맨 아래 로그아웃 버튼(이슈 #62)
     setupDictation();
     const tok = stored('alphaToken');
     const prof = storedRep();
