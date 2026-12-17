@@ -394,6 +394,16 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .mlb i{display:block;width:60%;border-radius:3px;background:var(--bg2)}.mlb i.on{background:var(--ink)}.mlb em{font-style:normal;font-size:11.5px;color:var(--mut)}
 .mgm>summary{list-style:none;cursor:pointer;min-height:44px}.mgm>summary::-webkit-details-marker{display:none}.mgm[open]>summary .mu{transform:rotate(180deg)}
 .prd{display:flex;flex-direction:column;gap:4px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+/* 알파 점검 메시지·답 없는 질문(이슈 #90) */
+.ckm{border-top:1px solid var(--line);padding:8px 0}.ckm:first-of-type{border-top:0}
+.ckm>summary{list-style:none;cursor:pointer;display:flex;flex-direction:column;gap:2px;font-weight:500;line-height:1.4}
+.ckm>summary::-webkit-details-marker,.ckmore>summary::-webkit-details-marker{display:none}
+.ckm>.mu{display:block;margin-top:6px}
+.ckmore>summary{list-style:none;cursor:pointer;padding:6px 0}
+.qal{display:flex;flex-direction:column}
+.qai{all:unset;display:flex;flex-direction:column;gap:2px;padding:8px 0;border-top:1px solid var(--line);cursor:pointer}.qai:first-child{border-top:0}
+.qaq{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.4;word-break:keep-all;overflow-wrap:anywhere}
+.qai.on .qaq{display:block}.qai[hidden]{display:none}
 
 </style>
 </head>
@@ -832,7 +842,7 @@ const GPT_URL = "";
     },
     week: {
       head: (b) => { const t = b.periods.week; return { big: '다녀온 곳 ' + t.visits + '곳', sub: '지난주 같은 요일까지 ' + t.visitsPrev + '곳 · 이탈 위험 거래처 접촉 ' + t.churnTouched + '곳 · 주문 요청 ' + t.orders + '건 ' + t.orderAmountText }; },
-      nums: (r) => { const w = r.period.week; const d = w.visits - w.visitsPrev; return [['다녀온 곳', w.visits + '곳' + (d ? (d > 0 ? ' ▲' : ' ▼') + Math.abs(d) : '')], ['이탈 위험 접촉', w.churnTouched + '/' + r.churn + '곳'], ['주문 요청', ord(w.orders)]]; },
+      nums: (r) => { const w = r.period.week; const d = w.visits - w.visitsPrev; return [['다녀온 곳', w.visits + '곳' + (d ? (d > 0 ? ' ▲' : ' ▼') + Math.abs(d) : '')], ['이탈 위험 접촉', r.churn ? w.churnTouched + '/' + r.churn + '곳' : '대상 없음'], ['주문 요청', ord(w.orders)]]; },
       sort: (r) => r.period.week.visits,
     },
     month: {
@@ -841,6 +851,16 @@ const GPT_URL = "";
       sort: (r) => r.month,
     },
   };
+  /* 알파 점검 메시지(이슈 #90): 걸린 점검 문장 최대 3개(심각한 순서), 누르면 대상 목록. 나머지는 '점검 n건 더'. 없으면 한 줄 */
+  function checksHtml(c) {
+    if (!c) return '';
+    const one = (x) => '<details class="ckm"><summary>' + esc(x.text) + (x.trend ? '<span class="mu sm">' + esc(x.trend) + '</span>' : '') + '</summary>' +
+      (x.targets.length ? '<span class="mu">' + x.targets.map(esc).join('<br>') + '</span>' : '') + '</details>';
+    const items = c.items || [];
+    return '<div class="cd ckc">' + cardLabel('알파 점검' + (c.weekly ? ' · 월요일 주간 점검' : '')) +
+      (items.length ? items.slice(0, 3).map(one).join('') + (items.length > 3 ? '<details class="ckmore"><summary class="lnk">점검 ' + (items.length - 3) + '건 더</summary>' + items.slice(3).map(one).join('') + '</details>' : '')
+        : '<span class="mu">' + esc(c.empty || '') + '</span>') + '</div>';
+  }
   /* 본부(이슈 #59): 관리자·총괄은 본부 고르기(전체면 본부별로 묶음), 본부장은 자기 본부만 받는다 */
   const multiDiv = (b) => (b.divisions || []).length > 1;
   const divRows = (b) => (multiDiv(b) && S.boardDiv && S.boardDiv !== '전체' ? b.reps.filter((r) => r.division === S.boardDiv) : b.reps);
@@ -865,6 +885,7 @@ const GPT_URL = "";
     let h = b.periods ? '<div class="btns" id="bdTabs" role="tablist">' + BOARD_TABS.map((x) => '<button class="chip' + (x[0] === tab ? ' on' : '') + '" role="tab" data-tab2="' + x[0] + '">' + esc(x[1]) + '</button>').join('') + '</div>' +
       '<span class="mu sm">' + esc(b.periods.basis) + '</span>' : '';
     h += divs;
+    h += checksHtml(b.checks);
     h += '<div class="cd dark">' + cardLabel((b.scope && b.scope !== '전체' ? b.scope : '팀 전체') + ' · ' + (tab === 'today' ? '오늘' : tab === 'week' ? '이번 주(' + b.periods.weekFrom.slice(5) + '~)' : b.baseLabel)) + '<b class="big">' + esc(head.big) + '</b><span class="mu2">' + esc(head.sub) + '</span>' +
       (tab === 'month' ? '<span class="mu2">' + esc('미수 ' + t.receivableText + ' · 그중 90일 넘은 것 ' + t.receivable90Text) + '</span>' : '') + '</div>';
     if (b.periods) h += '<div class="cd">' + cardLabel('담당자별') + '<span class="mu">이름을 누르면 자세히 봅니다. 빨간색은 급한 \'주의\'만.</span>' + boardCards(b, tab) +
@@ -883,7 +904,8 @@ const GPT_URL = "";
     if (kk && (kk.unanswered || (kk.repeatIssues || []).length)) {
       h += '<div class="cd">' + cardLabel('카톡에서') +
         (kk.repeatIssues || []).map((x) => '<details class="sg"><summary><span>반복 이슈 · ' + esc(x.product + ' ' + x.count + '건(14일)') + '</span></summary><span class="mu">' + esc('보고 ' + x.reporters.join(', ') + (x.clients.length ? ' · ' + x.clients.join(', ') : '') + ' · 최근 ' + x.last) + '</span><span>' + esc(x.sample) + '</span></details>').join('') +
-        (kk.unanswered ? '<details class="sg"><summary><span>답 없는 질문 ' + kk.unanswered + '</span></summary>' + kk.questions.map((q) => '<span><span class="mu">' + esc(q.at.slice(5) + ' ' + q.author) + '</span> ' + esc(q.question) + '</span>').join('') + '</details>' : '') + '</div>';
+        (kk.unanswered ? '<span class="lb">답 없는 질문 ' + kk.unanswered + '건</span><div class="qal">' + kk.questions.map((q, i) => '<button class="qai"' + (i >= 3 ? ' hidden' : '') + '><span class="mu sm">' + esc(q.at.slice(5) + ' · ' + q.author) + '</span><span class="qaq">' + esc(q.question) + '</span></button>').join('') + '</div>' +
+          (kk.questions.length > 3 ? '<button class="lnk" id="qaAll">' + kk.unanswered + '건 모두 보기</button>' : '') : '') + '</div>';
     }
     if (b.specialRank) h += '<div class="cd" id="spRankBox"></div>';
     h += '<div id="trailHome"></div>';
@@ -893,6 +915,8 @@ const GPT_URL = "";
     $$('[data-div]', scr()).forEach((el) => { el.onclick = () => { S.boardDiv = el.dataset.div; paintBoard(b); }; });
     $$('[data-tab2]', scr()).forEach((el) => { el.onclick = () => { S.boardTab = el.dataset.tab2; lsSet('alphaBoardTab', S.boardTab); paintBoard(b); }; });
     if ($('#bdTable')) $('#bdTable').onclick = () => { S.boardTable = !S.boardTable; paintBoard(b); };
+    $$('.qai', scr()).forEach((el) => { el.onclick = () => el.classList.toggle('on'); });
+    if ($('#qaAll')) $('#qaAll').onclick = (e) => { $$('.qai[hidden]', scr()).forEach((el) => { el.hidden = false; }); e.currentTarget.hidden = true; };
     if (b.specialRank) paintRankBox($('#spRankBox'), b.specialRank, 0, false);
     trailHome();
   }
