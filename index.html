@@ -372,7 +372,15 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 /* 펼침 표시(이슈 #75): 요약 줄 오른쪽 44px, 진한 ⌄ → 펼치면 ⌃ */
 .sg .chv{flex:none;width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:var(--bg2);color:var(--ink);font-size:20px;font-weight:800}
 .sg .chv::after{content:'⌄';line-height:1;margin-top:-8px}.sg[open] .chv::after{content:'⌃';margin-top:8px}
-.sgh{font-size:15px}
+.sgh{font-size:13.5px}
+/* 알파 제안 거래처 줄(이슈 #118): 최대 3줄, 줄간격 1.45, 줄 사이 얇은 선, 버튼은 줄 높이를 늘리지 않음 */
+.sgc{line-height:1.45}.sgc .sg+.sg{margin-top:16px}.sg[open] .sgn{display:none}
+.sgc .list{gap:0}.sgc .sgw{gap:2px;padding:14px 0;border-bottom:1px solid var(--line)}.sgc .sgw:last-child{border-bottom:0}
+.sgc .sgr{min-height:0;align-items:center;border-bottom:0;padding:0}.sgc .rrb b{font-size:16.5px}
+.sgc .sgw>.mu,.sgl .mu{font-size:13.5px}
+.sgl{display:flex;align-items:center;gap:8px;min-width:0}.sgl .tgk{min-height:28px;font-size:13px;flex:none;margin-left:auto}
+.ell{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.sgl .ell{flex:1}
+.sgc .sgb{min-height:36px;font-size:14px;padding:0 12px}
 .sgb{min-height:38px;font-size:15px;padding:0 12px;white-space:nowrap}.sgb svg{width:17px;height:17px}.sgb.on{border-color:var(--ink)}
 /* 거래처 정리(이슈 #78): 줄 오른쪽 작은 '정리' → 고르는 칸, 주소 후보 */
 .sgw{display:flex;flex-direction:column;gap:6px}.sgw[hidden]{display:none}
@@ -1763,7 +1771,7 @@ const GPT_URL = "";
   /* 알파 제안(이슈 #52·#75): 지역 묶음 줄 어디를 눌러도 펼쳐진다(오른쪽 ⌄). 펼치면 맨 위 한 줄에 버튼이 하는 일, 거래처 줄마다 묶음 종류별 버튼 하나:
      카톡 묶음 '안내문 복사' → '복사됨 · 보냄 기록'(누르면 일지로 남고 2주 동안 맨 뒤로) / 방문 묶음 '동선에 추가' → '동선에 추가됨 ✓'(다시 누르면 빼기).
      거래처 줄은 누르면 거래처 브리핑. 묶음 전체 행동은 아래 작은 링크 한 줄('n곳 모두 동선에 추가' 등). */
-  const SG_HOW = { kakao: '버튼을 누르면 카톡 안내문이 복사됩니다', visit: '버튼을 누르면 오늘 동선에 들어갑니다', noaddr: '\'주소 찾기\'를 누르면 알파가 주소를 찾아 넣습니다', oneoff: '1회성 판매 채널이 맞으면 \'맞음\'을 눌러 주세요', closed: '폐업·휴업이 맞으면 \'폐업 맞음\'을 눌러 주세요' };
+  const SG_HOW = { kakao: '버튼을 누르면 카톡 안내문이 복사됩니다', visit: '버튼을 누르면 오늘 동선에 들어갑니다', noaddr: '알파가 주소를 찾아 넣습니다. 후보가 여럿인 곳만 맞는 주소를 골라 주세요', oneoff: '1회성 판매 채널이 맞으면 \'맞음\'을 눌러 주세요', closed: '폐업·휴업이 맞으면 \'폐업 맞음\'을 눌러 주세요' };
   // 거래처 정리(이슈 #78): 줄마다 작은 '정리' → 하나 고르면 끝(신경 안 써도 됨은 사유만 고름)
   const TG_OPTS = ['다시 가 볼 곳', '신경 안 써도 됨', '지원 필요', '나중에'];
   const TG_REASONS = ['1회성 판매 채널', '폐업', '업종 전환', '다른 곳으로 옮김·통합', '다른 담당이 관리', '기타'];
@@ -1774,21 +1782,26 @@ const GPT_URL = "";
       : s.kind === 'visit' ? '<button class="bt bo sgb' + (must.indexOf(it.client) >= 0 ? ' on' : '') + '" data-must="' + esc(it.client) + '">' + (must.indexOf(it.client) >= 0 ? '동선에 추가됨 ✓' : IC.nav + '동선에 추가') + '</button>'
         : s.kind === 'oneoff' ? tr('1회성 맞음', '', '맞음') + tr('1회성 아님', '', '아님')
           : s.kind === 'closed' ? tr('신경 안 써도 됨', '폐업', '폐업 맞음')
-            : s.kind === 'noaddr' && !(it.addrCands && it.addrCands.length) && it.addrStatus !== '사무실 확인 요청' ? '<button class="bt bo sgb" data-af="1">' + IC.search + '주소 찾기</button>' : '';
-    const cands = (it) => it.addrCands && it.addrCands.length ? '<div class="afc"><span class="mu sm">주소 후보 · 맞는 곳을 누르세요</span>' + it.addrCands.map((a, j) => '<button class="row lk" data-ap="' + j + '"><span>' + esc(a) + '</span></button>').join('') + '</div>'
-      : it.addrStatus === '사무실 확인 요청' ? '<span class="mu sm">알파가 찾지 못해 사무실에 주소 확인을 요청했습니다.</span>' : '';
+            : '';
+    const cands = (it) => it.addrCands && it.addrCands.length ? '<div class="afc"><span class="mu sm">주소 고르기 · 맞는 곳을 누르세요</span>' + it.addrCands.map((a, j) => '<button class="row lk" data-ap="' + j + '"><span>' + esc(a) + '</span></button>').join('') + '</div>'
+      : it.addrStatus === '사무실 확인 요청' || it.addrStatus === '못 찾음' ? '<span class="mu sm">알파가 찾지 못해 사무실에 주소 확인을 요청했습니다.</span>' : '';
     const row = (s) => (it) => {
-      const meta = [it.lastOrder ? '마지막 주문 ' + it.daysAgo + '일 전' : '', '올해 ' + it.thisYearText + ' · 작년 ' + it.lastYearText, it.top, it.lastVisit ? '방문 ' + it.lastVisit : '방문 기록 없음'].filter(Boolean).join(' · ');
+      // 거래처 줄(이슈 #118): ① 이름 ··· 버튼 하나 ② 숫자 한 줄(끝에 작은 '정리') ③ 품목·방문 한 줄. 넘치면 말줄임
+      const nums = [it.lastOrder ? '마지막 주문 ' + it.daysAgo + '일 전' : '', '올해 ' + it.thisYearText, '작년 ' + it.lastYearText].filter(Boolean).join(' · ');
+      const more = [it.top, it.lastVisit ? '방문 ' + it.lastVisit : '방문 기록 없음'].filter(Boolean).join(' · ');
       return '<div class="sgw" data-c="' + esc(it.client) + '"><div class="row lk sgr" data-c="' + esc(it.client) + '"><button class="rrb" data-go="visit" data-arg="' + esc(it.client) + '"><b>' + esc(it.client) + '</b>' +
-        (it.contactedDays !== null && it.contactedDays !== undefined ? ' <span class="tg gn">연락함 ' + (it.contactedDays ? it.contactedDays + '일 전' : '오늘') + '</span>' : '') +
-        '<br><span class="mu">' + esc(meta) + '</span>' + (it.closedNote ? '<br><span class="mu redt">' + esc(it.closedNote) + '</span>' : '') + (it.receivableText ? '<br><span class="mu redt">미수 ' + esc(it.receivableText) + '</span>' : '') + '</button>' +
-        '<span class="rowr">' + btn(s, it) + (s.kind === 'oneoff' ? '' : '<button class="lnk tgk" data-tg="1">정리</button>') + '</span></div>' + cands(it) + '</div>';
+        (it.contactedDays !== null && it.contactedDays !== undefined ? ' <span class="tg gn">연락함 ' + (it.contactedDays ? it.contactedDays + '일 전' : '오늘') + '</span>' : '') + '</button>' +
+        '<span class="rowr">' + btn(s, it) + '</span></div>' +
+        '<div class="sgl"><span class="mu ell">' + esc(nums) + '</span>' + (s.kind === 'oneoff' ? '' : '<button class="lnk tgk" data-tg="1">정리</button>') + '</div>' +
+        '<span class="mu ell">' + esc(more) + '</span>' +
+        (it.closedNote ? '<span class="mu redt">' + esc(it.closedNote) + '</span>' : '') + (it.receivableText ? '<span class="mu redt">미수 ' + esc(it.receivableText) + '</span>' : '') + cands(it) + '</div>';
     };
     const act = (s, i) => s.kind === 'kakao' ? '<button class="lnk" data-kk="' + i + '">' + s.items.length + '곳 안내문 모두 보기</button><div class="kks" id="kk' + i + '" hidden></div>'
       : s.kind === 'visit' ? '<button class="lnk" data-rt="' + i + '">' + s.items.length + '곳 모두 동선에 추가</button>'
-        : s.kind === 'noaddr' ? '<span class="note">알파가 찾은 주소에는 \'알파에서 주소 확인함. 사무실과 다를 수 있음\'이 붙습니다. 못 찾은 곳만 사무실에 요청합니다.</span>' : '';
-    return '<div class="cd red">' + cardLabel('알파 제안 · 다시 챙길 곳 ' + (p.neglectedOpen !== undefined ? p.neglectedOpen : p.neglected) + '곳', true) + p.suggestions.map((s, i) => '<details class="sg"><summary class="row"><span><b>' + esc(s.region) + ' ' + s.count + '곳</b><br><span class="mu">권하는 방법: ' + esc(s.suggest) + '</span><br><span class="mu">' + esc(s.clients.join(', ')) + '</span></span><span class="chv" aria-hidden="true"></span></summary>' +
-      (s.items ? (SG_HOW[s.kind] ? '<b class="sgh">' + esc(SG_HOW[s.kind]) + '</b>' : '') + '<span class="mu">' + esc(s.why) + '</span><div class="list">' + s.items.map(row(s)).join('') + '</div>' + act(s, i) : '') + '</details>').join('') +
+        : s.kind === 'noaddr' ? '<span class="mu sm">알파가 찾은 주소에는 \'알파에서 주소 확인함. 사무실과 다를 수 있음\'이 붙습니다.</span>' : '';
+    // 제목은 빨강 없이 기본 카드(이슈 #118: 빨강은 급한 경고에만). 묶음 머리 = 이름·곳 수 / 권하는 방법, 앞 거래처 이름은 접혀 있을 때만
+    return '<div class="cd sgc">' + cardLabel('알파 제안 · 다시 챙길 곳 ' + (p.neglectedOpen !== undefined ? p.neglectedOpen : p.neglected) + '곳') + p.suggestions.map((s, i) => '<details class="sg"><summary class="row"><span><b>' + esc(s.region) + ' ' + s.count + '곳</b><br><span class="mu">권하는 방법: ' + esc(s.suggest) + '</span><br><span class="mu ell sgn">' + esc(s.clients.join(', ')) + '</span></span><span class="chv" aria-hidden="true"></span></summary>' +
+      (s.items ? (SG_HOW[s.kind] ? '<span class="mu sm sgh">' + esc(SG_HOW[s.kind]) + '</span>' : '') + '<span class="mu sm">' + esc(s.why) + '</span><div class="list">' + s.items.map(row(s)).join('') + '</div>' + act(s, i) : '') + '</details>').join('') +
       '<span class="mu sm">지역을 누르면 거래처와 바로 할 일을 봅니다. \'정리\'로 답하면 진짜 다시 돌볼 곳만 남습니다' + (p.triaged ? '(정리한 곳 ' + p.triaged + '곳 숨김)' : '') + '.</span></div>';
   }
   // 정리 저장: 줄을 감추고 알림. 다시 가 볼 곳은 화면을 다시 그려 맨 앞 묶음으로
