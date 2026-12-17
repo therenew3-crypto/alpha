@@ -365,6 +365,7 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .tg.sm{font-size:11px;padding:3px 6px;vertical-align:1px}
 /* 최근 공지(이슈 #60): 홈 맨 아래 한 줄 */
 .ntc{border-top:0;padding:0 2px}.ntc>summary{min-height:40px}.pre{white-space:pre-wrap}
+.dpf{display:flex;flex-direction:column;gap:4px}.dpf>summary{cursor:pointer}.dpf #dEdit{display:flex;flex-direction:column;gap:8px;margin-top:6px}.dpf #dEdit[hidden]{display:none}
 
 </style>
 </head>
@@ -1419,7 +1420,7 @@ const GPT_URL = "";
     if (c.needChoice) return screenShell('<b class="hd">어느 거래처인가요?</b>' + c.candidates.map((n) => '<button class="row lk" data-go="visit" data-arg="' + esc(n) + '"><span>' + esc(n) + '</span></button>').join(''));
     let h = '<div class="row">' + tagHtml(c.tag) + '<span class="mu">' + esc([c.since ? '거래 ' + c.since : '', c.lastVisit ? '마지막 방문 ' + c.lastVisit : '방문 기록 없음'].filter(Boolean).join(' · ')) + '</span></div>';
     h += '<b class="hd">' + esc(c.name) + ' 방문 브리핑</b>';
-    h += '<div class="cd">' + cardLabel('원장님·병원') + '<span>' + esc(c.memo || '원장님 정보가 아직 없습니다 — 방문 기록에 남기면 다음부터 여기에 보입니다.') + '</span><span class="mu">' + esc([c.region, c.phone, c.rep ? '담당 ' + c.rep : ''].filter(Boolean).join(' · ')) + '</span></div>';
+    h += '<div class="cd">' + cardLabel('원장님·병원') + '<span>' + esc(c.memo || '원장님 정보가 아직 없습니다 — 방문 기록에 남기면 다음부터 여기에 보입니다.') + '</span>' + directorLine(c) + '<span class="mu">' + esc([c.region, c.phone, c.rep ? '담당 ' + c.rep : ''].filter(Boolean).join(' · ')) + '</span></div>';
     if (c.note) h += errCard(c.note);
     // 최근 주문이 있으면 '마지막 주문' 줄은 아래 '최근 주문' 목록이 대신한다
     const orders = c.recentOrders || [];
@@ -1432,9 +1433,32 @@ const GPT_URL = "";
     h += '<div class="btns2"><button class="bt bo" data-go="record" data-arg="' + esc(c.name) + '">방문 기록</button><button class="bt" data-go="proposal" data-arg="' + esc(c.name) + '">제안서 열기</button></div>';
     if (c.recentJournals && c.recentJournals.length) h += '<div class="cd">' + cardLabel('지난 기록') + c.recentJournals.map((j) => '<span><b class="mono">' + esc(j.date) + '</b> ' + esc(j.content) + (j.nextAction ? ' → ' + esc(j.nextAction) : '') + '</span>').join('') + '</div>';
     screenShell(h);
+    const dSave = async (wrong) => {
+      const r = await safe('director_note', { client: c.name, text: $('#dNote').value.trim(), wrong: wrong ? 'Y' : '' });
+      if (r.__error) { toast(r.__error); return; }
+      toast(wrong ? '틀림으로 표시했습니다. 자동으로 다시 덮지 않습니다.' : '저장했습니다.');
+      $('#dEdit').hidden = true;
+    };
+    if ($('#dFix')) {
+      $('#dFix').onclick = () => { $('#dEdit').hidden = !$('#dEdit').hidden; };
+      $('#dOk').onclick = () => dSave(false);
+      $('#dWrong').onclick = () => dSave(true);
+    }
     $$('.wf.ords .wfh').forEach((x) => {
       x.onclick = () => { const open = x.getAttribute('aria-expanded') !== 'true'; x.setAttribute('aria-expanded', String(open)); x.nextElementSibling.hidden = !open; };
     });
+  }
+  // 원장 한 줄(이슈 #63): 병원이 공개한 학력·전문의·의사 수. 누르면 뽑은 줄 그대로와 출처·확인일, 담당이 고치기
+  function directorLine(c) {
+    const d = c.directorProfile;
+    if (!d || (!d.line && !d.note)) return '';
+    const lines = [d.education, d.specialist, d.society].filter(Boolean).join('\n').split('\n').filter(Boolean);
+    return '<details class="ntc dpf"><summary><b>원장</b> ' + esc(d.line || '정보 확인 필요') + '</summary>' +
+      lines.map((x) => '<span class="mu">' + esc(x) + '</span>').join('') +
+      (d.note ? '<span class="mu">메모: ' + esc(d.note) + '</span>' : '') +
+      '<span class="mu">' + esc((d.source ? '출처 ' + d.source : '') + (d.checkedAt ? ' · 확인 ' + d.checkedAt : '') + (d.status && d.status !== '자동' ? ' · ' + d.status : '')) + '</span>' +
+      '<div class="acts"><button class="bt sm bo" id="dFix">고치기·메모</button></div>' +
+      '<div id="dEdit" hidden><textarea id="dNote" rows="2" placeholder="예: 원장님 바뀜(김○○), 보철과 전문의"></textarea><div class="btns2"><button class="bt sm" id="dOk">저장</button><button class="bt sm del" id="dWrong">자동 정보 틀림</button></div></div></details>';
   }
   // 최근 주문 5건: 날짜·금액 한 줄씩, 누르면 그날 나간 품목. 제목 옆에 작게 '경영박사 MM-DD 기준'(매출 자료 기준일).
   // 기준일 뒤 앱 주문 요청은 맨 위에 작은 '요청' 꼬리표로(금액은 수량×제품표 단가, 이슈 #54)
