@@ -1577,10 +1577,10 @@ const GPT_URL = "";
   // 기준일 뒤 앱 주문 요청은 맨 위에 작은 '요청' 꼬리표로(금액은 수량×제품표 단가, 이슈 #54)
   function visitOrders(orders, c) {
     const qty = (n) => (n ? ' · ' + Number(n).toLocaleString('ko-KR') + '개' : '');
-    const sales = orders.filter((o) => !o.request).length;
+    const sales = orders.filter((o) => !o.request && !o.returned).length;
     const basis = c.dataAsOf ? '<span class="mu sm">경영박사 ' + esc(String(c.dataAsOf).slice(5)) + ' 기준</span>' : '';
     return '<div class="cd"><div class="row">' + cardLabel('최근 주문 ' + sales + '건' + (c.avgOrderGapDays ? ' · 평소 ' + c.avgOrderGapDays + '일 간격' : '')) + basis + '</div><div class="wf ords">' +
-      orders.map((o) => '<button class="wfh" aria-expanded="false"><span><b class="mono">' + esc(o.date) + '</b>' + (o.request ? ' <span class="tg sm" title="앱 주문 요청(' + esc(o.status || '접수') + ') — 매출 자료에 아직 없음">요청</span>' : '') + '</span><span class="rowr"><b class="num">' + esc(o.amountText) + '</b><span class="chev" aria-hidden="true">›</span></span></button>' +
+      orders.map((o) => '<button class="wfh" aria-expanded="false"><span><b class="mono">' + esc(o.date) + '</b>' + (o.request ? ' <span class="tg sm" title="앱 주문 요청(' + esc(o.status || '접수') + ') — 매출 자료에 아직 없음">요청</span>' : '') + (o.returned ? ' <span class="tg sm">반품</span>' : '') + '</span><span class="rowr"><b class="num">' + esc(o.amountText) + '</b><span class="chev" aria-hidden="true">›</span></span></button>' +
         '<div class="wfb" hidden>' + o.items.map((it) => '<div class="row"><span>' + esc(it.product) + (it.spec ? ' <span class="mu">' + esc(it.spec) + '</span>' : '') + '</span><span class="mu num">' + esc(it.amountText + qty(it.qty)) + '</span></div>').join('') +
         (o.more ? '<span class="mu">외 ' + o.more + '개 품목</span>' : '') + (o.request ? '<span class="mu">앱 주문 요청 · ' + esc(o.status || '접수') + ' · 금액은 수량×단가</span>' : '') + '</div>').join('') +
       '</div></div>';
