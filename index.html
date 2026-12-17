@@ -365,6 +365,11 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .sg .chv::after{content:'⌄';line-height:1;margin-top:-8px}.sg[open] .chv::after{content:'⌃';margin-top:8px}
 .sgh{font-size:15px}
 .sgb{min-height:38px;font-size:15px;padding:0 12px;white-space:nowrap}.sgb svg{width:17px;height:17px}.sgb.on{border-color:var(--ink)}
+/* 거래처 정리(이슈 #78): 줄 오른쪽 작은 '정리' → 고르는 칸, 주소 후보 */
+.sgw{display:flex;flex-direction:column;gap:6px}.sgw[hidden]{display:none}
+.tgl{min-height:38px;padding:0 4px;text-decoration:underline}
+.trg,.afc{display:flex;flex-direction:column;gap:8px;padding:4px 0 8px}.trg[hidden],.trs[hidden],.afc[hidden]{display:none}
+.trg .btns{flex-wrap:wrap}.trm{min-height:40px}
 .kks{display:flex;flex-direction:column;gap:14px}.kkc{display:flex;flex-direction:column;gap:6px}
 .tg.sm{font-size:11px;padding:3px 6px;vertical-align:1px}
 /* 최근 공지(이슈 #60): 홈 맨 아래 한 줄 */
@@ -1431,7 +1436,8 @@ const GPT_URL = "";
     if (c.needChoice) return screenShell('<b class="hd">어느 거래처인가요?</b>' + c.candidates.map((n) => '<button class="row lk" data-go="visit" data-arg="' + esc(n) + '"><span>' + esc(n) + '</span></button>').join(''));
     let h = '<div class="row">' + tagHtml(c.tag) + '<span class="mu">' + esc([c.since ? '거래 ' + c.since : '', c.lastVisit ? '마지막 방문 ' + c.lastVisit : '방문 기록 없음'].filter(Boolean).join(' · ')) + '</span></div>';
     h += '<b class="hd">' + esc(c.name) + ' 방문 브리핑</b>';
-    h += '<div class="cd">' + cardLabel('원장님·병원') + '<span>' + esc(c.memo || '원장님 정보가 아직 없습니다 — 방문 기록에 남기면 다음부터 여기에 보입니다.') + '</span>' + directorLine(c) + '<span class="mu">' + esc([c.region, c.phone, c.rep ? '담당 ' + c.rep : ''].filter(Boolean).join(' · ')) + '</span></div>';
+    h += '<div class="cd">' + cardLabel('원장님·병원') + '<span>' + esc(c.memo || '원장님 정보가 아직 없습니다 — 방문 기록에 남기면 다음부터 여기에 보입니다.') + '</span>' + directorLine(c) + '<span class="mu">' + esc([c.region, c.phone, c.rep ? '담당 ' + c.rep : ''].filter(Boolean).join(' · ')) + '</span>' +
+      (c.addressNote ? '<span class="mu" id="adNote">' + esc(c.address + ' · ' + c.addressNote) + (c.addressNote.indexOf('알파에서 주소 확인함') === 0 ? ' <button class="lnk" id="adOk">맞음</button>' : '') + '</span>' : '') + '</div>';
     if (c.note) h += errCard(c.note);
     // 최근 주문이 있으면 '마지막 주문' 줄은 아래 '최근 주문' 목록이 대신한다
     const orders = c.recentOrders || [];
@@ -1450,6 +1456,15 @@ const GPT_URL = "";
       toast(wrong ? '틀림으로 표시했습니다. 자동으로 다시 덮지 않습니다.' : '저장했습니다.');
       $('#dEdit').hidden = true;
     };
+    // 알파가 찾은 주소(이슈 #78): 담당이 '맞음'을 누르면 '담당 확인'
+    if ($('#adOk')) {
+      $('#adOk').onclick = async () => {
+        const r = await safe('client_address', { client: c.name, confirm: 'Y' });
+        if (r.__error) { toast(r.__error); return; }
+        toast(r.note);
+        $('#adNote').textContent = c.address + ' · 담당 확인';
+      };
+    }
     if ($('#dFix')) {
       $('#dFix').onclick = () => { $('#dEdit').hidden = !$('#dEdit').hidden; };
       $('#dOk').onclick = () => dSave(false);
@@ -1607,6 +1622,9 @@ const GPT_URL = "";
       list.slice(0, f.n).map((c) => '<button class="row lk" data-go="visit" data-arg="' + esc(c[0]) + '"><span>' + esc(c[0]) + '<br><span class="mu">' + esc([c[1] || '담당 없음', c[2], c[4] ? '마지막 ' + c[4] : '', '올해 ' + c[5]].filter(Boolean).join(' · ')) + '</span></span>' +
         (c[3].indexOf('C') >= 0 ? '<span class="tg rd">이탈 위험</span>' : c[3].indexOf('N') >= 0 ? '<span class="tg">신규</span>' : '') + '</button>').join('') + '</div>' +
       (list.length > f.n ? '<button class="bt bo sm" id="acMore">더 보기(' + (list.length - f.n) + '곳)</button>' : '') + '</div>';
+    const tg = d.triage;
+    if (tg && tg.support.length) h += '<div class="cd red">' + cardLabel('지원 요청 ' + tg.support.length + '곳', true) + tg.support.map((x) => briefRow(x.client, esc(x.client) + '<br><span class="mu">' + esc([x.rep, x.at, x.memo].filter(Boolean).join(' · ')) + '</span>')).join('') + '</div>';
+    if (tg && tg.progress.length) h += '<p class="mu">못 돌보는 거래처 정리 진행: ' + esc(tg.progress.map((x) => x.rep + ' ' + x.done + '/' + x.total).join(' · ')) + '</p>';
     h += '<p class="mu">' + esc(d.rule) + '</p><p class="mu">데이터 기준 ' + esc(d.dataAsOf) + ' · 사원을 고르면 그 사원 거래처 정리를 봅니다.</p>';
     screenShell(h);
     $$('[data-st]', scr()).forEach((el) => { el.onclick = () => { f.st = f.st === el.dataset.st ? '' : el.dataset.st; f.n = 50; paintAllClients(d); }; });
@@ -1630,24 +1648,103 @@ const GPT_URL = "";
   /* 알파 제안(이슈 #52·#75): 지역 묶음 줄 어디를 눌러도 펼쳐진다(오른쪽 ⌄). 펼치면 맨 위 한 줄에 버튼이 하는 일, 거래처 줄마다 묶음 종류별 버튼 하나:
      카톡 묶음 '안내문 복사' → '복사됨 · 보냄 기록'(누르면 일지로 남고 2주 동안 맨 뒤로) / 방문 묶음 '동선에 추가' → '동선에 추가됨 ✓'(다시 누르면 빼기).
      거래처 줄은 누르면 거래처 브리핑. 묶음 전체 행동은 아래 작은 링크 한 줄('n곳 모두 동선에 추가' 등). */
-  const SG_HOW = { kakao: '버튼을 누르면 카톡 안내문이 복사됩니다', visit: '버튼을 누르면 오늘 동선에 들어갑니다' };
+  const SG_HOW = { kakao: '버튼을 누르면 카톡 안내문이 복사됩니다', visit: '버튼을 누르면 오늘 동선에 들어갑니다', noaddr: '\'주소 찾기\'를 누르면 알파가 주소를 찾아 넣습니다', oneoff: '1회성 판매 채널이 맞으면 \'맞음\'을 눌러 주세요', closed: '폐업·휴업이 맞으면 \'폐업 맞음\'을 눌러 주세요' };
+  // 거래처 정리(이슈 #78): 줄마다 작은 '정리' → 하나 고르면 끝(신경 안 써도 됨은 사유만 고름)
+  const TG_OPTS = ['다시 가 볼 곳', '신경 안 써도 됨', '지원 필요', '나중에'];
+  const TG_REASONS = ['1회성 판매 채널', '폐업', '업종 전환', '다른 곳으로 옮김·통합', '다른 담당이 관리', '기타'];
   function suggestHtml(p) {
     const must = lsGet(mustKey(), []);
+    const tr = (dec, rs, label) => '<button class="bt bo sgb" data-tr="' + esc(dec) + '"' + (rs ? ' data-rs="' + esc(rs) + '"' : '') + '>' + esc(label) + '</button>';
     const btn = (s, it) => s.kind === 'kakao' ? '<button class="bt bo sgb" data-cp1="' + esc(it.client) + '">' + IC.chat + '안내문 복사</button>'
-      : s.kind === 'visit' ? '<button class="bt bo sgb' + (must.indexOf(it.client) >= 0 ? ' on' : '') + '" data-must="' + esc(it.client) + '">' + (must.indexOf(it.client) >= 0 ? '동선에 추가됨 ✓' : IC.nav + '동선에 추가') + '</button>' : '';
+      : s.kind === 'visit' ? '<button class="bt bo sgb' + (must.indexOf(it.client) >= 0 ? ' on' : '') + '" data-must="' + esc(it.client) + '">' + (must.indexOf(it.client) >= 0 ? '동선에 추가됨 ✓' : IC.nav + '동선에 추가') + '</button>'
+        : s.kind === 'oneoff' ? tr('1회성 맞음', '', '맞음') + tr('1회성 아님', '', '아님')
+          : s.kind === 'closed' ? tr('신경 안 써도 됨', '폐업', '폐업 맞음')
+            : s.kind === 'noaddr' && !(it.addrCands && it.addrCands.length) && it.addrStatus !== '사무실 확인 요청' ? '<button class="bt bo sgb" data-af="1">' + IC.search + '주소 찾기</button>' : '';
+    const cands = (it) => it.addrCands && it.addrCands.length ? '<div class="afc"><span class="mu sm">주소 후보 · 맞는 곳을 누르세요</span>' + it.addrCands.map((a, j) => '<button class="row lk" data-ap="' + j + '"><span>' + esc(a) + '</span></button>').join('') + '</div>'
+      : it.addrStatus === '사무실 확인 요청' ? '<span class="mu sm">알파가 찾지 못해 사무실에 주소 확인을 요청했습니다.</span>' : '';
     const row = (s) => (it) => {
       const meta = [it.lastOrder ? '마지막 주문 ' + it.daysAgo + '일 전' : '', '올해 ' + it.thisYearText + ' · 작년 ' + it.lastYearText, it.top, it.lastVisit ? '방문 ' + it.lastVisit : '방문 기록 없음'].filter(Boolean).join(' · ');
-      return '<div class="row lk sgr" data-c="' + esc(it.client) + '"><button class="rrb" data-go="visit" data-arg="' + esc(it.client) + '"><b>' + esc(it.client) + '</b>' +
+      return '<div class="sgw" data-c="' + esc(it.client) + '"><div class="row lk sgr" data-c="' + esc(it.client) + '"><button class="rrb" data-go="visit" data-arg="' + esc(it.client) + '"><b>' + esc(it.client) + '</b>' +
         (it.contactedDays !== null && it.contactedDays !== undefined ? ' <span class="tg gn">연락함 ' + (it.contactedDays ? it.contactedDays + '일 전' : '오늘') + '</span>' : '') +
-        '<br><span class="mu">' + esc(meta) + '</span>' + (it.receivableText ? '<br><span class="mu redt">미수 ' + esc(it.receivableText) + '</span>' : '') + '</button>' +
-        (btn(s, it) ? '<span class="rowr">' + btn(s, it) + '</span>' : '') + '</div>';
+        '<br><span class="mu">' + esc(meta) + '</span>' + (it.closedNote ? '<br><span class="mu redt">' + esc(it.closedNote) + '</span>' : '') + (it.receivableText ? '<br><span class="mu redt">미수 ' + esc(it.receivableText) + '</span>' : '') + '</button>' +
+        '<span class="rowr">' + btn(s, it) + (s.kind === 'oneoff' ? '' : '<button class="lnk tgl" data-tg="1">정리</button>') + '</span></div>' + cands(it) + '</div>';
     };
     const act = (s, i) => s.kind === 'kakao' ? '<button class="lnk" data-kk="' + i + '">' + s.items.length + '곳 안내문 모두 보기</button><div class="kks" id="kk' + i + '" hidden></div>'
       : s.kind === 'visit' ? '<button class="lnk" data-rt="' + i + '">' + s.items.length + '곳 모두 동선에 추가</button>'
-        : '<span class="note">주소가 없어 동선에 넣을 수 없습니다. 거래처 브리핑에서 주소를 확인하거나 사무실에 주소 입력을 요청해 주세요.</span>';
-    return '<div class="cd red">' + cardLabel('알파 제안 · 못 돌보는 ' + p.neglected + '곳', true) + p.suggestions.map((s, i) => '<details class="sg"><summary class="row"><span><b>' + esc(s.region) + ' ' + s.count + '곳</b><br><span class="mu">권하는 방법: ' + esc(s.suggest) + '</span><br><span class="mu">' + esc(s.clients.join(', ')) + '</span></span><span class="chv" aria-hidden="true"></span></summary>' +
+        : s.kind === 'noaddr' ? '<span class="note">알파가 찾은 주소에는 \'알파에서 주소 확인함. 사무실과 다를 수 있음\'이 붙습니다. 못 찾은 곳만 사무실에 요청합니다.</span>' : '';
+    return '<div class="cd red">' + cardLabel('알파 제안 · 못 돌보는 ' + (p.neglectedOpen !== undefined ? p.neglectedOpen : p.neglected) + '곳', true) + p.suggestions.map((s, i) => '<details class="sg"><summary class="row"><span><b>' + esc(s.region) + ' ' + s.count + '곳</b><br><span class="mu">권하는 방법: ' + esc(s.suggest) + '</span><br><span class="mu">' + esc(s.clients.join(', ')) + '</span></span><span class="chv" aria-hidden="true"></span></summary>' +
       (s.items ? (SG_HOW[s.kind] ? '<b class="sgh">' + esc(SG_HOW[s.kind]) + '</b>' : '') + '<span class="mu">' + esc(s.why) + '</span><div class="list">' + s.items.map(row(s)).join('') + '</div>' + act(s, i) : '') + '</details>').join('') +
-      '<span class="mu sm">지역을 누르면 거래처와 바로 할 일을 봅니다.</span></div>';
+      '<span class="mu sm">지역을 누르면 거래처와 바로 할 일을 봅니다. \'정리\'로 답하면 진짜 다시 돌볼 곳만 남습니다' + (p.triaged ? '(정리한 곳 ' + p.triaged + '곳 숨김)' : '') + '.</span></div>';
+  }
+  // 정리 저장: 줄을 감추고 알림. 다시 가 볼 곳은 화면을 다시 그려 맨 앞 묶음으로
+  async function triageSave(w, decision, reason, memo) {
+    const client = w.dataset.c;
+    const r = await safe('client_triage', { client: client, decision: decision, reason: reason || '', memo: memo || '' });
+    if (r.__error) { toast(r.__error); return; }
+    toast(shortName(client) + ': ' + r.note);
+    if (decision === '다시 가 볼 곳') return renderPortfolio();
+    w.hidden = true;
+  }
+  function wireTriage(box) {
+    $$('[data-tg]', box).forEach((b) => {
+      b.onclick = () => {
+        const w = b.closest('.sgw');
+        let pn = $('.trg', w);
+        if (pn) { pn.hidden = !pn.hidden; return; }
+        pn = document.createElement('div');
+        pn.className = 'trg';
+        pn.innerHTML = '<div class="btns">' + TG_OPTS.map((o) => '<button class="chip" data-o="' + esc(o) + '">' + esc(o) + '</button>').join('') + '</div>' +
+          '<div class="btns trs" hidden>' + TG_REASONS.map((o) => '<button class="chip" data-r="' + esc(o) + '">' + esc(o) + '</button>').join('') + '</div>' +
+          '<input class="trm" placeholder="메모(선택)" maxlength="200" aria-label="메모">';
+        w.appendChild(pn);
+        $$('[data-o]', pn).forEach((o) => {
+          o.onclick = () => {
+            if (o.dataset.o === '신경 안 써도 됨') { $('.trs', pn).hidden = false; o.classList.add('on'); return; }
+            triageSave(w, o.dataset.o, '', $('.trm', pn).value.trim());
+          };
+        });
+        $$('[data-r]', pn).forEach((o) => { o.onclick = () => triageSave(w, '신경 안 써도 됨', o.dataset.r, $('.trm', pn).value.trim()); });
+      };
+    });
+    $$('[data-tr]', box).forEach((b) => { b.onclick = () => triageSave(b.closest('.sgw'), b.dataset.tr, b.dataset.rs || ''); });
+    // 주소 찾기(이슈 #78): 하나면 바로 넣고, 여럿이면 후보를 보여 고르게, 없으면 사무실 확인 요청
+    const wireAp = (w) => {
+      $$('[data-ap]', w).forEach((a) => {
+        a.onclick = async () => {
+          const r = await safe('client_address', { client: w.dataset.c, pick: a.dataset.ap });
+          if (r.__error) { toast(r.__error); return; }
+          addrDone(w, r);
+        };
+      });
+    };
+    const addrDone = (w, r) => {
+      toast(r.note);
+      const old = $('.afc', w);
+      if (old) old.hidden = true;
+      if (r.status === '후보') {
+        const d = document.createElement('div');
+        d.className = 'afc';
+        d.innerHTML = '<span class="mu sm">주소 후보 · 맞는 곳을 누르세요</span>' + r.candidates.map((c, j) => '<button class="row lk" data-ap="' + j + '"><span>' + esc(c.address) + '</span></button>').join('');
+        w.appendChild(d);
+        wireAp(w);
+        const b = $('[data-af]', w);
+        if (b) b.hidden = true;
+        return;
+      }
+      const b = $('[data-af]', w);
+      const msg = r.status === '사무실 확인 요청' ? '사무실 확인 요청함' : '주소 넣음 ✓';
+      if (b) { b.disabled = true; b.textContent = msg; b.hidden = false; } else $('.rowr', w).insertAdjacentHTML('afterbegin', '<span class="mu sm">' + esc(msg) + '</span>');
+    };
+    $$('[data-af]', box).forEach((b) => {
+      b.onclick = async () => {
+        b.disabled = true;
+        b.textContent = '찾는 중';
+        const r = await safe('client_address', { client: b.closest('.sgw').dataset.c });
+        if (r.__error) { b.disabled = false; b.innerHTML = IC.search + '주소 찾기'; toast(r.__error); return; }
+        addrDone(b.closest('.sgw'), r);
+      };
+    });
+    $$('.sgw', box).forEach((w) => { if ($('[data-ap]', w)) wireAp(w); });
   }
   // 카톡 안내문을 보냈다고 기록(일지) — 줄 버튼 '복사됨 · 보냄 기록'과 '안내문 모두 보기'의 '보냄'이 같이 쓴다
   async function sentLog(client, c, idle) {
@@ -1664,6 +1761,7 @@ const GPT_URL = "";
   }
   function wireSuggest(p) {
     const box = scr();
+    wireTriage(box);
     const item = (name) => { for (const s of p.suggestions) for (const it of s.items || []) if (it.client === name) return it; return null; };
     $$('[data-must]', box).forEach((b) => {
       b.onclick = () => {
@@ -2105,6 +2203,16 @@ const GPT_URL = "";
     h += '<div class="cd">' + cardLabel('기능') + d.features.map((f) => '<div class="row"><span>' + esc(f.feature) + (f.missing.length ? '<br><span class="mu">필요: ' + esc(f.missing.join(', ')) + '</span>' : '') + '</span><span class="tg ' + (f.state === '켜짐' ? 'gn' : f.state === '일부' ? 'bl' : 'rd') + '">' + esc(f.state) + '</span></div>').join('') + '</div>';
     if (d.unknownReps && d.unknownReps.length) h += '<div class="cd red">' + cardLabel('영업사원 시트에 없는 담당 이름', true) + '<span class="mu">' + esc(d.unknownRepsNote) + '</span><span>' + esc(d.unknownReps.map((u) => u.name + ' ' + u.clients + '곳').join(' · ')) + '</span></div>';
     h += '<div class="cd">' + cardLabel('메일 자동 반영') + '<span>' + (d.mail.on ? '켜짐' : '꺼짐 — 사무실에서 시트 메뉴로 켭니다') + '</span>' + (d.mail.last ? '<span class="mu">마지막: ' + esc(d.mail.last.at + ' ' + d.mail.last.from + ' · ' + d.mail.last.result) + '</span>' : '') + '</div>';
+    const cc = d.clientCleanup;
+    if (cc && (cc.closedByReps.length || cc.bizClosed.length || cc.address.requests.length || cc.address.diffs.length || cc.address.found)) {
+      const ln = (t, list, f) => list.length ? '<span><b>' + esc(t) + ' ' + list.length + '곳</b></span><span class="mu">' + esc(list.slice(0, 20).map(f).join(' · ')) + (list.length > 20 ? ' 외' : '') + '</span>' : '';
+      h += '<div class="cd">' + cardLabel('거래처 정리(경영박사에서 바꿀 것)') +
+        ln('담당이 폐업·업종 전환으로 정리', cc.closedByReps, (x) => x.client + '(' + x.reason + ', ' + x.rep + ')') +
+        ln('국세청 휴·폐업', cc.bizClosed, (x) => x.client + '(' + x.status + ')') +
+        ln('주소 확인 요청(알파가 못 찾음)', cc.address.requests, (x) => x.client) +
+        ln('사무실 주소와 알파 주소가 다름', cc.address.diffs, (x) => x.client + ': 알파 ' + x.alpha) +
+        (cc.address.found ? '<span class="mu">알파가 찾아 넣은 주소 ' + cc.address.found + '곳</span>' : '') + '</div>';
+    }
     if (d.tmap) h += '<div class="cd">' + cardLabel('지도(TMAP) 사용') + '<span class="mu">' + esc(d.tmap.text) + '</span></div>';
     if (d.fast && d.fast.on) h += '<div class="cd">' + cardLabel('빠른 조회(D1 사본)') + '<span>' + esc(d.fast.syncedAt ? 'D1 기준 시각 ' + d.fast.syncedAt : '아직 보낸 사본 없음') + '</span>' + (d.fast.prewarm ? '<span class="mu">' + esc(d.fast.prewarm) + '</span>' : '') + (d.fast.dirty ? '<span class="mu">' + esc('마지막 바뀜 ' + d.fast.dirty) + '</span>' : '') + (d.fast.note ? '<span class="mu">' + esc(d.fast.note) + '</span>' : '') + '</div>';
     screenShell(h);
