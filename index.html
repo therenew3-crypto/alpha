@@ -311,12 +311,15 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .mu.sm{font-size:13.5px}
 .tg.spt{border:0;cursor:pointer;font-family:var(--font)}
 /* 관리자·본부장 홈 '팀 현황'(이슈 #30): 가로로 밀어 보는 비교 표, 이름 아래 주의 한 줄, 월별 막대 */
-.tbw{overflow-x:auto;margin:0 -4px}
+/* 표(이슈 #43): 가로로 밀어도 담당 이름 열은 그대로, 세로로 내려도 제목 줄은 그대로(표 안에서 스크롤) */
+.tbw{overflow:auto;margin:0 -4px;max-height:70vh}
 .tb{border-collapse:collapse;font-size:14px;white-space:nowrap}
 .tb th,.tb td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}
 .tb thead th{font-weight:600;color:var(--mut);font-size:13px}.tb thead th:first-child{text-align:left}
 .tb thead .lnk.on{color:var(--ink);font-weight:800}
-.tb tbody th{text-align:left;position:sticky;left:0;background:var(--card);font-weight:700;min-width:118px;max-width:140px}
+.tb tbody th{text-align:left;position:sticky;left:0;background:var(--card);font-weight:700;min-width:118px;max-width:140px;z-index:1}
+.tb thead th{position:sticky;top:0;background:var(--card);z-index:2}
+.tb thead th:first-child{left:0;z-index:3}
 .tb tbody th .lnk{font-weight:700;font-size:15px}
 .flag{display:block;font-size:12px;line-height:1.35;font-weight:500;color:var(--redt);white-space:normal;word-break:keep-all;max-width:150px}
 .tb tr.un th .mu{display:block;font-size:12px;font-weight:400}
@@ -338,6 +341,17 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .rkh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .rkh select,.rkl select{font-size:13px;padding:2px 6px;min-height:30px;border-radius:8px}
 .rkl{margin:6px 2px 0}
+
+/* 팀 현황 담당자 카드(이슈 #43): 이름·상태 한 줄, 숫자 3개, 주의 이유 */
+.bdc{display:flex;flex-direction:column;gap:0}
+.bdr{display:flex;flex-direction:column;gap:6px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 0;color:var(--ink);font-family:var(--font);cursor:pointer}
+.bdn{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:16px}
+.bdv{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.bdv span{display:flex;flex-direction:column;min-width:0}
+.bdv i{font-style:normal;font-size:12px;color:var(--mut)}.bdv i.redt{color:var(--redt)}
+.bdv b{font-size:14.5px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bdr .flag{max-width:none}
+.mu.sm{font-size:13px;display:block}
 
 </style>
 </head>
@@ -695,36 +709,72 @@ const GPT_URL = "";
   }
 
   /* ---------- 1-2. 본부장·관리자 홈 '팀 현황'(이슈 #30): 맨 위 팀 전체 한 줄(강조는 여기 하나) → 담당자별 비교 표(눌러서 정렬) → 오늘 다녀온 곳 ---------- */
-  const pctText = (v) => (v === null || v === undefined ? '—' : (v > 0 ? '+' : '') + v + '%');
+  // 증감 표기(이슈 #43): 늘면 ▲, 줄면 ▼로 통일. 색은 줄어든 것만(pctHtml)
+  const pctText = (v) => (v === null || v === undefined ? '—' : (v > 0 ? '▲' : v < 0 ? '▼' : '') + Math.abs(v) + '%');
+  const pctHtml = (v) => (v !== null && v !== undefined && v < 0 ? '<span class="redt">' + esc(pctText(v)) + '</span>' : esc(pctText(v)));
   const dash = (v, unit) => (v === null || v === undefined ? '—' : v + (unit || ''));
   const BOARD_COLS = [
-    ['month', '기준월', (r) => r.monthText], ['momPct', '전월比', (r) => pctText(r.momPct)], ['yoyPct', '전년比', (r) => pctText(r.yoyPct)],
-    ['ytd', '올해 누적', (r) => r.ytdText + (r.ytdPct === null || r.ytdPct === undefined ? '' : ' (' + pctText(r.ytdPct) + ')')], ['targetPct', '달성', (r) => dash(r.targetPct, '%')],
-    ['active', '활성', (r) => r.active], ['newClients', '신규', (r) => r.newClients], ['churn', '이탈 위험', (r) => r.churn],
-    ['visits7', '7일 방문', (r) => dash(r.visits7)], ['journals7', '일지', (r) => dash(r.journals7)], ['visitOrderPct', '방문 뒤 주문', (r) => dash(r.visitOrderPct, '%')],
-    ['receivable', '미수', (r) => r.receivableText], ['receivable90', '90일+', (r) => r.receivable90Text],
+    ['month', '기준월', (r) => esc(r.monthText)], ['momPct', '전월比', (r) => pctHtml(r.momPct)], ['yoyPct', '전년比', (r) => pctHtml(r.yoyPct)],
+    ['ytd', '올해 누적', (r) => esc(r.ytdText) + (r.ytdPct === null || r.ytdPct === undefined ? '' : ' (' + pctHtml(r.ytdPct) + ')')], ['targetPct', '달성', (r) => esc(dash(r.targetPct, '%'))],
+    ['active', '활성', (r) => esc(r.active)], ['newClients', '신규', (r) => esc(r.newClients)], ['churn', '이탈 위험', (r) => esc(r.churn)],
+    ['visits7', '7일 방문', (r) => esc(dash(r.visits7))], ['journals7', '일지', (r) => esc(dash(r.journals7))], ['visitOrderPct', '방문 뒤 주문', (r) => esc(dash(r.visitOrderPct, '%'))],
+    ['receivable', '미수', (r) => esc(r.receivableText || '')], ['receivable90', '90일+', (r) => esc(r.receivable90Text || '')],
   ];
+  /* 기간 탭(이슈 #43): 담당자 한 줄 = 숫자 3개 + 상태 하나. 넓은 표 대신 카드 목록(가로 스크롤 없음), 자세한 표는 '표로 보기' */
+  const BOARD_TABS = [['today', '오늘'], ['week', '이번 주'], ['month', '이번 달']];
+  const ord = (o) => (o.count ? o.count + '건 ' + o.amountText : '0건');
+  const BOARD_TAB = {
+    today: {
+      head: (b) => { const t = b.periods.today; return { big: '다녀온 곳 ' + t.visits + '곳', sub: '일지 ' + t.journals + '건 · 주문 요청 ' + t.orders + '건 ' + t.orderAmountText }; },
+      nums: (r) => [['다녀온 곳', r.period.today.visits + '곳'], ['일지', r.period.today.journals + '건'], ['주문 요청', ord(r.period.today.orders)]],
+      sort: (r) => r.period.today.visits * 1000 + r.period.today.journals,
+    },
+    week: {
+      head: (b) => { const t = b.periods.week; return { big: '다녀온 곳 ' + t.visits + '곳', sub: '지난주 같은 요일까지 ' + t.visitsPrev + '곳 · 이탈 위험 거래처 접촉 ' + t.churnTouched + '곳 · 주문 요청 ' + t.orders + '건 ' + t.orderAmountText }; },
+      nums: (r) => { const w = r.period.week; const d = w.visits - w.visitsPrev; return [['다녀온 곳', w.visits + '곳' + (d ? (d > 0 ? ' ▲' : ' ▼') + Math.abs(d) : '')], ['이탈 위험 접촉', w.churnTouched + '/' + r.churn + '곳'], ['주문 요청', ord(w.orders)]]; },
+      sort: (r) => r.period.week.visits,
+    },
+    month: {
+      head: (b) => { const t = b.total; const parts = ['전월 ' + pctText(t.momPct), '전년 동월 ' + pctText(t.yoyPct), '올해 누적 ' + t.ytdText + (t.ytdPct === null ? '' : '(' + pctText(t.ytdPct) + ')')]; if (t.targetPct !== null) parts.push('목표 ' + t.targetPct + '%'); return { big: t.monthText, sub: parts.join(' · '), label: b.baseLabel }; },
+      nums: (r) => [['기준월', r.monthText, null, '전월 ' + pctText(r.momPct), r.momPct], ['올해 누적', r.ytdText], ['특판 판매', r.specialAmountText || '0원']],
+      sort: (r) => r.month,
+    },
+  };
+  function boardCards(b, tab) {
+    const T = BOARD_TAB[tab];
+    const rows = b.reps.slice().sort((x, y) => T.sort(y) - T.sort(x));
+    return '<div class="list bdc">' + rows.map((r) => '<button class="bdr" data-go="board" data-arg="' + esc(r.rep) + '"><span class="bdn"><b>' + esc(r.rep) + '</b>' +
+      '<span class="tg' + (r.status === '주의' ? ' rd' : '') + '">' + esc(r.status || '') + '</span></span><span class="bdv">' +
+      T.nums(r).map((n) => '<span><i>' + esc(n[0]) + '</i><b>' + esc(n[1]) + '</b>' + (n[3] ? '<i' + (n[4] < 0 ? ' class="redt"' : '') + '>' + esc(n[3]) + '</i>' : '') + '</span>').join('') + '</span>' +
+      (r.flag ? '<span class="flag">' + esc(r.flag) + '</span>' : '') + '</button>').join('') + '</div>';
+  }
   function paintBoard(b) {
     if (b.__error) return screenShell(errCard(b.__error));
     const t = b.total;
-    const parts = ['전월 ' + pctText(t.momPct), '전년 동월 ' + pctText(t.yoyPct), '올해 누적 ' + t.ytdText + (t.ytdPct === null ? '' : '(전년 누적 ' + pctText(t.ytdPct) + ')')];
-    if (t.targetPct !== null) parts.push('목표 ' + t.targetPct + '%');
-    let h = '<div class="cd dark">' + cardLabel('팀 전체 · ' + b.baseLabel) + '<b class="big">' + esc(t.monthText) + '</b><span class="mu2">' + esc(parts.join(' · ')) + '</span>' +
-      '<span class="mu2">' + esc('미수 ' + t.receivableText + ' · 그중 90일 넘은 것 ' + t.receivable90Text) + '</span></div>';
+    const tab = b.periods && BOARD_TAB[S.boardTab] ? S.boardTab : b.periods ? lsGet('alphaBoardTab', 'month') : 'month';
+    const head = b.periods ? BOARD_TAB[tab].head(b) : BOARD_TAB.month.head(b);
+    let h = b.periods ? '<div class="btns" id="bdTabs" role="tablist">' + BOARD_TABS.map((x) => '<button class="chip' + (x[0] === tab ? ' on' : '') + '" role="tab" data-tab2="' + x[0] + '">' + esc(x[1]) + '</button>').join('') + '</div>' +
+      '<span class="mu sm">' + esc(b.periods.basis) + '</span>' : '';
+    h += '<div class="cd dark">' + cardLabel('팀 전체 · ' + (tab === 'today' ? '오늘' : tab === 'week' ? '이번 주(' + b.periods.weekFrom.slice(5) + '~)' : b.baseLabel)) + '<b class="big">' + esc(head.big) + '</b><span class="mu2">' + esc(head.sub) + '</span>' +
+      (tab === 'month' ? '<span class="mu2">' + esc('미수 ' + t.receivableText + ' · 그중 90일 넘은 것 ' + t.receivable90Text) + '</span>' : '') + '</div>';
+    if (b.periods) h += '<div class="cd">' + cardLabel('담당자별') + '<span class="mu">이름을 누르면 자세히 봅니다. 색은 \'주의\'만.</span>' + boardCards(b, tab) +
+      '<button class="lnk" id="bdTable">' + (S.boardTable ? '표 닫기' : '표로 보기(전체 항목)') + '</button></div>';
     const sortKey = S.boardSort || 'month';
     const rows = b.reps.slice().sort((x, y) => (Number(y[sortKey]) || 0) - (Number(x[sortKey]) || 0));
-    h += '<div class="cd">' + cardLabel('담당자별 비교') + '<span class="mu">제목을 누르면 그 순서로, 이름을 누르면 자세히 봅니다.</span><div class="tbw"><table class="tb"><thead><tr><th>담당</th>' +
+    if (!b.periods || S.boardTable) h += '<div class="cd">' + cardLabel('담당자별 비교') + '<span class="mu">제목을 누르면 그 순서로, 이름을 누르면 자세히 봅니다.</span><div class="tbw"><table class="tb"><thead><tr><th>담당</th>' +
       BOARD_COLS.map((c) => '<th><button class="lnk' + (c[0] === sortKey ? ' on' : '') + '" data-sort="' + c[0] + '">' + esc(c[1]) + '</button></th>').join('') + '</tr></thead><tbody>' +
       rows.map((r) => '<tr><th><button class="lnk" data-go="board" data-arg="' + esc(r.rep) + '">' + esc(r.rep) + '</button>' + (r.flag ? '<span class="flag">' + esc(r.flag) + '</span>' : '') + '</th>' +
-        BOARD_COLS.map((c) => '<td class="num">' + esc(c[2](r)) + '</td>').join('') + '</tr>').join('') +
+        BOARD_COLS.map((c) => '<td class="num">' + c[2](r) + '</td>').join('') + '</tr>').join('') +
       (b.unassigned ? '<tr class="un"><th>담당 미지정<span class="mu">' + esc(b.unassigned.names.slice(0, 4).join(', ') + (b.unassigned.names.length > 4 ? ' 외' : '')) + '</span></th>' +
-        BOARD_COLS.map((c) => '<td class="num">' + esc(c[2](b.unassigned)) + '</td>').join('') + '</tr>' : '') +
+        BOARD_COLS.map((c) => '<td class="num">' + c[2](b.unassigned) + '</td>').join('') + '</tr>' : '') +
       '</tbody></table></div></div>';
     if (b.specialRank) h += '<div class="cd" id="spRankBox"></div>';
     h += '<div id="trailHome"></div>';
     h += (b.notes || []).map((n) => '<p class="mu">' + esc(n) + '</p>').join('') + '<p class="mu">' + esc('데이터 기준 ' + b.dataAsOf) + '</p>';
     screenShell(h);
     $$('[data-sort]', scr()).forEach((el) => { el.onclick = () => { S.boardSort = el.dataset.sort; paintBoard(b); }; });
+    $$('[data-tab2]', scr()).forEach((el) => { el.onclick = () => { S.boardTab = el.dataset.tab2; lsSet('alphaBoardTab', S.boardTab); paintBoard(b); }; });
+    if ($('#bdTable')) $('#bdTable').onclick = () => { S.boardTable = !S.boardTable; paintBoard(b); };
     if (b.specialRank) paintRankBox($('#spRankBox'), b.specialRank, 0, false);
     trailHome();
   }
@@ -1417,7 +1467,31 @@ const GPT_URL = "";
 
   /* ---------- 6. 내 거래처 정리(주간) ---------- */
   function renderPortfolio() {
+    if (isMgr() && !S.viewAs) return lastFirst('portfolio', {}, paintAllClients); // 본부장·관리자 본인: 전체 거래처 현황(이슈 #43)
     return lastFirst('portfolio', {}, paintPortfolio);
+  }
+  /* 전체 거래처 현황(이슈 #43): 상태별 개수(누르면 거르기) → 담당·지역 고르기 → 목록(누르면 거래처 브리핑) */
+  const ST_NAME = { A: '활성', C: '이탈 위험', N: '신규', U: '담당 없음' };
+  function paintAllClients(d) {
+    if (d.__error) return screenShell(errCard(d.__error));
+    if (!d.clients) return paintPortfolio(d); // 예전 사본(사원 형식)
+    const f = S.acFilter || (S.acFilter = { st: '', rep: '', region: '', n: 50 });
+    const uniq = (i) => Array.from(new Set(d.clients.map((c) => c[i]).filter(Boolean))).sort();
+    const cnt = { A: d.counts.active, C: d.counts.churn, N: d.counts.newClients, U: d.counts.unassigned };
+    let h = '<b class="hd">전체 거래처 ' + d.total + '곳</b><div class="btns" id="acSt">' + ['A', 'C', 'N', 'U'].map((k) => '<button class="chip' + (f.st === k ? ' on' : '') + '" data-st="' + k + '">' + esc(ST_NAME[k]) + ' <b>' + cnt[k] + '</b></button>').join('') + '</div>';
+    h += '<div class="btns2"><select id="acRep" aria-label="담당"><option value="">담당 전체</option>' + uniq(1).map((x) => '<option' + (x === f.rep ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '<option value="-"' + (f.rep === '-' ? ' selected' : '') + '>(담당 없음)</option></select>' +
+      '<select id="acRegion" aria-label="지역"><option value="">지역 전체</option>' + uniq(2).map((x) => '<option' + (x === f.region ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select></div>';
+    const list = d.clients.filter((c) => (!f.st || c[3].indexOf(f.st) >= 0) && (!f.rep || (f.rep === '-' ? !c[1] : c[1] === f.rep)) && (!f.region || c[2] === f.region));
+    h += '<div class="cd">' + cardLabel((f.st || f.rep || f.region ? '고른 조건 ' : '') + list.length + '곳 · 전체 매출 큰 순') + '<div class="list">' +
+      list.slice(0, f.n).map((c) => '<button class="row lk" data-go="visit" data-arg="' + esc(c[0]) + '"><span>' + esc(c[0]) + '<br><span class="mu">' + esc([c[1] || '담당 없음', c[2], c[4] ? '마지막 ' + c[4] : '', '올해 ' + c[5]].filter(Boolean).join(' · ')) + '</span></span>' +
+        (c[3].indexOf('C') >= 0 ? '<span class="tg rd">이탈 위험</span>' : c[3].indexOf('N') >= 0 ? '<span class="tg">신규</span>' : '') + '</button>').join('') + '</div>' +
+      (list.length > f.n ? '<button class="bt bo sm" id="acMore">더 보기(' + (list.length - f.n) + '곳)</button>' : '') + '</div>';
+    h += '<p class="mu">' + esc(d.rule) + '</p><p class="mu">데이터 기준 ' + esc(d.dataAsOf) + ' · 사원을 고르면 그 사원 거래처 정리를 봅니다.</p>';
+    screenShell(h);
+    $$('[data-st]', scr()).forEach((el) => { el.onclick = () => { f.st = f.st === el.dataset.st ? '' : el.dataset.st; f.n = 50; paintAllClients(d); }; });
+    $('#acRep').onchange = (e) => { f.rep = e.target.value; f.n = 50; paintAllClients(d); };
+    $('#acRegion').onchange = (e) => { f.region = e.target.value; f.n = 50; paintAllClients(d); };
+    if ($('#acMore')) $('#acMore').onclick = () => { f.n += 100; paintAllClients(d); };
   }
   function paintPortfolio(p) {
     if (p.__error) return screenShell(errCard(p.__error));
