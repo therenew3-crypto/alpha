@@ -1524,17 +1524,23 @@ const GPT_URL = "";
     let h = '<div class="row">' + tagHtml(c.tag) + '<span class="mu">' + esc([c.since ? '거래 ' + c.since : '', c.lastVisit ? '마지막 방문 ' + c.lastVisit : '방문 기록 없음'].filter(Boolean).join(' · ')) + '</span></div>';
     h += '<b class="hd">' + esc(c.name) + ' 방문 브리핑</b>';
     // 원장 카드(이슈 #120): 대표자명(사업자 등록 기준)이 있으면 첫 줄, 홈페이지 원장 이름과 같으면 '일치'. 둘 다 없을 때만 기록 안내
+    // 거래처 유형(이슈 #126): 대리점·업체·기타는 '대표·회사' 카드(원장 정보 없이 제품군·월평균·미수 한 줄). 오른쪽 위 작은 '유형 바꾸기'
     const dp = c.directorProfile;
-    const head = c.director ? '<span><b>' + esc(c.director) + '</b> 대표원장 <span class="mu sm">사업자 등록 기준' + (dp && dp.match === '일치' ? ' · 홈페이지와 일치' : '') + '</span></span>' : '';
-    const empty = !c.director && !(dp && (dp.line || dp.note)) ? '<span>' + esc(c.memo || '공개된 원장님 정보를 찾지 못했습니다(심평원·홈페이지). 방문 때 들은 내용을 기록하면 여기에 보입니다.') + '</span>' : c.memo ? '<span>' + esc(c.memo) + '</span>' : '';
-    h += '<div class="cd">' + cardLabel('원장님·병원') + head + empty + directorLine(c) + '<span class="mu">' + esc([c.region, c.phone, c.rep ? '담당 ' + c.rep : ''].filter(Boolean).join(' · ')) + '</span>' +
+    const hosp = !c.kind || c.kind === '치과·병원';
+    const head = c.director ? '<span><b>' + esc(c.director) + '</b> ' + (hosp ? '대표원장' : '대표') + ' <span class="mu sm">사업자 등록 기준' + (hosp && dp && dp.match === '일치' ? ' · 홈페이지와 일치' : '') + '</span></span>' : '';
+    const empty = hosp && !c.director && !(dp && (dp.line || dp.note)) ? '<span>' + esc(c.memo || '공개된 원장님 정보를 찾지 못했습니다(심평원·홈페이지). 방문 때 들은 내용을 기록하면 여기에 보입니다.') + '</span>' : c.memo ? '<span>' + esc(c.memo) + '</span>' : '';
+    const kindBtn = c.kind ? '<button class="lnk sm" id="kdTg">' + (hosp ? '병원 아님?' : esc(c.kind) + ' · 유형 바꾸기') + '</button>' : '';
+    const kindRow = c.kind ? '<div id="kdRow" class="btns2" hidden>' + ['치과·병원', '대리점·업체', '기타'].map((k) => '<button class="bt sm' + (k === c.kind ? '' : ' bo') + '" data-kind="' + esc(k) + '">' + esc(k) + '</button>').join('') + '</div>' : '';
+    h += '<div class="cd"><div class="row">' + cardLabel(hosp ? '원장님·병원' : '대표·회사') + kindBtn + '</div>' + kindRow + head + empty + (hosp ? directorLine(c) : (c.companyLine ? '<span>' + esc(c.companyLine) + '</span>' : '')) + '<span class="mu">' + esc([c.region, c.phone, c.rep ? '담당 ' + c.rep : ''].filter(Boolean).join(' · ')) + '</span>' +
       (c.addressNote ? '<span class="mu" id="adNote">' + esc(c.address + ' · ' + c.addressNote) + (c.addressNote.indexOf('알파에서 주소 확인함') === 0 ? ' <button class="lnk" id="adOk">맞음</button>' : '') + '</span>' : '') + '</div>';
     if (c.note) h += errCard(c.note);
     // 최근 주문이 있으면 '마지막 주문' 줄은 아래 '최근 주문' 목록이 대신한다
     const orders = c.recentOrders || [];
     const changes = (c.changes || []).filter((x) => !(orders.length && x.indexOf('마지막 주문') === 0))
       .concat((c.clientChanges || []).map((x) => '카톡 ' + x.at.slice(5, 10) + ' ' + x.reporter + ': ' + x.content)); // 사업자변경·폐업·원장 바뀜(이슈 #60)
-    if (changes.length) h += '<div class="cd red">' + cardLabel('무엇이 바뀌었나', true) + changes.map((x) => '<span>' + esc(x) + '</span>').join('') + (c.lastNote ? '<span class="mu">지난 기록: ' + esc(c.lastNote) + '</span>' : '') + '</div>';
+    // 빨강은 경고(매출 감소·반품·다시 챙길 곳·카톡 변화)일 때만(이슈 #126·#83)
+    const warn = c.changesWarn || (c.clientChanges || []).length > 0;
+    if (changes.length) h += '<div class="cd' + (warn ? ' red' : '') + '">' + cardLabel('무엇이 바뀌었나', warn) + changes.map((x) => '<span>' + esc(x) + '</span>').join('') + (c.lastNote ? '<span class="mu">지난 기록: ' + esc(c.lastNote) + '</span>' : '') + '</div>';
     if (orders.length) h += visitOrders(orders, c);
     if (c.topProducts) h += '<div class="cd">' + cardLabel('자주 사는 제품') + '<span>' + esc(c.topProducts) + '</span>' + (c.receivableText && c.receivableText !== '없음' ? '<span class="mu">미수 ' + esc(c.receivableText) + '</span>' : '') + '</div>';
     if (c.talkPoints && c.talkPoints.length) h += '<div class="cd">' + cardLabel('오늘 할 말') + c.talkPoints.map((t, i) => '<span>' + (i + 1) + '. ' + esc(t) + '</span>').join('') + '</div>';
@@ -1547,6 +1553,18 @@ const GPT_URL = "";
       toast(wrong ? '틀림으로 표시했습니다. 자동으로 다시 덮지 않습니다.' : '저장했습니다.');
       $('#dEdit').hidden = true;
     };
+    // 거래처 유형 바꾸기(이슈 #126): 한 번 눌러 저장, 브리핑을 다시 그린다
+    if ($('#kdTg')) {
+      $('#kdTg').onclick = () => { $('#kdRow').hidden = !$('#kdRow').hidden; };
+      $$('#kdRow [data-kind]').forEach((b) => {
+        b.onclick = async () => {
+          const r = await safe('client_kind', { client: c.name, kind: b.dataset.kind });
+          if (r.__error) { toast(r.__error); return; }
+          toast(r.note);
+          renderVisit();
+        };
+      });
+    }
     // 알파가 찾은 주소(이슈 #78): 담당이 '맞음'을 누르면 '담당 확인'
     if ($('#adOk')) {
       $('#adOk').onclick = async () => {
@@ -1746,7 +1764,7 @@ const GPT_URL = "";
       '<select id="acRegion" aria-label="지역"><option value="">지역 전체</option>' + uniq(2).map((x) => '<option' + (x === f.region ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select></div>';
     const list = d.clients.filter((c) => (!f.st || c[3].indexOf(f.st) >= 0) && (!f.rep || (f.rep === '-' ? !c[1] : c[1] === f.rep)) && (!f.region || c[2] === f.region));
     h += '<div class="cd">' + cardLabel((f.st || f.rep || f.region ? '고른 조건 ' : '') + list.length + '곳 · 전체 매출 큰 순') + '<div class="list">' +
-      list.slice(0, f.n).map((c) => '<button class="row lk" data-go="visit" data-arg="' + esc(c[0]) + '"><span>' + esc(c[0]) + '<br><span class="mu">' + esc([c[1] || '담당 없음', c[2], c[4] ? '마지막 ' + c[4] : '', '올해 ' + c[5]].filter(Boolean).join(' · ')) + '</span></span>' +
+      list.slice(0, f.n).map((c) => '<button class="row lk" data-go="visit" data-arg="' + esc(c[0]) + '"><span>' + esc(c[0]) + '<br><span class="mu">' + esc([c[1] || '담당 없음', c[2], c[4] ? '마지막 ' + c[4] : '', '올해 ' + c[5], c[7] && c[7] !== '치과·병원' ? c[7] : ''].filter(Boolean).join(' · ')) + '</span></span>' +
         (c[3].indexOf('C') >= 0 ? '<span class="tg rd">이탈 위험</span>' : c[3].indexOf('N') >= 0 ? '<span class="tg">신규</span>' : '') + '</button>').join('') + '</div>' +
       (list.length > f.n ? '<button class="bt bo sm" id="acMore">더 보기(' + (list.length - f.n) + '곳)</button>' : '') + '</div>';
     const tg = d.triage;
