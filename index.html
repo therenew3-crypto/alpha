@@ -800,7 +800,7 @@ const GPT_URL = "";
         // 나중에 넣은 줄은 screenShell의 data-go 연결을 못 받으므로 여기서 다시 연결한다(이슈 #108)
         const fill = (all) => {
           const n = all ? x.clients.length : 10;
-          box.innerHTML = '<div class="cd">' + cardLabel(x.title) + '<span class="mu">' + esc(x.why) + '</span><div class="list">' + x.clients.slice(0, n).map((c) => briefRow(c, esc(c))).join('') + '</div>' +
+          box.innerHTML = '<div class="cd">' + cardLabel(x.title) + '<span class="mu">' + esc(x.why) + '</span><div class="list">' + x.clients.slice(0, n).map((c, i) => briefRow(c, esc(c) + (x.notes && x.notes[i] ? '<br><span class="mu">' + esc(x.notes[i]) + '</span>' : ''))).join('') + '</div>' +
             (x.clients.length > n ? '<button class="lnk" id="fcAll">외 ' + (x.clients.length - n) + '곳 모두 보기</button>' : '') + '</div>';
           wireGo(box);
           if ($('#fcAll')) $('#fcAll').onclick = () => fill(true);
@@ -2835,6 +2835,7 @@ const GPT_URL = "";
         store('alphaToken', S.token);
         storeRep(r.data);
         if (!isMgr()) $('#who').textContent = S.rep.name + ' ' + S.rep.role;
+        else setupViewAs(); // 기기에 저장해 둔 예전 사원 목록(팀 이름 등) 대신 방금 받은 목록으로(이슈 #110)
       } else if (r && r.error && r.error.code === 'AUTH') {
         logout(); // 로그인이 만료됨 → 로그인 화면
         const last = stored('alphaName');
