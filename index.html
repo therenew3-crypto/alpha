@@ -362,6 +362,7 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .sg>summary>span:first-child::after{content:' ›';color:var(--mut);display:inline-block;transition:transform .15s}
 .sg[open]>summary>span:first-child::after{transform:rotate(90deg)}
 .kks{display:flex;flex-direction:column;gap:14px}.kkc{display:flex;flex-direction:column;gap:6px}
+.tg.sm{font-size:11px;padding:3px 6px;vertical-align:1px}
 
 </style>
 </head>
@@ -1394,14 +1395,17 @@ const GPT_URL = "";
       x.onclick = () => { const open = x.getAttribute('aria-expanded') !== 'true'; x.setAttribute('aria-expanded', String(open)); x.nextElementSibling.hidden = !open; };
     });
   }
-  // 최근 주문 5건: 날짜·금액 한 줄씩, 누르면 그날 나간 품목
+  // 최근 주문 5건: 날짜·금액 한 줄씩, 누르면 그날 나간 품목. 제목 옆에 작게 '경영박사 MM-DD 기준'(매출 자료 기준일).
+  // 기준일 뒤 앱 주문 요청은 맨 위에 작은 '요청' 꼬리표로(금액은 수량×제품표 단가, 이슈 #54)
   function visitOrders(orders, c) {
     const qty = (n) => (n ? ' · ' + Number(n).toLocaleString('ko-KR') + '개' : '');
-    return '<div class="cd">' + cardLabel('최근 주문 ' + orders.length + '건' + (c.avgOrderGapDays ? ' · 평소 ' + c.avgOrderGapDays + '일 간격' : '')) + '<div class="wf ords">' +
-      orders.map((o) => '<button class="wfh" aria-expanded="false"><span><b class="mono">' + esc(o.date) + '</b></span><span class="rowr"><b class="num">' + esc(o.amountText) + '</b><span class="chev" aria-hidden="true">›</span></span></button>' +
+    const sales = orders.filter((o) => !o.request).length;
+    const basis = c.dataAsOf ? '<span class="mu sm">경영박사 ' + esc(String(c.dataAsOf).slice(5)) + ' 기준</span>' : '';
+    return '<div class="cd"><div class="row">' + cardLabel('최근 주문 ' + sales + '건' + (c.avgOrderGapDays ? ' · 평소 ' + c.avgOrderGapDays + '일 간격' : '')) + basis + '</div><div class="wf ords">' +
+      orders.map((o) => '<button class="wfh" aria-expanded="false"><span><b class="mono">' + esc(o.date) + '</b>' + (o.request ? ' <span class="tg sm" title="앱 주문 요청(' + esc(o.status || '접수') + ') — 매출 자료에 아직 없음">요청</span>' : '') + '</span><span class="rowr"><b class="num">' + esc(o.amountText) + '</b><span class="chev" aria-hidden="true">›</span></span></button>' +
         '<div class="wfb" hidden>' + o.items.map((it) => '<div class="row"><span>' + esc(it.product) + (it.spec ? ' <span class="mu">' + esc(it.spec) + '</span>' : '') + '</span><span class="mu num">' + esc(it.amountText + qty(it.qty)) + '</span></div>').join('') +
-        (o.more ? '<span class="mu">외 ' + o.more + '개 품목</span>' : '') + '</div>').join('') +
-      '</div><span class="mu">매출 자료 기준일 ' + esc(c.dataAsOf || '') + '까지</span></div>';
+        (o.more ? '<span class="mu">외 ' + o.more + '개 품목</span>' : '') + (o.request ? '<span class="mu">앱 주문 요청 · ' + esc(o.status || '접수') + ' · 금액은 수량×단가</span>' : '') + '</div>').join('') +
+      '</div></div>';
   }
 
   /* ---------- 4. 방문 기록(말로) ---------- */
