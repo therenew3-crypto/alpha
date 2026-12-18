@@ -425,6 +425,16 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .ntl { margin: 0; padding-left: 1.3em; }
 .ntl li { margin: 0 0 .5em; line-height: 1.5; }
 
+/* 방문 보고 나눠 보기(이슈 #147): 세 갈래 비율 막대. 빨강 없음(경고가 아님) */
+.sbar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--line, #e5e7eb); margin: 4px 0; }
+.sbar i { display: block; height: 100%; }
+.sf { background: #014249; }
+.sa { background: #9DECE6; }
+.su { background: #c9ced6; }
+.lg { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: middle; margin: 0 3px 0 6px; }
+.sprow { display: flex; flex-direction: column; padding: 6px 0; border-bottom: 1px solid var(--line, #eee); }
+.sprow:last-child { border-bottom: 0; }
+
 </style>
 </head>
 <body>
@@ -617,7 +627,7 @@ const GPT_URL = "";
   const TAG_LABEL = { OLD: '매출 감소', DORMANT: '끊긴 거래처', NEW: '새 거래처', GROWTH: '더 팔 제품 있음', CORE: '꾸준히 주문' };
   const tagHtml = (t) => (t ? '<span class="tg ' + (TAG_CLASS[t] || '') + '">' + esc(TAG_LABEL[t] || t) + '</span>' : '');
   const scr = () => $('#pane-screen');
-  const SUB = { visit: 'route', area: 'route', proposal: 'portfolio', status: 'more', diagnosis: 'more', ship: 'more', record: 'today', special: 'stock', kakao: 'more', trail: 'today', pin: 'more', board: 'today', report: 'today', notice: 'more' };
+  const SUB = { visit: 'route', area: 'route', proposal: 'portfolio', status: 'more', diagnosis: 'more', ship: 'more', record: 'today', special: 'stock', kakao: 'more', trail: 'today', pin: 'more', board: 'today', report: 'today', notice: 'more', split: 'more' };
   const svg = (d) => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
   const IC = {
     search: svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),
@@ -661,7 +671,7 @@ const GPT_URL = "";
   // 거래처 줄: 줄 전체를 누르면 방문 브리핑, 끝에 ›(대표 12-17, 이슈 #62)
   const briefRow = (client, inner, tag, cls) => '<button class="row lk' + (cls || '') + '" data-go="visit" data-arg="' + esc(client) + '"><span>' + inner + '</span><span class="rowr">' + (tag || '') + '<span class="mu" aria-hidden="true">›</span></span></button>';
   const SCREEN_WAIT = { today: '오늘 일정 정리하는 중', route: '오늘 동선 준비하는 중', visit: '방문 브리핑 준비하는 중', record: '방문 기록 여는 중', proposal: '제안 자료 만드는 중', portfolio: '내 거래처 관리 상태 보는 중',
-    more: '메뉴 여는 중', area: '지역 거래처 고르는 중', status: '자료 상태 확인하는 중', diagnosis: '거래처 진단하는 중', stock: '재고 화면 여는 중', ship: '배송 조회 여는 중', special: '특판 자세히 여는 중', kakao: '카톡 붙여넣기 여는 중', trail: '다녀온 곳 정리하는 중', pin: 'PIN 바꾸기 여는 중', board: '담당자 실적 정리하는 중', report: '알파 업무 보고 정리하는 중', notice: '알파 이용 안내 여는 중' };
+    more: '메뉴 여는 중', area: '지역 거래처 고르는 중', status: '자료 상태 확인하는 중', diagnosis: '거래처 진단하는 중', stock: '재고 화면 여는 중', ship: '배송 조회 여는 중', special: '특판 자세히 여는 중', kakao: '카톡 붙여넣기 여는 중', trail: '다녀온 곳 정리하는 중', pin: 'PIN 바꾸기 여는 중', board: '담당자 실적 정리하는 중', report: '알파 업무 보고 정리하는 중', notice: '알파 이용 안내 여는 중', split: '방문 보고 나누는 중' };
   const skel = (n, label) => '<div class="sk-wrap" role="status" aria-label="' + esc(label || '준비하는 중') + '"><i class="sk sk-h"></i>' + '<i class="sk sk-c"></i>'.repeat(n || 3) + waitHtml(label || '준비하는 중') + '</div>';
   function withLoading(fn, label) {
     return async function () {
@@ -2106,6 +2116,7 @@ const GPT_URL = "";
         row('data-go="kakao"', IC.chat, '카톡 붙여넣기', '단톡방 대화를 복사해 붙이면 방문 기록·특판으로') +
         row('data-go="trail"', IC.pin, '다녀온 곳', '사원별 하루 보고 순서·동선 점검') +
         row('data-go="diagnosis"', IC.grid, '거래처 진단', '사원별 관리 상태·담당 없는 거래처') +
+        row('data-go="split"', IC.grid, '방문 보고 나눠 보기', '현장 필요·알파 대체 가능 비율(카톡 보고 기준)') +
         row('id="repsReload"', IC.grid, '사원 정보 다시 읽기', '영업사원 시트(팀·역할·사용)를 고친 뒤 바로 반영') + '</div>' +
         (dp.length ? '<p class="mu">' + esc('기본 PIN(000000) 사용 ' + dp.length + '명: ' + dp.slice(0, 8).join(', ') + (dp.length > 8 ? ' 외' : '')) + '</p>' : '') +
         (admin.length ? '<div class="btns2">' + admin.map((a) => '<button class="bt bo" data-go="' + esc(a[0]) + '">' + esc(a[1]) + '</button>').join('') + '</div>' : '');
@@ -2658,7 +2669,25 @@ const GPT_URL = "";
     };
   }
 
-  const SCREENS_RAW = { today: renderToday, route: renderRoute, visit: renderVisit, record: renderRecord, proposal: renderProposal, portfolio: renderPortfolio, more: renderMore, area: renderArea, status: renderStatus, diagnosis: renderDiagnosis, stock: renderStock, ship: renderShip, special: renderSpecial, kakao: renderKakao, trail: renderTrail, pin: renderPin, board: renderBoardRep, report: renderReport, notice: renderNotice };
+  /* ---------- 방문 보고 나눠 보기(이슈 #147, 본부장·관리자): 현장 필요·알파 대체 가능·미분류 비율. 사원별은 이름 순서, 점수·순위 없음 ---------- */
+  async function renderSplit() {
+    const d = await safe('work_split', {});
+    if (d.__error) return screenShell(errCard(d.__error));
+    const L = d.labels;
+    const bar = (x) => '<div class="sbar" aria-hidden="true"><i class="sf" style="width:' + x.fieldPct + '%"></i><i class="sa" style="width:' + x.alphaPct + '%"></i><i class="su" style="width:' + x.unknownPct + '%"></i></div>';
+    const nums = (x) => !x.activities ? '보고 없음' : esc(L.field + ' ' + x.fieldPct + '% · ' + L.alpha + ' ' + x.alphaPct + '% · ' + L.unknown + ' ' + x.unknownPct + '% (활동 ' + x.activities + ', 보고 ' + x.reports + ')');
+    const rows = (list, key) => list.map((x) => '<div class="sprow"><span>' + esc(x[key]) + '</span>' + bar(x) + '<span class="mu sm">' + nums(x) + '</span></div>').join('');
+    let h = '<b class="hd">방문 보고 나눠 보기</b><span class="mu">' + esc(d.since + '부터 · 카톡 방문 보고 기준') + '</span>';
+    h += '<div class="cd">' + cardLabel('전체') + bar(d.total) + '<span>' + nums(d.total) + '</span>' +
+      '<span class="mu sm"><i class="lg sf"></i>' + esc(L.field) + ' <i class="lg sa"></i>' + esc(L.alpha) + ' <i class="lg su"></i>' + esc(L.unknown) + '</span></div>';
+    h += '<div class="cd">' + cardLabel('주별') + rows(d.weeks.map((w) => Object.assign({}, w, { week: w.week + ' 주' })), 'week') + '</div>';
+    if (d.divisions.length) h += '<div class="cd">' + cardLabel('본부별') + rows(d.divisions, 'division') + '</div>';
+    if (d.reps.length) h += '<details class="cd"><summary class="row"><b>사원별(이름 순서)</b><span class="mu" aria-hidden="true">⌄</span></summary>' + rows(d.reps, 'rep') + '</details>';
+    h += '<p class="mu">' + esc(d.rule) + '</p>';
+    screenShell(h);
+  }
+
+  const SCREENS_RAW = { today: renderToday, route: renderRoute, visit: renderVisit, record: renderRecord, proposal: renderProposal, portfolio: renderPortfolio, more: renderMore, area: renderArea, status: renderStatus, diagnosis: renderDiagnosis, stock: renderStock, ship: renderShip, special: renderSpecial, kakao: renderKakao, trail: renderTrail, pin: renderPin, board: renderBoardRep, report: renderReport, notice: renderNotice, split: renderSplit };
   const SCREENS = {};
   // 본부장·관리자가 초기화 PIN 그대로면 어느 화면을 눌러도 PIN 바꾸기부터(이슈 #71). 다른 사원 화면 보기 중에도 같다
   function pinMust() { return !!(S.rep && S.rep.pinMustChange); }
