@@ -2475,9 +2475,27 @@ const GPT_URL = "";
         ln('사무실 주소와 알파 주소가 다름', cc.address.diffs, (x) => x.client + ': 알파 ' + x.alpha) +
         (cc.address.found ? '<span class="mu">알파가 찾아 넣은 주소 ' + cc.address.found + '곳</span>' : '') + '</div>';
     }
+    // 휴면 거래처 광고 카톡(이슈 #145): 관리자 본인만. 건수·예상 비용 한 줄, 대기 목록은 눌러서. 실제 발송 없음
+    const ad = cc && cc.adKakao;
+    if (ad && S.rep && S.rep.role === '관리자' && !S.viewAs) {
+      h += '<div class="cd">' + cardLabel('휴면 거래처 광고 카톡(발송 전)') +
+        '<span>' + esc('발송 대기 ' + ad.queue + '곳 · 예상 ' + ad.costText + '(1건 ' + ad.unitPrice + '원)') + '</span>' +
+        '<span class="mu">' + esc('다시 챙길 곳 ' + ad.dormant + ' · 휴대폰 번호 ' + ad.dormantWithMobile + ' · 수신 동의 ' + ad.consented + ' · 수신거부 ' + ad.optedOut + ' · 주기(' + ad.periodDays + '일) 안 보냄 ' + ad.sentRecently) + '</span>' +
+        '<span class="mu">' + esc(ad.rules + '. ' + ad.note + (ad.contactSet ? '' : " 설정 '광고 연락처'를 넣어야 문구가 만들어집니다.")) + '</span>' +
+        (ad.queue ? '<button class="bt bo sm" id="adQ">대기 목록·문구 보기</button><div id="adQL"></div>' : '') + '</div>';
+    }
     if (d.tmap) h += '<div class="cd">' + cardLabel('지도(TMAP) 사용') + '<span class="mu">' + esc(d.tmap.text) + '</span></div>';
     if (d.fast && d.fast.on) h += '<div class="cd">' + cardLabel('빠른 조회(D1 사본)') + '<span>' + esc(d.fast.syncedAt ? 'D1 기준 시각 ' + d.fast.syncedAt : '아직 보낸 사본 없음') + '</span>' + (d.fast.prewarm ? '<span class="mu">' + esc(d.fast.prewarm) + '</span>' : '') + (d.fast.dirty ? '<span class="mu">' + esc('마지막 바뀜 ' + d.fast.dirty) + '</span>' : '') + (d.fast.note ? '<span class="mu">' + esc(d.fast.note) + '</span>' : '') + '</div>';
     screenShell(h);
+    if ($('#adQ')) {
+      $('#adQ').onclick = async () => {
+        $('#adQ').disabled = true;
+        const q = await safe('ad_queue', {});
+        $('#adQL').innerHTML = q.__error ? errCard(q.__error) : q.items.map((x) => '<details class="row"><summary>' + esc(x.client) + ' <span class="mu">' + esc([x.rep, '마지막 주문 ' + x.lastOrder].filter(Boolean).join(' · ')) + '</span></summary>' +
+          (x.text ? '<pre class="sm">' + esc(x.text) + '</pre>' : '<span class="mu">' + esc(x.reason) + '</span>') + '</details>').join('');
+        $('#adQ').remove();
+      };
+    }
   }
 
   /* ---------- 10. 거래처 진단(본부장: 사원별 관리 상태·담당 없는 거래처 A~D) ---------- */
