@@ -421,6 +421,10 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 /* 팀 현황 본부별 줄(이슈 #132): 누르면 그 본부 사람 목록 */
 .bdiv{border-bottom:1px solid var(--line);padding:8px 0}.bdiv summary{cursor:pointer;list-style:none}.bdiv summary::-webkit-details-marker{display:none}.bdiv .list{margin-top:6px}.bdiv .row.lk{flex-wrap:wrap;width:100%;background:none;border:0;padding:6px 0;color:var(--ink);font-family:var(--font);text-align:left;cursor:pointer}
 
+/* 알파 이용 안내(이슈 #149): 항목은 모두 같은 크기, 중요 항목만 굵게 */
+.ntl { margin: 0; padding-left: 1.3em; }
+.ntl li { margin: 0 0 .5em; line-height: 1.5; }
+
 </style>
 </head>
 <body>
@@ -613,7 +617,7 @@ const GPT_URL = "";
   const TAG_LABEL = { OLD: '매출 감소', DORMANT: '끊긴 거래처', NEW: '새 거래처', GROWTH: '더 팔 제품 있음', CORE: '꾸준히 주문' };
   const tagHtml = (t) => (t ? '<span class="tg ' + (TAG_CLASS[t] || '') + '">' + esc(TAG_LABEL[t] || t) + '</span>' : '');
   const scr = () => $('#pane-screen');
-  const SUB = { visit: 'route', area: 'route', proposal: 'portfolio', status: 'more', diagnosis: 'more', ship: 'more', record: 'today', special: 'stock', kakao: 'more', trail: 'today', pin: 'more', board: 'today', report: 'today' };
+  const SUB = { visit: 'route', area: 'route', proposal: 'portfolio', status: 'more', diagnosis: 'more', ship: 'more', record: 'today', special: 'stock', kakao: 'more', trail: 'today', pin: 'more', board: 'today', report: 'today', notice: 'more' };
   const svg = (d) => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
   const IC = {
     search: svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),
@@ -657,7 +661,7 @@ const GPT_URL = "";
   // 거래처 줄: 줄 전체를 누르면 방문 브리핑, 끝에 ›(대표 12-17, 이슈 #62)
   const briefRow = (client, inner, tag, cls) => '<button class="row lk' + (cls || '') + '" data-go="visit" data-arg="' + esc(client) + '"><span>' + inner + '</span><span class="rowr">' + (tag || '') + '<span class="mu" aria-hidden="true">›</span></span></button>';
   const SCREEN_WAIT = { today: '오늘 일정 정리하는 중', route: '오늘 동선 준비하는 중', visit: '방문 브리핑 준비하는 중', record: '방문 기록 여는 중', proposal: '제안 자료 만드는 중', portfolio: '내 거래처 관리 상태 보는 중',
-    more: '메뉴 여는 중', area: '지역 거래처 고르는 중', status: '자료 상태 확인하는 중', diagnosis: '거래처 진단하는 중', stock: '재고 화면 여는 중', ship: '배송 조회 여는 중', special: '특판 자세히 여는 중', kakao: '카톡 붙여넣기 여는 중', trail: '다녀온 곳 정리하는 중', pin: 'PIN 바꾸기 여는 중', board: '담당자 실적 정리하는 중', report: '알파 업무 보고 정리하는 중' };
+    more: '메뉴 여는 중', area: '지역 거래처 고르는 중', status: '자료 상태 확인하는 중', diagnosis: '거래처 진단하는 중', stock: '재고 화면 여는 중', ship: '배송 조회 여는 중', special: '특판 자세히 여는 중', kakao: '카톡 붙여넣기 여는 중', trail: '다녀온 곳 정리하는 중', pin: 'PIN 바꾸기 여는 중', board: '담당자 실적 정리하는 중', report: '알파 업무 보고 정리하는 중', notice: '알파 이용 안내 여는 중' };
   const skel = (n, label) => '<div class="sk-wrap" role="status" aria-label="' + esc(label || '준비하는 중') + '"><i class="sk sk-h"></i>' + '<i class="sk sk-c"></i>'.repeat(n || 3) + waitHtml(label || '준비하는 중') + '</div>';
   function withLoading(fn, label) {
     return async function () {
@@ -2108,6 +2112,8 @@ const GPT_URL = "";
       h += S.viewAs ? '<details class="cd mgm" id="mgrMore"><summary class="row"><b>관리 메뉴</b><span class="mu" aria-hidden="true">⌄</span></summary>' + body + '</details>'
         : '<div class="cd" id="mgrMore">' + cardLabel('관리(본부장·관리자)') + body + '</div>';
     }
+    // 알파 이용 안내(이슈 #149): 맨 아래 한 줄, 눌러서 언제든 다시 본다
+    h += '<button class="lnk" data-go="notice">알파 이용 안내 ›</button>';
     // 로그아웃은 머리줄이 아니라 여기 맨 아래(이슈 #62). 검증판처럼 로그아웃이 없는 화면에서는 보이지 않는다
     if (typeof S.logout === 'function') h += '<button class="bt bo wide" id="moreOut">로그아웃</button>';
     screenShell(h);
@@ -2615,11 +2621,48 @@ const GPT_URL = "";
     };
   }
 
-  const SCREENS_RAW = { today: renderToday, route: renderRoute, visit: renderVisit, record: renderRecord, proposal: renderProposal, portfolio: renderPortfolio, more: renderMore, area: renderArea, status: renderStatus, diagnosis: renderDiagnosis, stock: renderStock, ship: renderShip, special: renderSpecial, kakao: renderKakao, trail: renderTrail, pin: renderPin, board: renderBoardRep, report: renderReport };
+  /* ---------- 알파 이용 안내(이슈 #149): 처음 로그인 때 한 번 '확인했습니다', 이후 내 정보 맨 아래에서 다시 보기 ---------- */
+  const NOTICE_KEY = () => 'alphaNotice:' + ((S.rep && S.rep.name) || '');
+  function noticeMust() { return !!(S.rep && S.rep.noticeVersion && !S.viewAs && lsGet(NOTICE_KEY(), '') !== S.rep.noticeVersion); }
+  async function renderNotice() {
+    const must = noticeMust();
+    const r = await safe('notice', {});
+    if (r.__error) return screenShell(errCard(r.__error));
+    let h = '<b class="hd">' + esc(r.title) + '</b><span class="mu">' + esc('안내 버전 ' + r.version) + '</span>';
+    h += '<div class="cd"><ol class="ntl">' + r.items.map((x) => '<li>' + (x.important ? '<b>' + esc(x.title + ': ' + x.text) + '</b>' : esc(x.title) + ': ' + esc(x.text)) + '</li>').join('') + '</ol><span>' + esc(r.footer) + '</span></div>';
+    if (must || !r.acked) h += '<button class="bt red wide" id="ntOk">확인했습니다</button>';
+    else h += '<p class="mu">확인하셨습니다.</p>';
+    if (r.acks) {
+      h += '<div class="cd">' + cardLabel('확인 기록(관리자)') + '<span class="mu">' + esc('확인 ' + r.acks.filter((a) => a.version === r.version).length + '명' + (r.pending.length ? ' · 아직 ' + r.pending.length + '명: ' + r.pending.join(', ') : '')) + '</span>' +
+        '<button class="bt bo" id="ntCsv">확인 기록 내려받기(CSV)</button></div>';
+    }
+    screenShell(h);
+    if ($('#ntOk')) $('#ntOk').onclick = async () => {
+      $('#ntOk').disabled = true;
+      const a = await safe('notice_ack', { version: r.version });
+      if (a.__error) { $('#ntOk').disabled = false; return toast(a.__error); }
+      lsSet(NOTICE_KEY(), r.version);
+      if (S.rep) S.rep.noticeVersion = '';
+      toast('확인을 남겼습니다.');
+      go(must ? 'today' : 'more');
+    };
+    if ($('#ntCsv')) $('#ntCsv').onclick = () => {
+      const q = (v) => '"' + String(v).replace(/"/g, '""') + '"';
+      const csv = '\ufeff' + [['이름', '확인 시각', '안내 버전']].concat(r.acks.map((a) => [a.name, a.at, a.version])).map((row) => row.map(q).join(',')).join('\n');
+      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+      const el = document.createElement('a');
+      el.href = url;
+      el.download = '안내확인_' + r.version + '.csv';
+      el.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+  }
+
+  const SCREENS_RAW = { today: renderToday, route: renderRoute, visit: renderVisit, record: renderRecord, proposal: renderProposal, portfolio: renderPortfolio, more: renderMore, area: renderArea, status: renderStatus, diagnosis: renderDiagnosis, stock: renderStock, ship: renderShip, special: renderSpecial, kakao: renderKakao, trail: renderTrail, pin: renderPin, board: renderBoardRep, report: renderReport, notice: renderNotice };
   const SCREENS = {};
   // 본부장·관리자가 초기화 PIN 그대로면 어느 화면을 눌러도 PIN 바꾸기부터(이슈 #71). 다른 사원 화면 보기 중에도 같다
   function pinMust() { return !!(S.rep && S.rep.pinMustChange); }
-  Object.keys(SCREENS_RAW).forEach((k) => { SCREENS[k] = withLoading(function () { return pinMust() && k !== 'pin' ? renderPin() : SCREENS_RAW[k].apply(this, arguments); }, SCREEN_WAIT[k]); });
+  Object.keys(SCREENS_RAW).forEach((k) => { SCREENS[k] = withLoading(function () { return pinMust() && k !== 'pin' ? renderPin() : noticeMust() && k !== 'notice' && k !== 'pin' ? renderNotice() : SCREENS_RAW[k].apply(this, arguments); }, SCREEN_WAIT[k]); });
 
 
   /* ---------- 탭·로그인 ---------- */
