@@ -483,7 +483,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '8e08b12'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '7777127'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -1161,6 +1161,9 @@ const GPT_URL = "";
   /* ---------- 2. 동선: 오늘 꼭 갈 곳 → TMAP 순서·도착 시각 → 가는 길에 들를 곳 ---------- */
   const mustKey = () => 'alphaMust:' + (S.rep ? S.rep.name : '') + ':' + fmtDate_(now_(), 'yyyy-MM-dd');
   async function renderRoute() {
+    // 관리자·총괄(이슈 #162): 본인 동선 대신 '팀 다녀온 곳'. '보는 중'으로 관리자·총괄을 볼 때도 같다. 본부장은 그대로
+    const who = S.viewAs ? ((S.rep && S.rep.reps) || []).find((x) => x.name === S.viewAs) : S.rep;
+    if (isMgr() && who && (who.role === '관리자' || who.team === '영업총괄')) return renderTrail();
     const b = await safe('briefing', {});
     if (b.__error) return screenShell(errCard(b.__error));
     const tags = {};
@@ -1171,7 +1174,7 @@ const GPT_URL = "";
     const pool = [];
     const why = {};
     (b.frequentClients || []).forEach((f) => { if (pool.indexOf(f.client) < 0) { pool.push(f.client); why[f.client] = f.count + '회'; } });
-    b.route.concat(b.alerts || []).forEach((r) => { if (r.client && pool.indexOf(r.client) < 0) pool.push(r.client); });
+    b.route.concat(b.alerts || []).forEach((r) => { if (r.client && r.known !== false && pool.indexOf(r.client) < 0) pool.push(r.client); }); // 거래처로 맞춘 것만(이슈 #162)
     const recent = b.recentRoutes || [];
     let h = '<b class="hd">오늘 동선</b>';
     // 최근 다닌 동선(방문 기록 순서): 누르면 그 곳들이 꼭 갈 곳에 순서대로 들어간다(계산은 '다시 조회'를 눌러서)
