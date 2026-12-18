@@ -372,9 +372,6 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .sg>summary{list-style:none;cursor:pointer;min-height:48px;align-items:center}
 .sg>summary::-webkit-details-marker{display:none}
 /* 펼침 표시(이슈 #75): 요약 줄 오른쪽 44px, 진한 ⌄ → 펼치면 ⌃ */
-.sg .chv{flex:none;width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:var(--bg2);color:var(--ink);font-size:20px;font-weight:800}
-.sg .chv::after{content:'⌄';line-height:1;margin-top:-8px}.sg[open] .chv::after{content:'⌃';margin-top:8px}
-.sgh{font-size:13.5px}
 /* 알파 제안 거래처 줄(이슈 #118): 최대 3줄, 줄간격 1.45, 줄 사이 얇은 선, 버튼은 줄 높이를 늘리지 않음 */
 .sgc{line-height:1.45}.sgc .sg+.sg{margin-top:16px}.sg[open] .sgn{display:none}
 .sgc .list{gap:0}.sgc .sgw{gap:2px;padding:14px 0;border-bottom:1px solid var(--line)}.sgc .sgw:last-child{border-bottom:0}
@@ -438,6 +435,28 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .sprow:last-child { border-bottom: 0; }
 .mu.ver{font-size:12px;text-align:center;margin:14px 0 4px}
 
+/* 알파 제안 · 다시 챙길 곳(이슈 #172): 묶음 이름(굵게) > 거래처 이름(보통) > 둘째 줄(작고 회색), 얇은 선 펼침 아이콘, 줄 버튼 없음 */
+.chev2{flex:none;color:var(--mut);transition:transform .2s ease}details[open]>summary .chev2{transform:rotate(180deg)}
+@media (prefers-reduced-motion:reduce){.chev2{transition:none}}
+.sgs{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.sgt{display:flex;flex-direction:column;gap:2px;min-width:0}.sgt b{font-size:16.5px;font-weight:800}
+.sgm{font-size:13px;color:var(--mut)}.sgm .lnk{font-size:13px;min-height:0;padding:0}
+.sgc .sgr{all:unset;display:flex;flex-direction:column;gap:3px;width:100%;cursor:pointer;padding:2px 0;box-sizing:border-box}
+.sgc .sgr:focus-visible{outline:2px solid var(--ink);outline-offset:2px;border-radius:6px}
+.sg1{display:flex;align-items:baseline;justify-content:space-between;gap:10px;min-width:0}
+.sgnm{font-size:15.5px;font-weight:500;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.sgd{flex:none;font-size:13px;color:var(--mut)}
+.sg2{font-size:13px;color:var(--mut);line-height:1.45}
+.sga{margin-top:12px}
+.bsh{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;justify-content:flex-end}
+.bshb{position:absolute;inset:0;background:rgba(15,23,42,.35);opacity:0;transition:opacity .2s}
+.bshp{position:relative;background:var(--card);border-radius:20px 20px 0 0;padding:10px 18px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;max-height:85vh;overflow:auto;transform:translateY(100%);transition:transform .22s ease}
+.bsh.on .bshb{opacity:1}.bsh.on .bshp{transform:none}
+.bshg{align-self:center;width:40px;height:4px;border-radius:2px;background:var(--line)}
+.bshp .sgnm{font-size:17px;font-weight:800;white-space:normal}
+@media (prefers-reduced-motion:reduce){.bshb,.bshp{transition:none}}
+.bshp>.row{display:flex;justify-content:space-between;align-items:center;min-height:44px}
+
 </style>
 </head>
 <body>
@@ -485,7 +504,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '3c699be'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = 'cfae118'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -1948,43 +1967,96 @@ const GPT_URL = "";
     screenShell(h);
     if (p.suggestions.length) wireSuggest(p);
   }
-  /* 알파 제안(이슈 #52·#75): 지역 묶음 줄 어디를 눌러도 펼쳐진다(오른쪽 ⌄). 펼치면 맨 위 한 줄에 버튼이 하는 일, 거래처 줄마다 묶음 종류별 버튼 하나:
-     카톡 묶음 '안내문 복사' → '복사됨 · 보냄 기록'(누르면 일지로 남고 2주 동안 맨 뒤로) / 방문 묶음 '동선에 추가' → '동선에 추가됨 ✓'(다시 누르면 빼기).
-     거래처 줄은 누르면 거래처 브리핑. 묶음 전체 행동은 아래 작은 링크 한 줄('n곳 모두 동선에 추가' 등). */
-  const SG_HOW = { kakao: '버튼을 누르면 카톡 안내문이 복사됩니다', visit: '버튼을 누르면 오늘 동선에 들어갑니다', noaddr: '알파가 주소를 찾아 넣습니다. 후보가 여럿인 곳만 맞는 주소를 골라 주세요', oneoff: '1회성 판매 채널이 맞으면 \'맞음\'을 눌러 주세요', closed: '폐업·휴업이 맞으면 \'폐업 맞음\'을 눌러 주세요' };
-  // 거래처 정리(이슈 #78): 줄마다 작은 '정리' → 하나 고르면 끝(신경 안 써도 됨은 사유만 고름)
+  /* 알파 제안 · 다시 챙길 곳(이슈 #172 다시 설계): 화면 원칙대로 강조 하나·버튼 반복 없음.
+     묶음 줄 = 이름·곳 수(굵게) + 작은 회색 한 줄 + 얇은 선 펼침 아이콘. 펼치면 거래처 두 줄(이름 ··· n일 전 / 작년 → 올해 · 주로 품목),
+     거래처 줄을 누르면 아래에서 올라오는 시트(안내문 복사·동선에 추가·정리·브리핑). 묶음 행동은 맨 아래 버튼 하나. */
+  const CHEV = '<svg class="chev2" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+  // 거래처 정리(이슈 #78): 하나 고르면 끝(신경 안 써도 됨은 사유만 고름)
   const TG_OPTS = ['다시 가 볼 곳', '신경 안 써도 됨', '지원 필요', '나중에'];
   const TG_REASONS = ['1회성 판매 채널', '폐업', '업종 전환', '다른 곳으로 옮김·통합', '다른 담당이 관리', '기타'];
   function suggestHtml(p) {
-    const must = lsGet(mustKey(), []);
-    const tr = (dec, rs, label) => '<button class="bt bo sgb" data-tr="' + esc(dec) + '"' + (rs ? ' data-rs="' + esc(rs) + '"' : '') + '>' + esc(label) + '</button>';
-    const btn = (s, it) => s.kind === 'kakao' ? '<button class="bt bo sgb" data-cp1="' + esc(it.client) + '">' + IC.chat + '안내문 복사</button>'
-      : s.kind === 'visit' ? '<button class="bt bo sgb' + (must.indexOf(it.client) >= 0 ? ' on' : '') + '" data-must="' + esc(it.client) + '">' + (must.indexOf(it.client) >= 0 ? '동선에 추가됨 ✓' : IC.nav + '동선에 추가') + '</button>'
-        : s.kind === 'oneoff' ? tr('1회성 맞음', '', '맞음') + tr('1회성 아님', '', '아님')
-          : s.kind === 'closed' ? tr('신경 안 써도 됨', '폐업', '폐업 맞음')
-            : '';
     const cands = (it) => it.addrCands && it.addrCands.length ? '<div class="afc"><span class="mu sm">주소 고르기 · 맞는 곳을 누르세요</span>' + it.addrCands.map((a, j) => '<button class="row lk" data-ap="' + j + '"><span>' + esc(a) + '</span></button>').join('') + '</div>'
       : it.addrStatus === '사무실 확인 요청' || it.addrStatus === '못 찾음' ? '<span class="mu sm">알파가 찾지 못해 사무실에 주소 확인을 요청했습니다.</span>' : '';
-    const row = (s) => (it) => {
-      // 거래처 줄(이슈 #118): ① 이름 ··· 버튼 하나 ② 숫자 한 줄(끝에 작은 '정리') ③ 품목·방문 한 줄. 넘치면 말줄임
-      const nums = [it.lastOrder ? '마지막 주문 ' + it.daysAgo + '일 전' : '', '올해 ' + it.thisYearText, '작년 ' + it.lastYearText].filter(Boolean).join(' · ');
-      const more = [it.top, it.lastVisit ? '방문 ' + it.lastVisit : '방문 기록 없음'].filter(Boolean).join(' · ');
-      return '<div class="sgw" data-c="' + esc(it.client) + '"><div class="row lk sgr" data-c="' + esc(it.client) + '"><button class="rrb" data-go="visit" data-arg="' + esc(it.client) + '"><b>' + esc(it.client) + '</b>' +
-        (it.contactedDays !== null && it.contactedDays !== undefined ? ' <span class="tg gn">연락함 ' + (it.contactedDays ? it.contactedDays + '일 전' : '오늘') + '</span>' : '') + '</button>' +
-        '<span class="rowr">' + btn(s, it) + '</span></div>' +
-        '<div class="sgl"><span class="mu ell">' + esc(nums) + '</span>' + (s.kind === 'oneoff' ? '' : '<button class="lnk tgk" data-tg="1">정리</button>') + '</div>' +
-        '<span class="mu ell">' + esc(more) + '</span>' +
-        (it.closedNote ? '<span class="mu redt">' + esc(it.closedNote) + '</span>' : '') + (it.receivableText ? '<span class="mu redt">미수 ' + esc(it.receivableText) + '</span>' : '') + cands(it) + '</div>';
+    const row = (s, i) => (it, j) => {
+      const two = ['작년 ' + (it.lastYearMan || it.lastYearText), '올해 ' + (it.thisYearMan || it.thisYearText)].concat(it.top ? ['주로 ' + it.top] : [], it.lastVisit ? ['최근 방문 ' + it.lastVisit.slice(5)] : []).join(' · ');
+      return '<div class="sgw" data-c="' + esc(it.client) + '"><button class="sgr" data-sh="' + i + ':' + j + '" data-c="' + esc(it.client) + '">' +
+        '<span class="sg1"><span class="sgnm">' + esc(it.client) + '</span>' + (it.daysAgo !== null && it.daysAgo !== undefined ? '<span class="sgd">' + esc(it.daysAgo) + '일 전</span>' : '') + '</span>' +
+        '<span class="sg2">' + esc(two) + (it.contactedDays !== null && it.contactedDays !== undefined ? ' <span class="tg gn">연락함 ' + (it.contactedDays ? it.contactedDays + '일 전' : '오늘') + '</span>' : '') + '</span></button>' +
+        (it.closedNote ? '<span class="mu sm">' + esc(it.closedNote) + '</span>' : '') + (it.receivableText ? '<span class="mu sm redt">미수 ' + esc(it.receivableText) + '</span>' : '') + cands(it) + '</div>';
     };
-    // 여러 곳 카톡 문구 한 번에(이슈 #148): 카톡·방문 묶음 모두. 앞 20곳
-    const kkLink = (s, i) => '<button class="lnk" data-kk="' + i + '">' + Math.min(s.items.length, 20) + '곳 카톡 문구 한 번에</button><div class="kks" id="kk' + i + '" hidden></div>';
-    const act = (s, i) => s.kind === 'kakao' ? kkLink(s, i)
-      : s.kind === 'visit' ? '<button class="lnk" data-rt="' + i + '">' + s.items.length + '곳 모두 동선에 추가</button>' + kkLink(s, i)
-        : s.kind === 'noaddr' ? '<span class="mu sm">알파가 찾은 주소에는 \'알파에서 주소 확인함. 사무실과 다를 수 있음\'이 붙습니다.</span>' : '';
-    // 제목은 빨강 없이 기본 카드(이슈 #118: 빨강은 급한 경고에만). 묶음 머리 = 이름·곳 수 / 권하는 방법, 앞 거래처 이름은 접혀 있을 때만
-    return '<div class="cd sgc">' + cardLabel('알파 제안 · 다시 챙길 곳 ' + (p.neglectedOpen !== undefined ? p.neglectedOpen : p.neglected) + '곳') + p.suggestions.map((s, i) => '<details class="sg"><summary class="row"><span><b>' + esc(s.region) + ' ' + s.count + '곳</b><br><span class="mu">권하는 방법: ' + esc(s.suggest) + '</span><br><span class="mu ell sgn">' + esc(s.clients.join(', ')) + '</span></span><span class="chv" aria-hidden="true"></span></summary>' +
-      (s.items ? (SG_HOW[s.kind] ? '<span class="mu sm sgh">' + esc(SG_HOW[s.kind]) + '</span>' : '') + '<span class="mu sm">' + esc(s.why) + '</span><div class="list">' + s.items.map(row(s)).join('') + '</div>' + act(s, i) : '') + '</details>').join('') +
-      '<span class="mu sm">지역을 누르면 거래처와 바로 할 일을 봅니다. \'정리\'로 답하면 진짜 다시 돌볼 곳만 남습니다' + (p.triaged ? '(정리한 곳 ' + p.triaged + '곳 숨김)' : '') + '.</span></div>';
+    // 묶음 맨 아래 버튼 하나: 카톡 묶음 = 여러 곳 안내문 한 번에(이슈 #148), 방문 묶음 = 모두 동선에
+    const act = (s, i) => s.kind === 'kakao' ? '<button class="bt bo wide sga" data-kk="' + i + '">' + IC.chat + Math.min(s.items.length, 20) + '곳 카톡 안내문 만들기</button><div class="kks" id="kk' + i + '" hidden></div>'
+      : s.kind === 'visit' ? '<button class="bt bo wide sga" data-rt="' + i + '">' + IC.nav + s.items.length + '곳 동선에 넣기</button>' : '';
+    const line = (s) => esc(s.line || s.suggest) + (s.pick ? ' · <span class="lnk" role="button" tabindex="0" data-pick="1">' + s.pick + '곳 골라 주세요</span>' : '');
+    return '<div class="cd sgc">' + cardLabel('알파 제안 · 다시 챙길 곳 ' + (p.neglectedOpen !== undefined ? p.neglectedOpen : p.neglected) + '곳') + p.suggestions.map((s, i) => '<details class="sg"><summary class="sgs"><span class="sgt"><b>' + esc(s.region) + ' · ' + s.count + '곳</b><span class="sgm">' + line(s) + '</span></span>' + CHEV + '</summary>' +
+      (s.items ? '<div class="list">' + s.items.map(row(s, i)).join('') + '</div>' + act(s, i) : '') + '</details>').join('') +
+      (p.triaged ? '<span class="mu sm">정리한 곳 ' + p.triaged + '곳은 숨겼습니다.</span>' : '') + '</div>';
+  }
+  /* 거래처 시트(이슈 #172): 줄을 누르면 아래에서 올라온다. 안내문 미리보기·복사(카톡 묶음) / 동선에 추가 / 정리(사유) / 브리핑 */
+  function suggestSheet(s, it, w) {
+    const old = $('#sgSheet');
+    if (old) old.remove();
+    const must = lsGet(mustKey(), []);
+    const inRoute = must.indexOf(it.client) >= 0;
+    const kindBtns = s.kind === 'oneoff' ? '<button class="bt bo" data-tr="1회성 맞음">1회성 맞음</button><button class="bt bo" data-tr="1회성 아님">아님</button>'
+      : s.kind === 'closed' ? '<button class="bt bo" data-tr="신경 안 써도 됨" data-rs="폐업">폐업 맞음</button>' : '';
+    const ov = document.createElement('div');
+    ov.id = 'sgSheet';
+    ov.className = 'bsh';
+    ov.innerHTML = '<div class="bshb" data-x="1"></div><div class="bshp" role="dialog" aria-modal="true" aria-label="' + esc(it.client) + '"><i class="bshg" aria-hidden="true"></i>' +
+      '<div class="sg1"><b class="sgnm">' + esc(it.client) + '</b>' + (it.daysAgo !== null && it.daysAgo !== undefined ? '<span class="sgd">마지막 주문 ' + esc(it.daysAgo) + '일 전</span>' : '') + '</div>' +
+      (it.kakaoText ? '<div class="kt"><div class="kb">' + esc(it.kakaoText).replace(/\n/g, '<br>') + '</div></div><button class="bt red wide" id="shCopy">' + IC.chat + '안내문 복사</button>' : '') +
+      '<div class="btns2">' + (kindBtns || '<button class="bt ' + (it.kakaoText ? 'bo' : 'red') + '" id="shRoute">' + (inRoute ? '동선에서 빼기' : IC.nav + '동선에 추가') + '</button>') + '<button class="bt bo" id="shTg">정리</button></div>' +
+      '<div class="trg" hidden><div class="btns">' + TG_OPTS.map((o) => '<button class="chip" data-o="' + esc(o) + '">' + esc(o) + '</button>').join('') + '</div>' +
+      '<div class="btns trs" hidden>' + TG_REASONS.map((o) => '<button class="chip" data-r="' + esc(o) + '">' + esc(o) + '</button>').join('') + '</div>' +
+      '<input class="trm" placeholder="메모(선택)" maxlength="200" aria-label="메모"></div>' +
+      '<button class="row lk" data-go="visit" data-arg="' + esc(it.client) + '"><span>거래처 브리핑 열기</span><span class="mu">›</span></button>' +
+      '<button class="bt bo wide" data-x="1">닫기</button></div>';
+    document.body.appendChild(ov);
+    const close = () => { ov.remove(); document.removeEventListener('keydown', esc1); };
+    const esc1 = (e) => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', esc1);
+    $$('[data-x]', ov).forEach((x) => { x.onclick = close; });
+    $$('[data-go]', ov).forEach((x) => { x.onclick = () => { close(); go(x.dataset.go, x.dataset.arg); }; });
+    requestAnimationFrame(() => ov.classList.add('on'));
+    const cp = $('#shCopy', ov);
+    if (cp) {
+      cp.onclick = async () => {
+        if (cp.dataset.done) { await sentLog(it.client, cp, '보냈으면 눌러 기록'); return; }
+        try { await navigator.clipboard.writeText(it.kakaoText); } catch { toast('복사가 막혀 있습니다. 안내문을 길게 눌러 복사하세요.'); return; }
+        cp.dataset.done = '1';
+        cp.className = 'bt bo wide';
+        cp.textContent = '보냈으면 눌러 기록';
+        toast(shortName(it.client) + ' 안내문을 복사했습니다. 카톡에 붙여 넣으세요.');
+        contactLog(it.client, '복사');
+      };
+    }
+    const rt = $('#shRoute', ov);
+    if (rt) {
+      rt.onclick = () => {
+        const list = lsGet(mustKey(), []);
+        const k = list.indexOf(it.client);
+        if (k >= 0) { list.splice(k, 1); toast(shortName(it.client) + ': 오늘 동선에서 뺐습니다.'); } else {
+          if (list.length >= 15) { toast('꼭 갈 곳은 15곳까지 고를 수 있습니다.'); return; }
+          list.push(it.client);
+          toast(shortName(it.client) + ': 오늘 동선에 넣었습니다(동선 탭).');
+        }
+        lsSet(mustKey(), list);
+        S.must = list;
+        close();
+      };
+    }
+    const pn = $('.trg', ov);
+    $('#shTg', ov).onclick = () => { pn.hidden = !pn.hidden; };
+    const save = (d, r) => { close(); triageSave(w, d, r, $('.trm', pn).value.trim()); };
+    $$('[data-o]', pn).forEach((o) => {
+      o.onclick = () => {
+        if (o.dataset.o === '신경 안 써도 됨') { $('.trs', pn).hidden = false; o.classList.add('on'); return; }
+        save(o.dataset.o, '');
+      };
+    });
+    $$('[data-r]', pn).forEach((o) => { o.onclick = () => save('신경 안 써도 됨', o.dataset.r); });
+    $$('[data-tr]', ov).forEach((b) => { b.onclick = () => { close(); triageSave(w, b.dataset.tr, b.dataset.rs || ''); }; });
   }
   // 정리 저장: 줄을 감추고 알림. 다시 가 볼 곳은 화면을 다시 그려 맨 앞 묶음으로
   async function triageSave(w, decision, reason, memo) {
@@ -1996,27 +2068,6 @@ const GPT_URL = "";
     w.hidden = true;
   }
   function wireTriage(box) {
-    $$('[data-tg]', box).forEach((b) => {
-      b.onclick = () => {
-        const w = b.closest('.sgw');
-        let pn = $('.trg', w);
-        if (pn) { pn.hidden = !pn.hidden; return; }
-        pn = document.createElement('div');
-        pn.className = 'trg';
-        pn.innerHTML = '<div class="btns">' + TG_OPTS.map((o) => '<button class="chip" data-o="' + esc(o) + '">' + esc(o) + '</button>').join('') + '</div>' +
-          '<div class="btns trs" hidden>' + TG_REASONS.map((o) => '<button class="chip" data-r="' + esc(o) + '">' + esc(o) + '</button>').join('') + '</div>' +
-          '<input class="trm" placeholder="메모(선택)" maxlength="200" aria-label="메모">';
-        w.appendChild(pn);
-        $$('[data-o]', pn).forEach((o) => {
-          o.onclick = () => {
-            if (o.dataset.o === '신경 안 써도 됨') { $('.trs', pn).hidden = false; o.classList.add('on'); return; }
-            triageSave(w, o.dataset.o, '', $('.trm', pn).value.trim());
-          };
-        });
-        $$('[data-r]', pn).forEach((o) => { o.onclick = () => triageSave(w, '신경 안 써도 됨', o.dataset.r, $('.trm', pn).value.trim()); });
-      };
-    });
-    $$('[data-tr]', box).forEach((b) => { b.onclick = () => triageSave(b.closest('.sgw'), b.dataset.tr, b.dataset.rs || ''); });
     // 주소 찾기(이슈 #78): 하나면 바로 넣고, 여럿이면 후보를 보여 고르게, 없으면 사무실 확인 요청
     const wireAp = (w) => {
       $$('[data-ap]', w).forEach((a) => {
@@ -2077,39 +2128,26 @@ const GPT_URL = "";
   function wireSuggest(p) {
     const box = scr();
     wireTriage(box);
-    const item = (name) => { for (const s of p.suggestions) for (const it of s.items || []) if (it.client === name) return it; return null; };
-    $$('[data-must]', box).forEach((b) => {
+    // 거래처 줄 → 아래에서 올라오는 시트(이슈 #172)
+    $$('[data-sh]', box).forEach((b) => {
       b.onclick = () => {
-        const name = b.dataset.must;
-        const list = lsGet(mustKey(), []);
-        const k = list.indexOf(name);
-        if (k >= 0) {
-          list.splice(k, 1);
-          b.classList.remove('on');
-          b.innerHTML = IC.nav + '동선에 추가';
-          toast(shortName(name) + ': 오늘 동선에서 뺐습니다.');
-        } else {
-          if (list.length >= 15) { toast('꼭 갈 곳은 15곳까지 고를 수 있습니다.'); return; }
-          list.push(name);
-          b.classList.add('on');
-          b.textContent = '동선에 추가됨 ✓';
-          toast(shortName(name) + ': 오늘 동선에 넣었습니다(동선 탭).');
-        }
-        lsSet(mustKey(), list);
-        S.must = list;
+        const ij = b.dataset.sh.split(':');
+        const sg = p.suggestions[+ij[0]];
+        suggestSheet(sg, sg.items[+ij[1]], b.closest('.sgw'));
       };
     });
-    $$('[data-cp1]', box).forEach((b) => {
-      b.onclick = async () => {
-        const name = b.dataset.cp1;
-        if (b.dataset.done) return sentLog(name, b, '복사됨 · 보냄 기록');
-        const it = item(name);
-        try { await navigator.clipboard.writeText((it && it.kakaoText) || ''); } catch { toast('복사가 막혀 있습니다. 아래 \'안내문 모두 보기\'에서 길게 눌러 복사하세요.'); return; }
-        b.dataset.done = '1';
-        b.textContent = '복사됨 · 보냄 기록';
-        toast(shortName(name) + ' 안내문을 복사했습니다. 카톡에 붙여 넣으세요.');
-        contactLog(name, '복사');
+    // 주소 묶음 'n곳 골라 주세요': 펼치고 첫 고르기 자리로
+    $$('[data-pick]', box).forEach((b) => {
+      const go1 = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const d = b.closest('details');
+        d.open = true;
+        const f = $('.afc', d);
+        if (f) f.scrollIntoView({ block: 'center' });
       };
+      b.onclick = go1;
+      b.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') go1(e); };
     });
     $$('[data-rt]', box).forEach((b) => {
       b.onclick = () => {
@@ -2181,7 +2219,7 @@ const GPT_URL = "";
         row('id="repsReload"', IC.grid, '사원 정보 다시 읽기', '영업사원 시트(팀·역할·사용)를 고친 뒤 바로 반영') + '</div>' +
         (dp.length ? '<p class="mu">' + esc('기본 PIN(000000) 사용 ' + dp.length + '명: ' + dp.slice(0, 8).join(', ') + (dp.length > 8 ? ' 외' : '')) + '</p>' : '') +
         (admin.length ? '<div class="btns2">' + admin.map((a) => '<button class="bt bo" data-go="' + esc(a[0]) + '">' + esc(a[1]) + '</button>').join('') + '</div>' : '');
-      h += S.viewAs ? '<details class="cd mgm" id="mgrMore"><summary class="row"><b>관리 메뉴</b><span class="mu" aria-hidden="true">⌄</span></summary>' + body + '</details>'
+      h += S.viewAs ? '<details class="cd mgm" id="mgrMore"><summary class="row"><b>관리 메뉴</b>' + CHEV + '</summary>' + body + '</details>'
         : '<div class="cd" id="mgrMore">' + cardLabel('관리(본부장·관리자)') + body + '</div>';
     }
     // 알파 이용 안내(이슈 #149): 맨 아래 한 줄, 눌러서 언제든 다시 본다
@@ -2744,7 +2782,7 @@ const GPT_URL = "";
       '<span class="mu sm"><i class="lg sf"></i>' + esc(L.field) + ' <i class="lg sa"></i>' + esc(L.alpha) + ' <i class="lg su"></i>' + esc(L.unknown) + '</span></div>';
     h += '<div class="cd">' + cardLabel('주별') + rows(d.weeks.map((w) => Object.assign({}, w, { week: w.week + ' 주' })), 'week') + '</div>';
     if (d.divisions.length) h += '<div class="cd">' + cardLabel('본부별') + rows(d.divisions, 'division') + '</div>';
-    if (d.reps.length) h += '<details class="cd"><summary class="row"><b>사원별(이름 순서)</b><span class="mu" aria-hidden="true">⌄</span></summary>' + rows(d.reps, 'rep') + '</details>';
+    if (d.reps.length) h += '<details class="cd"><summary class="row"><b>사원별(이름 순서)</b>' + CHEV + '</summary>' + rows(d.reps, 'rep') + '</details>';
     h += '<p class="mu">' + esc(d.rule) + '</p>';
     screenShell(h);
   }
