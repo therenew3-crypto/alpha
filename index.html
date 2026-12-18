@@ -561,7 +561,15 @@ const GPT_URL = "";
     const slow = (miss) => slowCall(op, Object.assign({}, params, { _f: tag + ' ' + miss }));
     if (!(typeof API_URL === 'string' && API_URL)) return slow('서버주소 없음');
     if (!params.token || params.pin) return slow('PIN 로그인');
+    if (params._fresh) return slow('낡은 사본 뒤 새로 계산'); // 이슈 #157
     return fastCall(op, params).then((r) => (r.ok ? r : slow('놓침:' + r.why)));
+  }
+  // 낡은 사본(이슈 #157): 서버가 계산 시각(stale)을 붙여 준 사본은 화면이 '○분 전 자료'로 먼저 보이고 새로 계산을 부탁한다.
+  // 표시는 저장하지 않게(JSON에 안 나오게) 숨은 속성으로 붙인다. 로그인 응답의 홈(home)에도 같이
+  function markStale(r) {
+    const mark = (o) => { if (o && typeof o === 'object' && !o.__stale) Object.defineProperty(o, '__stale', { value: Number(r.stale) }); };
+    if (r.stale) { mark(r.data); mark(r.data.home); }
+    return r;
   }
   function fastCall(op, params) {
     const ctl = typeof AbortController === 'function' ? new AbortController() : null;
@@ -569,7 +577,7 @@ const GPT_URL = "";
     return fetch(API_URL + '/app/q?op=' + encodeURIComponent(op), {
       method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(params), signal: ctl ? ctl.signal : undefined,
     }).then((r) => r.json())
-      .then((r) => (r && r.ok && r.data ? r : { ok: false, why: (r && r.why) || '답 형식' }))
+      .then((r) => (r && r.ok && r.data ? markStale(r) : { ok: false, why: (r && r.why) || '답 형식' }))
       .catch((e) => ({ ok: false, why: e && e.name === 'AbortError' ? '2.5초 넘김' : '연결 실패' }))
       .finally(() => clearTimeout(t));
   }
@@ -710,8 +718,16 @@ const GPT_URL = "";
     const old = lsGet(lastKey(op, input), null);
     const has = !!(old && old.at && old.data);
     if (has) { paint(old.data); staleNote(esc(agoText(old.at)) + ' 자료 · 새로 불러오는 중' + WAVE); }
-    const d = await (fresh ? fresh() : safe(op, input));
+    let d = await (fresh ? fresh() : safe(op, input));
     if (my !== paintSeq) return; // 그사이 다른 화면으로 옮김
+    // 빠른 서버가 낡은 사본(계산 시각 __stale)을 주면 먼저 보이고, 앱스 스크립트에 새로 계산을 맡긴다(이슈 #157). 기기 저장본이 더 오래됐어도 서버 사본 시각으로 표시
+    if (d && d.__stale) {
+      const a0 = document.activeElement;
+      if (!(has && a0 && scr().contains(a0) && /^(INPUT|TEXTAREA|SELECT)$/.test(a0.tagName) && a0.value)) paint(d);
+      staleNote(esc(agoText(d.__stale)) + ' 자료 · 새로 불러오는 중' + WAVE);
+      d = await safe(op, Object.assign({}, input, { _fresh: 1 }));
+      if (my !== paintSeq) return;
+    }
     if (d.__error && has) { staleNote(esc(agoText(old.at)) + ' 자료 · 새 자료를 받지 못했습니다(' + esc(d.__error) + ')'); return; }
     if (!d.__error) lastPut(op, input, d);
     if (has && JSON.stringify(old.data) === JSON.stringify(d)) { staleDone(); return; }
