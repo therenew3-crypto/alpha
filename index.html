@@ -434,6 +434,7 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .lg { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: middle; margin: 0 3px 0 6px; }
 .sprow { display: flex; flex-direction: column; padding: 6px 0; border-bottom: 1px solid var(--line, #eee); }
 .sprow:last-child { border-bottom: 0; }
+.mu.ver{font-size:12px;text-align:center;margin:14px 0 4px}
 
 </style>
 </head>
@@ -482,7 +483,8 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [] };
+  const APP_VER = '8e08b12'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
   const pad = (n) => String(n).padStart(2, '0');
@@ -2158,6 +2160,7 @@ const GPT_URL = "";
     h += '<button class="lnk" data-go="notice">알파 이용 안내 ›</button>';
     // 로그아웃은 머리줄이 아니라 여기 맨 아래(이슈 #62). 검증판처럼 로그아웃이 없는 화면에서는 보이지 않는다
     if (typeof S.logout === 'function') h += '<button class="bt bo wide" id="moreOut">로그아웃</button>';
+    if (S.ver) h += '<p class="mu ver">버전 ' + esc(S.ver) + '</p>'; // 이슈 #158: 휴대폰 화면이 새 배포인지 확인용, 작게
     screenShell(h);
     const out = $('#moreOut');
     if (out) out.onclick = () => S.logout();
@@ -2732,7 +2735,9 @@ const GPT_URL = "";
     const navTab = $('#nav button[data-tab="' + t + '"]') ? t : SUB[t] || t;
     $$('#nav button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === navTab)));
     if (!fromBack) histPush();
+    if (verWait && verReload(verWait, true)) return; // 새 버전이 있는데 입력 중이라 미뤘으면 화면을 옮길 때 새로 불러온다(이슈 #158)
     if (SCREENS[t]) SCREENS[t]();
+    verCheck();
   }
 
   /* 뒤로 가기: 화면을 옮길 때마다 기록해 휴대폰 뒤로 버튼이 이전 화면으로 가게 하고, 첫 화면에서는 '두 번 누르면 종료'(이슈 #93) */
@@ -3061,6 +3066,39 @@ const GPT_URL = "";
   }
   const MIC_ICON = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
   const MIC_STOP = '<svg width="24" height="24" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="#fff"/></svg>';
+
+  /*
+   * 새 배포 자동 반영(이슈 #158): 휴대폰에서 앱을 띄워 둔 채 쓰면 화면 코드가 예전 것 그대로라 새 배포가 들어가지 않았다.
+   * 앱이 다시 앞으로 나오거나 화면을 옮길 때 바깥 주소의 version.txt(배포된 화면 코드의 지문)를 보고, 다르면 보던 화면 그대로(#74) 조용히 새로 불러온다.
+   * 입력 중인 칸이 있으면 다음 화면 이동 때. 같은 버전으로는 10분에 한 번만 다시 불러온다(배포 직후 CDN이 예전 파일을 줘도 되풀이하지 않게).
+   * 구글 주소(앱스 스크립트 웹앱)는 서버와 화면이 함께 배포돼 따로 할 일이 없다.
+   */
+  let verAt = 0;
+  let verWait = '';
+  function typing() {
+    const a = document.activeElement;
+    if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return true;
+    return $$('#main textarea').some((e) => e.value.trim());
+  }
+  function verReload(remote, moving) {
+    if (!S.ver || !remote || remote === S.ver || !(typeof EXEC_URL === 'string' && EXEC_URL)) return false;
+    if (!moving && typing()) { verWait = remote; return false; }
+    let tried = [];
+    try { tried = String(sessionStorage.getItem('alphaVerTry') || '').split('|'); } catch { return false; }
+    if (tried[0] === remote && Date.now() - Number(tried[1] || 0) < 600000) { verWait = ''; return false; }
+    try { sessionStorage.setItem('alphaVerTry', remote + '|' + Date.now()); } catch { return false; } // 기록을 못 남기면 되풀이를 막을 수 없어 다시 불러오지 않는다
+    location.replace(location.pathname + '?v=' + encodeURIComponent(remote) + location.hash);
+    return true;
+  }
+  function verCheck() {
+    if (!S.ver || !(typeof EXEC_URL === 'string' && EXEC_URL) || Date.now() - verAt < 60000) return;
+    verAt = Date.now();
+    fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })
+      .then((r) => (r.ok ? r.text() : ''))
+      .then((t) => { t = t.trim(); if (/^\w{7}$/.test(t)) verReload(t, false); })
+      .catch(() => { /* 연결이 없으면 다음에 */ });
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !$('#main').hidden) { verAt = 0; verCheck(); } });
 
   /* 바깥 주소(웹 페이지)에서만: 휴대폰 홈 화면에 앱처럼 설치 */
   function setupInstall() {
