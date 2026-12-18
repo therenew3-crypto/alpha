@@ -881,7 +881,8 @@ const GPT_URL = "";
   const ord = (o) => (o.count ? o.count + '건 ' + o.amountText : '0건');
   const salesOfTab = (x, tab) => (x && x.sales ? x.sales[tab] : null);
   const cmpText = (sp) => (sp ? '작년 같은 기간 ' + pctText(sp.lyPct) + ' · ' + sp.prevLabel + ' ' + pctText(sp.prevPct) : '');
-  const actText = (p) => '다녀온 곳 ' + p.visits + '곳 · 일지 ' + p.journals + '건 · 주문 요청 ' + (typeof p.orders === 'number' ? p.orders + '건 ' + p.orderAmountText : ord(p.orders));
+  const actText = (p) => '다녀온 곳 ' + p.visits + '곳 · 일지 ' + p.journals + '건 · 주문 요청 ' + (typeof p.orders === 'number' ? p.orders + '건 ' + p.orderAmountText : ord(p.orders)) +
+    (p.contacts !== undefined ? ' · 알파로 보낸 연락 ' + p.contacts + '건' : ''); // 이슈 #148
   const BOARD_TAB = {
     today: { sort: (r) => (salesOfTab(r, 'today') || {}).amount || 0 },
     week: { sort: (r) => (salesOfTab(r, 'week') || {}).amount || 0 },
@@ -1929,8 +1930,10 @@ const GPT_URL = "";
         '<span class="mu ell">' + esc(more) + '</span>' +
         (it.closedNote ? '<span class="mu redt">' + esc(it.closedNote) + '</span>' : '') + (it.receivableText ? '<span class="mu redt">미수 ' + esc(it.receivableText) + '</span>' : '') + cands(it) + '</div>';
     };
-    const act = (s, i) => s.kind === 'kakao' ? '<button class="lnk" data-kk="' + i + '">' + s.items.length + '곳 안내문 모두 보기</button><div class="kks" id="kk' + i + '" hidden></div>'
-      : s.kind === 'visit' ? '<button class="lnk" data-rt="' + i + '">' + s.items.length + '곳 모두 동선에 추가</button>'
+    // 여러 곳 카톡 문구 한 번에(이슈 #148): 카톡·방문 묶음 모두. 앞 20곳
+    const kkLink = (s, i) => '<button class="lnk" data-kk="' + i + '">' + Math.min(s.items.length, 20) + '곳 카톡 문구 한 번에</button><div class="kks" id="kk' + i + '" hidden></div>';
+    const act = (s, i) => s.kind === 'kakao' ? kkLink(s, i)
+      : s.kind === 'visit' ? '<button class="lnk" data-rt="' + i + '">' + s.items.length + '곳 모두 동선에 추가</button>' + kkLink(s, i)
         : s.kind === 'noaddr' ? '<span class="mu sm">알파가 찾은 주소에는 \'알파에서 주소 확인함. 사무실과 다를 수 있음\'이 붙습니다.</span>' : '';
     // 제목은 빨강 없이 기본 카드(이슈 #118: 빨강은 급한 경고에만). 묶음 머리 = 이름·곳 수 / 권하는 방법, 앞 거래처 이름은 접혀 있을 때만
     return '<div class="cd sgc">' + cardLabel('알파 제안 · 다시 챙길 곳 ' + (p.neglectedOpen !== undefined ? p.neglectedOpen : p.neglected) + '곳') + p.suggestions.map((s, i) => '<details class="sg"><summary class="row"><span><b>' + esc(s.region) + ' ' + s.count + '곳</b><br><span class="mu">권하는 방법: ' + esc(s.suggest) + '</span><br><span class="mu ell sgn">' + esc(s.clients.join(', ')) + '</span></span><span class="chv" aria-hidden="true"></span></summary>' +
@@ -2020,6 +2023,11 @@ const GPT_URL = "";
       toast('기록하지 못했습니다. 다시 눌러 주세요. ' + e.message.replace(/^[A-Z_]+: /, ''));
     }
   }
+  // 알파로 보낸 연락(이슈 #148): 복사·보냄을 남긴다. 보는 중(다른 사원 화면)에는 남기지 않는다. 실패해도 화면은 그대로
+  function contactLog(client, how) {
+    if (isMgr() && S.viewAs) return;
+    safe('contact_log', { clients: client, how: how });
+  }
   function wireSuggest(p) {
     const box = scr();
     wireTriage(box);
@@ -2054,6 +2062,7 @@ const GPT_URL = "";
         b.dataset.done = '1';
         b.textContent = '복사됨 · 보냄 기록';
         toast(shortName(name) + ' 안내문을 복사했습니다. 카톡에 붙여 넣으세요.');
+        contactLog(name, '복사');
       };
     });
     $$('[data-rt]', box).forEach((b) => {
@@ -2067,21 +2076,27 @@ const GPT_URL = "";
       };
     });
     $$('[data-kk]', box).forEach((b) => {
-      b.onclick = () => {
+      b.onclick = async () => {
         const s = p.suggestions[+b.dataset.kk];
         const out = $('#kk' + b.dataset.kk);
+        b.disabled = true;
+        const r = await safe('kakao_batch', { clients: s.items.slice(0, 20).map((it) => it.client).join('|') });
+        b.disabled = false;
+        if (r.__error) return toast(r.__error);
         b.hidden = true;
         out.hidden = false;
+        const items = r.items;
         out.innerHTML = viewingLine() +
-          s.items.map((it, j) => '<div class="kkc"><b>' + esc(it.client) + '</b><div class="kt"><div class="kb">' + esc(it.kakaoText || '').replace(/\n/g, '<br>') + '</div></div>' +
-            '<div class="btns2"><button class="bt bo" data-cp="' + j + '">복사</button><button class="bt bo" data-sent="' + j + '"' + (isMgr() && S.viewAs ? ' disabled' : '') + '>보냄</button></div></div>').join('') +
-          '<span class="mu sm">가격·혜택은 약속하지 않는 안내문입니다. 보낸 뒤 \'보냄\'을 누르면 연락 기록으로 남고 2주 동안 제안 맨 뒤로 갑니다.</span>';
+          items.map((it, j) => '<div class="kkc"><b>' + esc(it.client) + '</b>' + (it.text ? '<div class="kt"><div class="kb">' + esc(it.text).replace(/\n/g, '<br>') + '</div></div>' +
+            '<div class="btns2"><button class="bt bo" data-cp="' + j + '">복사</button><button class="bt bo" data-sent="' + j + '"' + (isMgr() && S.viewAs ? ' disabled' : '') + '>보냄</button></div>' : '<span class="mu">' + esc(it.reason) + '</span>') + '</div>').join('') +
+          '<span class="mu sm">' + esc(r.note + ' 보낸 뒤 \'보냄\'을 누르면 연락 기록으로 남고 2주 동안 제안 맨 뒤로 갑니다.') + '</span>';
         $$('[data-cp]', out).forEach((c) => {
           c.onclick = async () => {
-            try { await navigator.clipboard.writeText(s.items[+c.dataset.cp].kakaoText); toast('복사했습니다. 카톡에 붙여 넣으세요.'); } catch { toast('복사가 막혀 있습니다. 안내문을 길게 눌러 복사하세요.'); }
+            try { await navigator.clipboard.writeText(items[+c.dataset.cp].text); toast('복사했습니다. 카톡에 붙여 넣으세요.'); } catch { toast('복사가 막혀 있습니다. 안내문을 길게 눌러 복사하세요.'); return; }
+            contactLog(items[+c.dataset.cp].client, '복사');
           };
         });
-        $$('[data-sent]', out).forEach((c) => { c.onclick = () => sentLog(s.items[+c.dataset.sent].client, c, '보냄'); });
+        $$('[data-sent]', out).forEach((c) => { c.onclick = () => { contactLog(items[+c.dataset.sent].client, '보냄'); sentLog(items[+c.dataset.sent].client, c, '보냄'); }; });
       };
     });
   }
