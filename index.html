@@ -264,6 +264,8 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .tl .st.gone{opacity:.45}.tl .st.gone b{text-decoration:line-through}
 @media (prefers-reduced-motion:reduce){.parkbox .chev{transition:none}}
 .warnbox .acts{display:flex;flex-wrap:wrap;gap:6px}
+.farbox{display:flex;flex-direction:column;gap:6px}.farbox .acts{display:flex;flex-wrap:wrap;gap:6px}
+#mOut.old>.cd{opacity:.5}#mStale{display:block;margin:0 2px 6px}
 /* 불러오는 동안: 회색 자리 표시가 왼쪽에서 오른쪽으로 반짝인다 */
 .sk-wrap{display:flex;flex-direction:column;gap:12px}
 .sk{display:block;border-radius:var(--r-md);background:linear-gradient(90deg,var(--bg2) 25%,light-dark(#F7F8FA,#26304A) 50%,var(--bg2) 75%);background-size:300% 100%;animation:shim 1.2s ease-in-out infinite}
@@ -483,7 +485,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '908e870'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '3c699be'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -1179,7 +1181,7 @@ const GPT_URL = "";
     b.route.concat(b.alerts || []).forEach((r) => { if (r.client && r.known !== false && pool.indexOf(r.client) < 0) pool.push(r.client); }); // 거래처로 맞춘 것만(이슈 #162)
     const recent = b.recentRoutes || [];
     let h = '<b class="hd">오늘 동선</b>';
-    // 최근 다닌 동선(방문 기록 순서): 누르면 그 곳들이 꼭 갈 곳에 순서대로 들어간다(계산은 '다시 조회'를 눌러서)
+    // 최근 다닌 동선(방문 기록 순서): 누르면 그 곳들이 꼭 갈 곳에 순서대로 들어간다(계산은 동선 짜기를 눌러서)
     if (recent.length) {
       h += '<div class="cd">' + cardLabel('최근 다닌 동선') + '<div class="list">' + recent.map((r, i) => '<div class="row lk rr"><button class="rrb" data-rr="' + i + '"><b class="mono">' + esc(r.label) + '</b><br><span>' +
         esc(r.stops.map((x) => (x.fromOffice ? '(사무실) ' : '') + shortName(x.client)).join(' → ')) + '</span></button>' + (r.stops.length >= 2 ? '<span class="rowr"><button class="bt sm bo" data-rck="' + i + '">점검</button></span>' : '') + '</div><span class="mu" id="rck' + i + '" hidden></span>').join('') +
@@ -1312,15 +1314,19 @@ const GPT_URL = "";
   const looksAddr = (x) => /\d/.test(x) && /(로|길|동|읍|면|리|가)\s*\d/.test(x);
   const isHomeName = (v) => !!(S.home && nkey(v) === nkey(S.home.name));
   const startParam = (v) => { const a = addrMap()[v]; return v && !isHomeName(v) && a && a !== v ? v + '::' + a : v; };
-  // 동선이 이미 나온 뒤 목록·출발지를 바꾸면: 바로 다시 계산하지 않고 '다시 조회'를 누르게 한다(계산이 오래 걸리므로)
+  // 동선이 이미 나온 뒤 목록·출발지를 손으로 바꾸면(이슈 #173): 위 주 버튼 하나가 '바뀐 목록으로 다시 짜기'로 바뀌고, 아래 결과는 흐리게 + '바꾸기 전 결과' 한 줄
   function routeStale() {
     const out = $('#mOut');
     if (!out || !$('.tl', out)) return;
-    $('#mGo').innerHTML = IC.nav + '다시 조회';
-    if (!$('#mStale')) {
-      out.insertAdjacentHTML('afterbegin', '<div class="note warnbox" id="mStale" role="status"><b>목록이 바뀌었습니다</b><span>아래 순서·도착 시각은 바꾸기 전 기준입니다. 다 고친 뒤 다시 조회를 눌러 주세요.</span><button class="bt red" id="mReplan">' + IC.nav + '다시 조회</button></div>');
-      $('#mReplan').onclick = () => planRoute();
-    }
+    $('#mGo').innerHTML = IC.nav + '바뀐 목록으로 다시 짜기';
+    out.classList.add('old');
+    if (!$('#mStale')) out.insertAdjacentHTML('afterbegin', '<span class="mu sm" id="mStale" role="status">바꾸기 전 결과</span>');
+  }
+  // 계산 중 화면이 보이게(이슈 #173): 결과 자리를 화면 가운데로. 움직임 줄이기 설정이면 바로 이동
+  function showOut(out) {
+    if (!out || !out.scrollIntoView) return;
+    const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    out.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'center' });
   }
   function startPicker(pool) {
     const inp = $('#mStart');
@@ -1475,11 +1481,13 @@ const GPT_URL = "";
     lsSet('alphaBack', back);
     $('#mGo').innerHTML = IC.nav + '이 곳들로 동선 짜기';
     $('#mGo').disabled = true;
+    out.classList.remove('old');
     const stopAnim = routeSearching(out, S.must.length);
+    showOut(out);
     const r = await safe('visit_list', { must: mustParam(), start: startParam(start), back: start ? String(back) : 'false' });
     stopAnim();
     $('#mGo').disabled = false;
-    if (r.__error) { out.innerHTML = errCard(r.__error); return; }
+    if (r.__error) { out.innerHTML = errCard(r.__error); return r; }
     const km = (v) => (v === null || v === undefined ? '' : (Math.round(v * 10) / 10) + 'km');
     const hm = (m) => (m >= 60 ? Math.floor(m / 60) + '시간 ' + (m % 60 ? (m % 60) + '분' : '') : m + '분').trim();
     // TMAP이 구간 운전 시간을 0으로 줄 때: 도착 시각 차이에서 머무는 시간을 빼서 채운다(출발지에서는 머무는 시간 없음)
@@ -1502,8 +1510,9 @@ const GPT_URL = "";
     if (!r.stops.length || r.stops[0].client !== r.start) o += '<div class="st home"><span class="dot">' + IC.pin + '</span><div class="body"><b>' + esc(r.start) + '</b><span class="leg">출발' + (r.startAt ? ' ' + esc(r.startAt) : '') + '</span></div></div>';
     const far = r.stops.filter((x) => x.notToday);
     if (far.length) {
-      o += '<div class="note warnbox"><b>오늘 동선에 추천 안함 ' + far.length + '곳</b><span>' + esc(far.map((x) => x.client).join(', ')) + ' — 빼면 약 ' +
-        esc(km(far.reduce((s2, x) => s2 + x.extraKm, 0))) + ' 줄어듭니다.</span><div class="acts"><button class="bt sm red" data-dropfar="1">추천 안 하는 곳 모두 빼기</button></div></div>';
+      // 경고가 아니라 제안이므로 기본 카드·작은 글씨(이슈 #173)
+      o += '<div class="note farbox"><b>오늘 동선에 추천 안 함 ' + far.length + '곳</b><span class="mu">' + esc(far.map((x) => x.client).join(', ')) + ' — 빼면 약 ' +
+        esc(km(far.reduce((s2, x) => s2 + x.extraKm, 0))) + ' 줄어듭니다.</span><div class="acts"><button class="bt sm bo" data-dropfar="1">추천 안 하는 곳 모두 빼고 다시 짜기</button></div></div>';
     }
     r.stops.forEach((x) => {
       o += '<div class="st' + (x.notToday ? ' far' : '') + '"><span class="dot">' + x.order + '</span><div class="body">' + (x.arrive ? '<span class="t">' + esc(x.arrive) + '</span>' : '') +
@@ -1530,9 +1539,10 @@ const GPT_URL = "";
       o += '<div class="cd"><span class="mu">가는 길에 3km 안쪽으로 들를 만한 챙길 거래처가 없습니다.</span></div>';
     }
     out.innerHTML = o;
+    if (out.getBoundingClientRect && out.getBoundingClientRect().top < 0) out.scrollIntoView({ block: 'start' }); // 결과 맨 위(출발·이동·총 소요)가 보이게
     $$('[data-go]', out).forEach((x) => { x.onclick = () => go(x.dataset.go, x.dataset.arg); });
-    // 동선 빼기: 꼭 갈 곳에서 지우고 흐리게 표시(다시 조회는 직접 누른다)
-    const drop = (names) => {
+    // 동선 빼기: 꼭 갈 곳에서 지우고 흐리게 표시(다시 짜기는 직접 누른다). quiet: 바로 다시 짜는 경우(안내·흐림 없이)
+    const drop = (names, quiet) => {
       const keys = names.map((n) => String(n).replace(/\s+/g, ''));
       const before = S.must.length;
       S.must = S.must.filter((m) => keys.indexOf(String(m).replace(/\s+/g, '')) < 0);
@@ -1544,8 +1554,10 @@ const GPT_URL = "";
         b.textContent = '뺌';
       });
       if (S.routePaint) S.routePaint();
-      toast((before - S.must.length || 1) + '곳을 뺐습니다. 다 고친 뒤 다시 조회를 눌러 주세요.');
+      if (quiet) return before - S.must.length;
+      toast((before - S.must.length || 1) + '곳을 뺐습니다. 다 고친 뒤 위의 다시 짜기를 눌러 주세요.');
       routeStale();
+      return before - S.must.length;
     };
     $$('[data-drop]', out).forEach((x) => { x.onclick = () => drop([x.dataset.drop, x.dataset.name]); });
     // 주소 찾기: 고른 주소를 이 기기에 기억하고 다시 계산
@@ -1559,7 +1571,7 @@ const GPT_URL = "";
         lsSet('alphaAddr', m);
         x.disabled = true;
         x.textContent = '주소 넣음';
-        toast(n + ' 주소를 넣었습니다. 다시 조회를 누르면 반영됩니다.');
+        toast(n + ' 주소를 넣었습니다. 위의 다시 짜기를 누르면 반영됩니다.');
         routeStale();
       };
     });
@@ -1582,7 +1594,17 @@ const GPT_URL = "";
       };
     });
     const dropFar = $('[data-dropfar]', out);
-    if (dropFar) dropFar.onclick = () => drop([].concat(...r.stops.filter((x) => x.notToday).map((x) => [x.input || x.client, x.client])));
+    // 추천 안 하는 곳 모두 빼기: 그 자리에서 바로 다시 짠다(이슈 #173)
+    if (dropFar) {
+      dropFar.onclick = async () => {
+        const n = drop([].concat(...r.stops.filter((x) => x.notToday).map((x) => [x.input || x.client, x.client])), true) || 1;
+        const before = r.totalKm;
+        const r2 = await planRoute();
+        if (!r2 || r2.__error) return;
+        const less = before !== null && before !== undefined && r2.totalKm !== null && r2.totalKm !== undefined ? Math.round((before - r2.totalKm) * 10) / 10 : null;
+        toast(n + '곳을 빼고 다시 짰습니다' + (less > 0 ? ' · ' + less + 'km 줄었습니다' : ''));
+      };
+    }
     $$('[data-add]', out).forEach((x) => {
       x.onclick = () => {
         if (S.must.indexOf(x.dataset.add) < 0) S.must.push(x.dataset.add);
@@ -1590,10 +1612,11 @@ const GPT_URL = "";
         if (S.routePaint) S.routePaint();
         x.disabled = true;
         x.textContent = '추가됨';
-        toast(x.dataset.add + '을(를) 넣었습니다. 다 고친 뒤 다시 조회를 눌러 주세요.');
+        toast(x.dataset.add + '을(를) 넣었습니다. 다 고친 뒤 위의 다시 짜기를 눌러 주세요.');
         routeStale();
       };
     });
+    return r;
   }
 
   /* ---------- 3. 방문 직전 브리핑 ---------- */
