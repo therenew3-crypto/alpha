@@ -483,7 +483,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '7777127'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '908e870'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -516,38 +516,40 @@ const GPT_URL = "";
   const BUSY_BAR = 800;
   const BUSY_PILL = 3000;
   const BUSY_SLOW = 8000;
-  let busyN = 0;
   let busyLoud = 0;
   let busyTs = [];
   const OP_WAIT = { me: '로그인하는 중', briefing: '오늘 일정 정리하는 중', products: '창고 재고 확인하는 중', clients: '거래처 찾는 중', client: '거래처 정보 찾는 중',
     portfolio: '내 거래처 관리 상태 보는 중', visit_list: '빠른 길 찾는 중', shipments: '출고·송장 찾는 중', journal_create: '기록 저장하는 중', schedule_create: '일정 넣는 중', order_create: '주문 저장하는 중' };
-  const isQuiet = (op, params) => op === 'visit_list' || op === 'product_list' || (op === 'team' && !!(params && params.target)); // 검색용 제품 목록은 뒤에서 받는다(이슈 #49)
+  // 뒤에서 받는 요청: 검색용 제품 목록(이슈 #49), 화면이 이미 보이는데 새로 받는 것(_bg: 기기 사본을 먼저 그림, _fresh: 낡은 사본 뒤 새로 계산, 이슈 #170)
+  const isQuiet = (op, params) => op === 'visit_list' || op === 'product_list' || (op === 'team' && !!(params && params.target)) || !!(params && (params._bg || params._fresh));
+  // 막대는 사용자가 기다리는 요청이 있을 때만(이슈 #170). 뒤에서 받는 요청은 화면의 '○분 전 자료 · 새로 불러오는 중' 한 줄로 충분하다
   function busy(d, op, quiet) {
-    busyN = Math.max(0, busyN + d);
-    if (!quiet) busyLoud = Math.max(0, busyLoud + d);
+    if (quiet) return;
+    busyLoud = Math.max(0, busyLoud + d);
     const el = $('#busy');
     if (!el) return;
-    if (d > 0 && !quiet) $('#busyMsg').textContent = OP_WAIT[op] || '자료 가져오는 중';
-    if (busyN && !busyTs.length) {
+    if (d > 0) $('#busyMsg').textContent = OP_WAIT[op] || '자료 가져오는 중';
+    if (busyLoud && !busyTs.length) {
       busyTs = [
-        setTimeout(() => { if (busyN) el.hidden = false; }, BUSY_BAR),
+        setTimeout(() => { if (busyLoud) el.hidden = false; }, BUSY_BAR),
         setTimeout(() => { if (busyLoud) el.classList.add('pill'); }, BUSY_PILL),
         setTimeout(() => { if (busyLoud) el.classList.add('slow'); }, BUSY_SLOW),
       ];
     }
-    if (!busyN) { busyTs.forEach(clearTimeout); busyTs = []; el.hidden = true; el.classList.remove('pill', 'slow'); }
+    if (!busyLoud) { busyTs.forEach(clearTimeout); busyTs = []; el.hidden = true; el.classList.remove('pill', 'slow'); }
   }
   // 응답 속도 측정: 요청~응답 전체 대기를 재어 두었다가 다음 요청에 '기능:밀리초'(_w)로 함께 보낸다(서버 감사로그 '휴대폰 대기ms')
   // 같은 요청이 아직 답을 기다리는 중이면 새로 보내지 않고 그 답을 함께 쓴다(이슈 #29: 로그인 요청이 두 번 나가던 것)
   const inflight = {};
   const SAVE_OPS = { journal_create: 1, schedule_create: 1, order_create: 1 };
   function call(op, params, why) {
-    const k = op + '|' + JSON.stringify(params || {});
+    const quiet = isQuiet(op, params);
+    const p = Object.assign({}, params || {});
+    delete p._bg; // 화면 안에서만 쓰는 표시(서버로 보내지 않음)
+    const k = op + '|' + JSON.stringify(p);
     if (inflight[k]) return inflight[k];
     const bar = !SAVE_OPS[op]; // 저장은 화면이 먼저 끝나므로(이슈 #34) 위쪽 '기다리는 중' 막대를 띄우지 않는다
-    const quiet = isQuiet(op, params);
     if (bar) busy(1, op, quiet);
-    const p = Object.assign({}, params || {});
     if (S.lastWait) { p._w = S.lastWait; S.lastWait = ''; }
     const t0 = Date.now();
     inflight[k] = callServer(op, p, why).then((r) => { S.lastWait = op + ':' + Math.min(Date.now() - t0, 9999999); return r; }).finally(() => { delete inflight[k]; if (bar) busy(-1, op, quiet); });
@@ -720,7 +722,7 @@ const GPT_URL = "";
     const old = lsGet(lastKey(op, input), null);
     const has = !!(old && old.at && old.data);
     if (has) { paint(old.data); staleNote(esc(agoText(old.at)) + ' 자료 · 새로 불러오는 중' + WAVE); }
-    let d = await (fresh ? fresh() : safe(op, input));
+    let d = await (fresh ? fresh() : safe(op, has ? Object.assign({}, input, { _bg: 1 }) : input)); // 기기 사본이 보이면 뒤에서 받기(막대 없음, 이슈 #170)
     if (my !== paintSeq) return; // 그사이 다른 화면으로 옮김
     // 빠른 서버가 낡은 사본(계산 시각 __stale)을 주면 먼저 보이고, 앱스 스크립트에 새로 계산을 맡긴다(이슈 #157). 기기 저장본이 더 오래됐어도 서버 사본 시각으로 표시
     if (d && d.__stale) {
