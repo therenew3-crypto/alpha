@@ -456,6 +456,8 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .bshp .sgnm{font-size:17px;font-weight:800;white-space:normal}
 @media (prefers-reduced-motion:reduce){.bshb,.bshp{transition:none}}
 .bshp>.row{display:flex;justify-content:space-between;align-items:center;min-height:44px}
+.bshp>.shtg{align-self:center;min-height:44px;padding:0 16px}
+.sgxd{margin-top:6px}.sgxd>summary{cursor:pointer;min-height:36px;display:flex;align-items:center}.sgxd .sgx{display:flex;justify-content:space-between;align-items:center;min-height:44px}
 
 </style>
 </head>
@@ -504,7 +506,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = 'cfae118'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '574013e'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -1671,6 +1673,9 @@ const GPT_URL = "";
     if (c.topProducts) h += '<div class="cd">' + cardLabel('자주 사는 제품') + '<span>' + esc(c.topProducts) + '</span>' + (c.receivableText && c.receivableText !== '없음' ? '<span class="mu">미수 ' + esc(c.receivableText) + '</span>' : '') + '</div>';
     if (c.talkPoints && c.talkPoints.length) h += '<div class="cd">' + cardLabel('오늘 할 말') + c.talkPoints.map((t, i) => '<span>' + (i + 1) + '. ' + esc(t) + '</span>').join('') + '</div>';
     h += '<div class="btns2"><button class="bt bo" data-go="record" data-arg="' + esc(c.name) + '">방문 기록</button><button class="bt" data-go="proposal" data-arg="' + esc(c.name) + '">제안서 열기</button></div>';
+    // 알파 제안 방문 묶음에서 연 주소 아는 거래처만(이슈 #179): 동선에 추가는 보조 버튼으로 여기에
+    const offer = S.routeOffer && S.routeOffer === c.name && c.address;
+    if (offer) h += '<button class="bt bo wide" id="vRoute">' + (lsGet(mustKey(), []).indexOf(c.name) >= 0 ? '동선에서 빼기' : IC.nav + '동선에 추가') + '</button>';
     if (c.recentJournals && c.recentJournals.length) h += '<div class="cd">' + cardLabel('지난 기록') + c.recentJournals.map((j) => '<span><b class="mono">' + esc(j.date) + '</b> ' + esc(j.content) + (j.nextAction ? ' → ' + esc(j.nextAction) : '') + '</span>').join('') + '</div>';
     screenShell(h);
     const dSave = async (wrong) => {
@@ -1690,6 +1695,20 @@ const GPT_URL = "";
           renderVisit();
         };
       });
+    }
+    if ($('#vRoute')) {
+      $('#vRoute').onclick = () => {
+        const list = lsGet(mustKey(), []);
+        const k = list.indexOf(c.name);
+        if (k >= 0) { list.splice(k, 1); toast(shortName(c.name) + ': 오늘 동선에서 뺐습니다.'); } else {
+          if (list.length >= 15) { toast('꼭 갈 곳은 15곳까지 고를 수 있습니다.'); return; }
+          list.push(c.name);
+          toast(shortName(c.name) + ': 오늘 동선에 넣었습니다(동선 탭).');
+        }
+        lsSet(mustKey(), list);
+        S.must = list;
+        $('#vRoute').innerHTML = k >= 0 ? IC.nav + '동선에 추가' : '동선에서 빼기';
+      };
     }
     // 알파가 찾은 주소(이슈 #78): 담당이 '맞음'을 누르면 '담당 확인'
     if ($('#adOk')) {
@@ -1990,14 +2009,22 @@ const GPT_URL = "";
     const line = (s) => esc(s.line || s.suggest) + (s.pick ? ' · <span class="lnk" role="button" tabindex="0" data-pick="1">' + s.pick + '곳 골라 주세요</span>' : '');
     return '<div class="cd sgc">' + cardLabel('알파 제안 · 다시 챙길 곳 ' + (p.neglectedOpen !== undefined ? p.neglectedOpen : p.neglected) + '곳') + p.suggestions.map((s, i) => '<details class="sg"><summary class="sgs"><span class="sgt"><b>' + esc(s.region) + ' · ' + s.count + '곳</b><span class="sgm">' + line(s) + '</span></span>' + CHEV + '</summary>' +
       (s.items ? '<div class="list">' + s.items.map(row(s, i)).join('') + '</div>' + act(s, i) : '') + '</details>').join('') +
-      (p.triaged ? '<span class="mu sm">정리한 곳 ' + p.triaged + '곳은 숨겼습니다.</span>' : '') + '</div>';
+      (p.triaged ? '<span class="mu sm">정리한 곳 ' + p.triaged + '곳은 숨겼습니다.</span>' : '') + exclHtml(p.excluded) + '</div>';
+  }
+  // 뺀 곳(이슈 #179): 행사·1회성 이름, 최근 2년 매출 0. 지우지 않고 맨 아래 작은 줄 하나, 펼치면 '다시 넣기'(정리 '다시 가 볼 곳')
+  function exclHtml(x) {
+    if (!x || !x.text) return '';
+    const li = (it) => '<div class="row sgx" data-c="' + esc(it.client) + '"><span>' + esc(it.client) + '</span><button class="lnk sm" data-back="' + esc(it.client) + '">다시 넣기</button></div>';
+    return '<details class="sgxd"><summary class="mu sm">' + esc(x.text) + '</summary>' +
+      (x.event.length ? '<span class="mu sm">행사·1회성으로 보이는 이름</span>' + x.event.map(li).join('') : '') +
+      (x.zero.length ? '<span class="mu sm">작년·올해 매출 없음</span>' + x.zero.map(li).join('') : '') + '</details>';
   }
   /* 거래처 시트(이슈 #172): 줄을 누르면 아래에서 올라온다. 안내문 미리보기·복사(카톡 묶음) / 동선에 추가 / 정리(사유) / 브리핑 */
   function suggestSheet(s, it, w) {
-    const old = $('#sgSheet');
-    if (old) old.remove();
-    const must = lsGet(mustKey(), []);
-    const inRoute = must.indexOf(it.client) >= 0;
+    const prev = $('#sgSheet');
+    if (prev) prev.remove();
+    // 거래처 자세히 보기가 주 버튼(이슈 #179). 동선에 추가는 주소를 아는 방문 묶음일 때만 자세히 보기 화면 안에 보조 버튼으로
+    S.routeOffer = s.kind === 'visit' && it.hasAddress ? it.client : '';
     const kindBtns = s.kind === 'oneoff' ? '<button class="bt bo" data-tr="1회성 맞음">1회성 맞음</button><button class="bt bo" data-tr="1회성 아님">아님</button>'
       : s.kind === 'closed' ? '<button class="bt bo" data-tr="신경 안 써도 됨" data-rs="폐업">폐업 맞음</button>' : '';
     const ov = document.createElement('div');
@@ -2005,45 +2032,36 @@ const GPT_URL = "";
     ov.className = 'bsh';
     ov.innerHTML = '<div class="bshb" data-x="1"></div><div class="bshp" role="dialog" aria-modal="true" aria-label="' + esc(it.client) + '"><i class="bshg" aria-hidden="true"></i>' +
       '<div class="sg1"><b class="sgnm">' + esc(it.client) + '</b>' + (it.daysAgo !== null && it.daysAgo !== undefined ? '<span class="sgd">마지막 주문 ' + esc(it.daysAgo) + '일 전</span>' : '') + '</div>' +
-      (it.kakaoText ? '<div class="kt"><div class="kb">' + esc(it.kakaoText).replace(/\n/g, '<br>') + '</div></div><button class="bt red wide" id="shCopy">' + IC.chat + '안내문 복사</button>' : '') +
-      '<div class="btns2">' + (kindBtns || '<button class="bt ' + (it.kakaoText ? 'bo' : 'red') + '" id="shRoute">' + (inRoute ? '동선에서 빼기' : IC.nav + '동선에 추가') + '</button>') + '<button class="bt bo" id="shTg">정리</button></div>' +
+      '<button class="bt red wide" data-go="visit" data-arg="' + esc(it.client) + '">거래처 자세히 보기</button>' +
+      (it.kakaoText ? '<button class="bt bo wide" id="shKt">' + IC.chat + '안내문 만들기</button><div class="kt" id="shKtb" hidden><div class="kb">' + esc(it.kakaoText).replace(/\n/g, '<br>') + '</div><button class="bt bo wide" id="shCopy">안내문 복사</button></div>' : '') +
+      (kindBtns ? '<div class="btns2">' + kindBtns + '</div>' : '') +
+      '<button class="lnk sm shtg" id="shTg">정리</button>' +
       '<div class="trg" hidden><div class="btns">' + TG_OPTS.map((o) => '<button class="chip" data-o="' + esc(o) + '">' + esc(o) + '</button>').join('') + '</div>' +
       '<div class="btns trs" hidden>' + TG_REASONS.map((o) => '<button class="chip" data-r="' + esc(o) + '">' + esc(o) + '</button>').join('') + '</div>' +
-      '<input class="trm" placeholder="메모(선택)" maxlength="200" aria-label="메모"></div>' +
-      '<button class="row lk" data-go="visit" data-arg="' + esc(it.client) + '"><span>거래처 브리핑 열기</span><span class="mu">›</span></button>' +
-      '<button class="bt bo wide" data-x="1">닫기</button></div>';
+      '<input class="trm" placeholder="메모(선택)" maxlength="200" aria-label="메모"></div></div>';
     document.body.appendChild(ov);
     const close = () => { ov.remove(); document.removeEventListener('keydown', esc1); };
     const esc1 = (e) => { if (e.key === 'Escape') close(); };
     document.addEventListener('keydown', esc1);
     $$('[data-x]', ov).forEach((x) => { x.onclick = close; });
     $$('[data-go]', ov).forEach((x) => { x.onclick = () => { close(); go(x.dataset.go, x.dataset.arg); }; });
+    // 아래로 끌어 닫기(맨 아래 '닫기' 버튼 대신, 바깥 누르기·Esc도 닫힘)
+    const panel = $('.bshp', ov);
+    let y0 = null;
+    panel.addEventListener('touchstart', (e) => { y0 = panel.scrollTop ? null : e.touches[0].clientY; }, { passive: true });
+    panel.addEventListener('touchend', (e) => { if (y0 !== null && e.changedTouches[0].clientY - y0 > 60) close(); y0 = null; });
     requestAnimationFrame(() => ov.classList.add('on'));
+    const kt = $('#shKt', ov);
+    if (kt) kt.onclick = () => { $('#shKtb', ov).hidden = false; kt.hidden = true; };
     const cp = $('#shCopy', ov);
     if (cp) {
       cp.onclick = async () => {
         if (cp.dataset.done) { await sentLog(it.client, cp, '보냈으면 눌러 기록'); return; }
         try { await navigator.clipboard.writeText(it.kakaoText); } catch { toast('복사가 막혀 있습니다. 안내문을 길게 눌러 복사하세요.'); return; }
         cp.dataset.done = '1';
-        cp.className = 'bt bo wide';
         cp.textContent = '보냈으면 눌러 기록';
         toast(shortName(it.client) + ' 안내문을 복사했습니다. 카톡에 붙여 넣으세요.');
         contactLog(it.client, '복사');
-      };
-    }
-    const rt = $('#shRoute', ov);
-    if (rt) {
-      rt.onclick = () => {
-        const list = lsGet(mustKey(), []);
-        const k = list.indexOf(it.client);
-        if (k >= 0) { list.splice(k, 1); toast(shortName(it.client) + ': 오늘 동선에서 뺐습니다.'); } else {
-          if (list.length >= 15) { toast('꼭 갈 곳은 15곳까지 고를 수 있습니다.'); return; }
-          list.push(it.client);
-          toast(shortName(it.client) + ': 오늘 동선에 넣었습니다(동선 탭).');
-        }
-        lsSet(mustKey(), list);
-        S.must = list;
-        close();
       };
     }
     const pn = $('.trg', ov);
@@ -2136,6 +2154,8 @@ const GPT_URL = "";
         suggestSheet(sg, sg.items[+ij[1]], b.closest('.sgw'));
       };
     });
+    // 뺀 곳 '다시 넣기'(이슈 #179): 정리 '다시 가 볼 곳'으로 저장하면 맨 앞 묶음으로 돌아온다
+    $$('[data-back]', box).forEach((b) => { b.onclick = () => triageSave(b.closest('.sgx'), '다시 가 볼 곳', ''); });
     // 주소 묶음 'n곳 골라 주세요': 펼치고 첫 고르기 자리로
     $$('[data-pick]', box).forEach((b) => {
       const go1 = (e) => {
