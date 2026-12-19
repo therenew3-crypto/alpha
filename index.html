@@ -506,7 +506,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '574013e'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '7767fa0'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -2221,7 +2221,7 @@ const GPT_URL = "";
       row('data-go="record"', IC.pen, '방문 기록', '말하거나 적으면 정리해서 저장') +
       row('data-go="ship"', IC.truck, '배송·송장 조회', '거래처 이름이나 송장번호로') +
       row('data-go="area"', IC.pin, '지역 방문 리스트', '갈 지역의 우선순위 거래처') +
-      row('data-ask=""', IC.chat, '알파에게 묻기', 'ChatGPT 알파 대화창 열기') + '</div></div>';
+      row('data-ask=""', IC.chat, '알파에게 묻기', 'AI 대화창 열기') + '</div></div>';
     const items = [
       ['말로 주문', '미소담치과에 리뉴오스 0.5g 3개 주문 넣어 줘'], ['줄어든 제품군', '올해 작년보다 줄어든 제품군 있어?'],
       ['제품 소개 한 장', '리뉴 멤브레인 처음 소개하려는데 정리해 줘'], ['행사 일정', '다음 주까지 행사 일정 알려 줘'], ['새 문의', '나한테 들어온 새 문의 있어?'], ['부스 문의 등록', '부스에서 ○○치과 원장님 문의 받았어. '],
