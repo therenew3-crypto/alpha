@@ -508,7 +508,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = 'c1aedb0'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '6939089'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -857,7 +857,8 @@ const GPT_URL = "";
     }
     if (b.newLeads && b.newLeads.length) h += '<div class="cd">' + cardLabel('새 문의 ' + b.newLeads.length) + b.newLeads.map((l) => '<span>' + esc(l.client) + ' · ' + esc(l.source) + ' · ' + esc(l.memo) + '</span>').join('') + '</div>';
     if (b.orderUpdates && b.orderUpdates.length) h += '<div class="cd">' + cardLabel('주문 처리 소식') + b.orderUpdates.map((o) => '<span>' + esc(o.client) + ' · ' + esc(o.product) + ' ' + esc(o.spec) + ' → ' + esc(o.status) + '</span>').join('') + '</div>';
-    if (b.weeklyFocus && b.weeklyFocus.length) h += '<div class="cd">' + cardLabel('이번 주 방향') + '<div class="wf">' + b.weeklyFocus.map(weeklyItem).join('') + '</div><span class="mu">항목을 누르면 할 일과 바로가기가 나옵니다.</span></div>';
+    // 이번 주 매출을 가장 크게 올릴 일 3가지(이슈 #186): 예상 금액 큰 순, 수금은 따로 한 줄. 아래 작은 글씨로 알파 제안 효과
+    if (b.weeklyFocus && b.weeklyFocus.length) h += '<div class="cd" id="wkCard">' + cardLabel('이번 주 매출을 가장 크게 올릴 일' + (b.weeklyTotalText ? ' · 예상 ' + b.weeklyTotalText : '')) + '<div class="wf">' + b.weeklyFocus.map(weeklyItem).join('') + '</div><span class="mu">항목을 누르면 할 일과 바로가기가 나옵니다.' + (b.alphaEffect ? ' ' + esc(b.alphaEffect) : '') + '</span></div>';
     // 최근 공지(카톡 공지방, 이슈 #60): 맨 아래 작은 한 줄, 누르면 목록. 날짜·시간이 있으면 '내 일정에 넣기'
     const nts = b.notices || [];
     if (nts.length) h += '<details class="sg ntc"><summary><span class="mu">공지 · ' + esc(b.noticeLine || '') + '</span></summary>' +
@@ -999,6 +1000,7 @@ const GPT_URL = "";
         (b0.unassigned ? '<span class="mu" data-divrow>' + esc('담당 없음 ' + ((salesOfTab(b0.unassigned, tab) || {}).amountText || b0.unassigned.monthText) + ' (퇴사자·사무실 코드 등)') + '</span>' : '') + '</div>';
     }
     if (b0.subs && !dv) h += '<div class="cd" id="bdSubs">' + cardLabel('리뉴 정기배송') + '<span class="mu">' + esc(b0.subs.line) + '</span></div>'; // 이슈 #185
+    if (b0.suggest && !dv) h += '<div class="cd" id="bdSuggest">' + cardLabel('알파 제안') + '<span class="mu">' + esc(b0.suggest.line) + '</span></div>'; // 이슈 #186
     if (b0.lessBuy && !dv) h += '<div class="cd" id="bdLess">' + cardLabel('덜 사는 곳(작년 같은 기간보다 크게 준 기존 거래처)') + '<span class="mu">' + esc(b0.lessBuy.line) + '</span></div>'; // 이슈 #184
     h += checksHtml(dv && dv.checks ? dv.checks : b.checks);
     if (b.periods) h += '<div class="cd">' + cardLabel('담당자별') + '<span class="mu">이름을 누르면 자세히 봅니다. 빨간색은 급한 \'주의\'만.</span>' + boardCards(b, tab) +
@@ -1145,13 +1147,25 @@ const GPT_URL = "";
       schedule: '<button class="bt sm bo" data-wsch="1">일정 잡기</button>',
       proposal: '<button class="bt sm bo" data-go="proposal" data-arg="' + c + '">제안서 만들기</button>',
       stock: '<button class="bt sm bo" data-go="stock" data-arg="' + esc(w.group || '') + '">재고 확인</button>',
+      kakao: '<button class="bt sm bo" data-go="visit" data-arg="' + c + '">안내문 만들기</button>', // 거래처 자세히의 덜 사는 곳 안내문(이슈 #184·#186)
+      sub: '<button class="bt sm bo" data-go="visit" data-arg="' + c + '">정기배송 묶기</button>', // 거래처 자세히의 정기배송(이슈 #185·#186)
     };
     return '<button class="wfh" aria-expanded="false"><span><b>' + esc(w.type) + (w.client ? ' · ' + c : '') + '</b><span class="mu">' + esc(w.reason) + '</span></span><span class="chev" aria-hidden="true">›</span></button>' +
-      '<div class="wfb" hidden>' + (w.action ? '<p>' + esc(w.action) + '</p>' : '') + (w.products ? '<span class="mu">자주 사던 품목: ' + esc(w.products) + '</span>' : '') +
+      '<div class="wfb" hidden data-sgc="' + (w.kind && w.kind !== 'cash' ? c : '') + '">' + (w.action ? '<p>' + esc(w.action) + '</p>' : '') + (w.products ? '<span class="mu">자주 사던 품목: ' + esc(w.products) + '</span>' : '') +
       '<div class="acts">' + (w.acts || []).map((a) => act[a] || '').join('') + '</div>' +
       ((w.acts || []).indexOf('schedule') >= 0 ? '<div class="wsch btns2" hidden data-client="' + c + '"><input type="date" value="' + fmtDate_(now_(), 'yyyy-MM-dd') + '" aria-label="날짜"><input type="time" value="14:00" aria-label="시간"><button class="bt sm">넣기</button></div>' : '') + '</div>';
   }
   function weeklyWire() {
+    // 알파 제안 실행 표시(이슈 #186): 제안의 할 일 버튼을 처음 누르면 한 번만 조용히 남긴다(효과 '알파 덕분에 늘어난 매출'을 셀 때 씀)
+    $$('.wf .wfb[data-sgc]').forEach((b) => {
+      const client = b.dataset.sgc;
+      if (!client) return;
+      b.querySelectorAll('.acts button').forEach((x) => x.addEventListener('click', () => {
+        if (b.dataset.sgDone) return;
+        b.dataset.sgDone = '1';
+        runOp('suggest_act', { client: client }).catch(() => { delete b.dataset.sgDone; });
+      }));
+    });
     $$('.wf .wfh').forEach((x) => {
       x.onclick = () => { const open = x.getAttribute('aria-expanded') !== 'true'; x.setAttribute('aria-expanded', String(open)); x.nextElementSibling.hidden = !open; };
     });
