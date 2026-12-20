@@ -507,7 +507,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = 'fcf029a'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = 'b7a6be6'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -997,6 +997,7 @@ const GPT_URL = "";
         (b0.others || []).map((o) => '<span class="mu" data-divrow>' + esc(o.rep + '(' + o.division + ') ' + ((salesOfTab(o, tab) || {}).amountText || '0원')) + '</span>').join('') +
         (b0.unassigned ? '<span class="mu" data-divrow>' + esc('담당 없음 ' + ((salesOfTab(b0.unassigned, tab) || {}).amountText || b0.unassigned.monthText) + ' (퇴사자·사무실 코드 등)') + '</span>' : '') + '</div>';
     }
+    if (b0.lessBuy && !dv) h += '<div class="cd" id="bdLess">' + cardLabel('덜 사는 곳(작년 같은 기간보다 크게 준 기존 거래처)') + '<span class="mu">' + esc(b0.lessBuy.line) + '</span></div>'; // 이슈 #184
     h += checksHtml(dv && dv.checks ? dv.checks : b.checks);
     if (b.periods) h += '<div class="cd">' + cardLabel('담당자별') + '<span class="mu">이름을 누르면 자세히 봅니다. 빨간색은 급한 \'주의\'만.</span>' + boardCards(b, tab) +
       '<button class="lnk" id="bdTable">' + (S.boardTable ? '표 닫기' : '표로 보기(전체 항목)') + '</button></div>';
@@ -1674,6 +1675,14 @@ const GPT_URL = "";
     const warn = c.changesWarn || (c.clientChanges || []).length > 0;
     if (changes.length) h += '<div class="cd' + (warn ? ' red' : '') + '">' + cardLabel('무엇이 바뀌었나', warn) + changes.map((x) => '<span>' + esc(x) + '</span>').join('') + (c.lastNote ? '<span class="mu">지난 기록: ' + esc(c.lastNote) + '</span>' : '') + '</div>';
     if (orders.length) h += visitOrders(orders, c);
+    // 기존 거래처 지키기(이슈 #184): 작년엔 샀는데 올해 빠진 품목 3개 → '안내문 만들기'(누르면 미리보기·복사). 다시 살 때가 된 품목은 작은 줄
+    const lb = c.lessBuying;
+    if ((lb && lb.items.length) || (c.dueItems && c.dueItems.length)) {
+      h += '<div class="cd" id="lbCard">' + (lb && lb.items.length ? cardLabel('작년엔 샀는데 올해 빠진 품목') + '<span class="mu">작년 같은 기간 ' + esc(lb.lastSameText) + ' → 올해 ' + esc(lb.thisYearText) + ' (' + lb.pct + '% 줄어듦)</span>' +
+        lb.items.map((x) => '<span>' + esc(x) + '</span>').join('') +
+        '<button class="lnk" id="lbKt">안내문 만들기</button><div class="kt" id="lbKtb" hidden><div class="kb">' + esc(lb.kakaoText).replace(/\n/g, '<br>') + '</div><button class="bt bo wide" id="lbCopy">안내문 복사</button></div>' : '') +
+        (c.dueItems && c.dueItems.length ? '<span class="mu">다시 살 때가 된 품목: ' + esc(c.dueItems.join(' / ')) + '</span>' : '') + '</div>';
+    }
     if (c.topProducts) h += '<div class="cd">' + cardLabel('자주 사는 제품') + '<span>' + esc(c.topProducts) + '</span>' + (c.receivableText && c.receivableText !== '없음' ? '<span class="mu">미수 ' + esc(c.receivableText) + '</span>' : '') + '</div>';
     if (c.talkPoints && c.talkPoints.length) h += '<div class="cd">' + cardLabel('오늘 할 말') + c.talkPoints.map((t, i) => '<span>' + (i + 1) + '. ' + esc(t) + '</span>').join('') + '</div>';
     h += '<div class="btns2"><button class="bt bo" data-go="record" data-arg="' + esc(c.name) + '">방문 기록</button><button class="bt" data-go="proposal" data-arg="' + esc(c.name) + '">제안서 열기</button></div>';
@@ -1699,6 +1708,10 @@ const GPT_URL = "";
           renderVisit();
         };
       });
+    }
+    if ($('#lbKt')) {
+      $('#lbKt').onclick = () => { $('#lbKtb').hidden = !$('#lbKtb').hidden; };
+      $('#lbCopy').onclick = () => { if (navigator.clipboard) navigator.clipboard.writeText(c.lessBuying.kakaoText); toast('안내문을 복사했습니다. 카톡에 붙여 넣으세요.'); };
     }
     if ($('#vRoute')) {
       $('#vRoute').onclick = () => {
