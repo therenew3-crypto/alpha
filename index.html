@@ -459,6 +459,7 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .bshp>.shtg{align-self:center;min-height:44px;padding:0 16px}
 .sgxd{margin-top:6px}.sgxd>summary{cursor:pointer;min-height:36px;display:flex;align-items:center}.sgxd .sgx{display:flex;justify-content:space-between;align-items:center;min-height:44px}
 .aiSoon{opacity:.55}
+.sbi{display:flex;gap:8px;align-items:center;margin-top:8px}.sbn{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.sbn .nin{width:64px}
 
 </style>
 </head>
@@ -507,7 +508,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = 'b7a6be6'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = 'c1aedb0'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -997,6 +998,7 @@ const GPT_URL = "";
         (b0.others || []).map((o) => '<span class="mu" data-divrow>' + esc(o.rep + '(' + o.division + ') ' + ((salesOfTab(o, tab) || {}).amountText || '0원')) + '</span>').join('') +
         (b0.unassigned ? '<span class="mu" data-divrow>' + esc('담당 없음 ' + ((salesOfTab(b0.unassigned, tab) || {}).amountText || b0.unassigned.monthText) + ' (퇴사자·사무실 코드 등)') + '</span>' : '') + '</div>';
     }
+    if (b0.subs && !dv) h += '<div class="cd" id="bdSubs">' + cardLabel('리뉴 정기배송') + '<span class="mu">' + esc(b0.subs.line) + '</span></div>'; // 이슈 #185
     if (b0.lessBuy && !dv) h += '<div class="cd" id="bdLess">' + cardLabel('덜 사는 곳(작년 같은 기간보다 크게 준 기존 거래처)') + '<span class="mu">' + esc(b0.lessBuy.line) + '</span></div>'; // 이슈 #184
     h += checksHtml(dv && dv.checks ? dv.checks : b.checks);
     if (b.periods) h += '<div class="cd">' + cardLabel('담당자별') + '<span class="mu">이름을 누르면 자세히 봅니다. 빨간색은 급한 \'주의\'만.</span>' + boardCards(b, tab) +
@@ -1685,6 +1687,25 @@ const GPT_URL = "";
     }
     if (c.topProducts) h += '<div class="cd">' + cardLabel('자주 사는 제품') + '<span>' + esc(c.topProducts) + '</span>' + (c.receivableText && c.receivableText !== '없음' ? '<span class="mu">미수 ' + esc(c.receivableText) + '</span>' : '') + '</div>';
     if (c.talkPoints && c.talkPoints.length) h += '<div class="cd">' + cardLabel('오늘 할 말') + c.talkPoints.map((t, i) => '<span>' + (i + 1) + '. ' + esc(t) + '</span>').join('') + '</div>';
+    // 리뉴 정기배송(이슈 #185): 묶은 품목(출고 예정이면 주문 요청·배송 안내문), 아니면 후보와 '정기배송으로 묶기'·제안 안내문
+    if ((c.subs && c.subs.length) || (c.subCandidates && c.subCandidates.length)) {
+      const kt = (id, text) => '<div class="kt" id="' + id + 'b" hidden><div class="kb">' + esc(text).replace(/\n/g, '<br>') + '</div><button class="bt bo wide" id="' + id + 'c">안내문 복사</button></div>';
+      h += '<div class="cd" id="sbCard">' + cardLabel('리뉴 정기배송');
+      (c.subs || []).forEach((s) => {
+        h += '<span>' + esc(s.text) + (s.confirmed ? '' : ' <span class="mu sm">본부장 확인 전</span>') + (isMgr() && !s.confirmed ? ' <button class="lnk sm" data-sbc="' + esc(s.id) + '">확인</button>' : '') + '</span>';
+      });
+      if (c.subShipText) h += '<button class="bt bo wide" id="sbOrder">이번 배송 주문 요청 넣기</button><button class="lnk" id="sbKt">배송 안내문</button>' + kt('sbKt', c.subShipText);
+      const cs = c.subCandidates || [];
+      if (cs.length) {
+        h += '<span class="mu">정기배송 후보(평소 같은 간격으로 사는 품목)</span>' + cs.slice(0, 3).map((x) => '<span>' + esc(x.text) + '</span>').join('') +
+          '<button class="lnk" id="sbNew">정기배송으로 묶기</button><div id="sbForm" hidden>' +
+          cs.map((x, i) => '<label class="sbi"><input type="checkbox" data-sbi="' + i + '"' + (i === 0 ? ' checked' : '') + '> ' + esc(x.label) + '</label>' +
+            '<span class="sbn">수량 <input type="number" min="1" class="nin" data-sbq="' + i + '" value="' + Math.max(1, Math.round(x.qty)) + '"> 개 · 주기 <input type="number" min="7" max="365" class="nin" data-sbd="' + i + '" value="' + x.gapDays + '"> 일</span>').join('') +
+          '<span class="sbn">첫 배송일 <input type="date" id="sbStart"></span><button class="bt wide" id="sbSave">저장</button></div>' +
+          '<button class="lnk" id="sbOf">제안 안내문 만들기</button>' + kt('sbOf', c.subOfferText || '');
+      }
+      h += '</div>';
+    }
     h += '<div class="btns2"><button class="bt bo" data-go="record" data-arg="' + esc(c.name) + '">방문 기록</button><button class="bt" data-go="proposal" data-arg="' + esc(c.name) + '">제안서 열기</button></div>';
     // 알파 제안 방문 묶음에서 연 주소 아는 거래처만(이슈 #179): 동선에 추가는 보조 버튼으로 여기에
     const offer = S.routeOffer && S.routeOffer === c.name && c.address;
@@ -1708,6 +1729,44 @@ const GPT_URL = "";
           renderVisit();
         };
       });
+    }
+    // 정기배송(이슈 #185)
+    ['sbKt', 'sbOf'].forEach((id) => {
+      if (!$('#' + id)) return;
+      $('#' + id).onclick = () => { $('#' + id + 'b').hidden = !$('#' + id + 'b').hidden; };
+      $('#' + id + 'c').onclick = () => { if (navigator.clipboard) navigator.clipboard.writeText(id === 'sbKt' ? c.subShipText : c.subOfferText); toast('안내문을 복사했습니다. 카톡에 붙여 넣으세요.'); };
+    });
+    if ($('#sbNew')) $('#sbNew').onclick = () => { $('#sbForm').hidden = !$('#sbForm').hidden; };
+    if ($('#sbSave')) {
+      $('#sbSave').onclick = async () => {
+        const items = c.subCandidates.map((x, i) => ({ on: $('[data-sbi="' + i + '"]').checked, product: x.product, spec: x.spec, qty: Number($('[data-sbq="' + i + '"]').value), cycleDays: Number($('[data-sbd="' + i + '"]').value) })).filter((x) => x.on);
+        if (!items.length) { toast('묶을 품목을 골라 주세요.'); return; }
+        $('#sbSave').disabled = true;
+        const r = await safe('sub_save', { client: c.name, items: JSON.stringify(items), startDate: $('#sbStart').value });
+        $('#sbSave').disabled = false;
+        if (r.__error) { toast(r.__error); return; }
+        toast(r.note);
+        renderVisit();
+      };
+    }
+    $$('[data-sbc]').forEach((b) => {
+      b.onclick = async () => {
+        const r = await safe('sub_update', { id: b.dataset.sbc, action: 'confirm' });
+        if (r.__error) { toast(r.__error); return; }
+        toast('정기배송을 확인했습니다.');
+        renderVisit();
+      };
+    });
+    if ($('#sbOrder')) {
+      $('#sbOrder').onclick = async () => {
+        const due = c.subs.filter((s) => s.due);
+        $('#sbOrder').disabled = true;
+        const r = await safe('order_create', { client: c.name, items: JSON.stringify(due.map((s) => ({ product: s.product, spec: s.spec, qty: s.qty }))), memo: '정기배송' });
+        if (r.__error || !r.saved) { $('#sbOrder').disabled = false; toast(r.__error || r.message || '주문 요청을 넣지 못했습니다.'); return; }
+        for (const s of due) await safe('sub_update', { id: s.id, action: 'shipped', orderId: r.requestId });
+        toast((r.warnings && r.warnings.length ? r.warnings[0] + ' ' : '') + '주문 요청을 넣었습니다. 다음 배송일을 미뤘습니다.');
+        renderVisit();
+      };
     }
     if ($('#lbKt')) {
       $('#lbKt').onclick = () => { $('#lbKtb').hidden = !$('#lbKtb').hidden; };
