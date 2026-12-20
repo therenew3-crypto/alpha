@@ -458,6 +458,7 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .bshp>.row{display:flex;justify-content:space-between;align-items:center;min-height:44px}
 .bshp>.shtg{align-self:center;min-height:44px;padding:0 16px}
 .sgxd{margin-top:6px}.sgxd>summary{cursor:pointer;min-height:36px;display:flex;align-items:center}.sgxd .sgx{display:flex;justify-content:space-between;align-items:center;min-height:44px}
+.aiSoon{opacity:.55}
 
 </style>
 </head>
@@ -500,13 +501,13 @@ const API_URL = "https://renew-alpha-api.renew3-31e833.workers.dev";
 const GPT_URL = "";
 /* 리뉴 알파 화면 앱(앱스 스크립트 웹앱)의 바깥 코드. 가운데 /*SCREENS*\/ 자리에 검증판과 같은 화면 코드(tools/artifact/screens.js)가 들어간다. */
 /* global google, KEY, GPT_URL, EXEC_URL, API_URL */
-/* eslint no-unused-vars: ["error", { "varsIgnorePattern": "^(esc|isMgr|now_|parseDate_|fmtDate_|runOp|askAlpha|moreAdmin|keepToken)$" }] -- 가운데 들어가는 화면 코드가 쓴다 */
+/* eslint no-unused-vars: ["error", { "varsIgnorePattern": "^(aiOn|esc|isMgr|now_|parseDate_|fmtDate_|runOp|askAlpha|moreAdmin|keepToken)$" }] -- 가운데 들어가는 화면 코드가 쓴다 */
 (function () {
   'use strict';
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '7767fa0'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = 'fcf029a'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -635,7 +636,10 @@ const GPT_URL = "";
   }
 
   /* 화면이 쓰는 바깥 함수 */
+  // 앱의 AI 대화 연결(이슈 #187): 「설정」 'AI 대화 연결'이 꺼져 있으면(기본) 외부 대화창을 열지 않고 알림 한 줄만
+  function aiOn() { return !!(S.rep && S.rep.aiChat); }
   function askAlpha(text) {
+    if (!aiOn()) { toast('AI와의 대화는 곧 준비됩니다.', 2000); return; }
     const q = String(text || '').replace(/○○/g, '').trim();
     // ChatGPT 주소가 설정돼 있으면 그쪽, 아니면 Claude(리뉴 알파 커넥터)로 질문을 채워 연다
     if (!GPT_URL) {
@@ -652,7 +656,7 @@ const GPT_URL = "";
   function keepToken(t) { if (t) { S.token = t; store('alphaToken', t); } }
 
   /* eslint no-unused-vars: ["error", { "varsIgnorePattern": "^(SUB|SCREENS)$" }] -- 화면 앞뒤 코드(검증판 app.js, 웹앱 host.js)와 같은 블록에 합쳐져 거기서 쓴다 */
-  /* 바깥(host)에서 받는 것: $ $$ esc S toast setTab runOp isMgr askAlpha(text) moreAdmin() keepToken(token) fmtDate_ now_ parseDate_ */
+  /* 바깥(host)에서 받는 것: $ $$ esc S toast setTab runOp isMgr askAlpha(text) aiOn() moreAdmin() keepToken(token) fmtDate_ now_ parseDate_ */
   /* ==========================================================================
      기획서·디자인('영업사원 하루 화면') 그대로의 화면: 오늘 · 동선 · 방문 브리핑 · 기록 · 제안 · 거래처 정리 · 더보기
      모든 숫자·목록은 서버 기능(apps-script/src) 결과를 그대로 그린다. AI가 필요한 곳(말로 정리)만 Claude를 부른다.
@@ -689,7 +693,7 @@ const GPT_URL = "";
     S.painted = paintSeq;
     scr().innerHTML = '<div class="sc">' + html + '</div>';
     $$('[data-go]', scr()).forEach((b) => { b.onclick = () => go(b.dataset.go, b.dataset.arg); });
-    $$('[data-ask]', scr()).forEach((b) => { b.onclick = () => askAlpha(b.dataset.ask); });
+    $$('[data-ask]', scr()).forEach((b) => { b.onclick = () => askAlpha(b.dataset.ask); b.classList.toggle('aiSoon', !aiOn()); }); // AI 대화 연결이 꺼져 있으면 살짝 흐리게(이슈 #187)
   }
   const wireGo = (box) => $$('[data-go]', box).forEach((b) => { b.onclick = () => go(b.dataset.go, b.dataset.arg); });
   function go(tab, arg) { S.arg = arg || ''; setTab(tab); window.scrollTo(0, 0); }
