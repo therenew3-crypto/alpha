@@ -517,6 +517,16 @@ details.cd>summary{list-style:none;cursor:pointer}
 .rcp{margin-top:8px;display:flex;flex-direction:column;gap:8px}.rcd{display:flex;flex-direction:column;gap:6px}
 .rcl{margin:4px 0 8px}
 .rcw{display:block;font-size:13px}
+/* 다녀온 곳 달력(이슈 #259): 360px에서 한 달이 한 화면, 칸 44px 이상. 칸에는 날짜와 방문 보고 수만(색·배지 없음). 주말·공휴일은 흐린 글씨, 오늘은 날짜에 밑줄, 고른 날만 테두리 */
+.calnav{display:flex;align-items:center;justify-content:space-between;gap:8px}.calnav b{font-size:18px}.calnav .bt{flex:none;min-width:84px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(44px,1fr));border:1px solid var(--line);border-radius:var(--r-md);background:var(--card);padding:2px}
+.calw{text-align:center;font-size:12.5px;color:var(--mut);padding:4px 0}
+.cald{min-height:52px;min-width:44px;border:1.5px solid transparent;border-radius:10px;background:none;color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:4px 0 2px;font-family:var(--font);gap:0}
+.cald i{font-style:normal;font-size:12.5px;color:var(--mut);line-height:1.2}
+.cald b{font-size:17px;font-weight:700;line-height:1.3;min-height:22px}
+.cald.rest i,.calw.rest{color:#A9B1BD}.cald.rest b{color:var(--mut);font-weight:600}
+.cald.now i{color:var(--ink);font-weight:800;text-decoration:underline;text-underline-offset:3px}
+.cald.on{border-color:var(--brand);background:var(--brand-tint)}
 /* 주문 요청(이슈 #252): 재고가 모자란 줄만 빨간 바탕 */
 .odl{display:grid;gap:6px;padding-bottom:10px;border-bottom:1px solid var(--line)}.odWarn{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:var(--r-sm);background:var(--redbg)}
 /* 준비 중인 기능(이슈 #258): 숨기지 않고 회색, 한 줄 안내 */
@@ -572,7 +582,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '7f0a428'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = 'bd4a483'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -649,7 +659,7 @@ const GPT_URL = "";
   // 앱스 스크립트로 넘어갈 때는 어느 화면(web 바깥 주소·gas 구글 주소)에서·왜(login·boot)·빠른 서버를 왜 놓쳤는지를 _f로 함께 보내 감사로그 메모에 남긴다(이슈 #29).
   const FAST_OPS = { me: 1, briefing: 1, portfolio: 1, products: 1, team: 1, product_list: 1, client_names: 1, client_index: 1, fresh: 1 }; // product_list: 검색용 제품 목록(이슈 #49), client_names·client_index: 거래처 검색용 목록(이슈 #213, 빠른 서버 사본이 이미 있음 #227), fresh: 자료 지문(이슈 #236)
   function callServer(op, params, why) {
-    if (!FAST_OPS[op] || (op === 'team' && (params.board !== 'Y' || params.target))) return slowCall(op, params); // team은 관리자 홈 팀 현황(board=Y)만
+    if (!FAST_OPS[op] || (op === 'team' && ((params.board !== 'Y' && !(params.trail === 'Y' && params.month)) || params.target))) return slowCall(op, params); // team은 관리자 홈 팀 현황(board=Y)과 다녀온 곳 달력(trail=Y&month, 이슈 #259)만
     const tag = (typeof EXEC_URL === 'string' && EXEC_URL ? 'web' : 'gas') + (why ? ' ' + why : '');
     const slow = (miss) => slowCall(op, Object.assign({}, params, { _f: tag + ' ' + miss }));
     if (!(typeof API_URL === 'string' && API_URL)) return slow('서버주소 없음');
@@ -1034,7 +1044,7 @@ const GPT_URL = "";
       '<span>' + (went.length ? esc(went.map((r) => r.rep + ' ' + r.visits).join(' · ')) : '아직 다녀온 곳 보고가 없습니다') + '</span>' +
       (t.reps.length > went.length ? '<span class="mu">' + esc('방문 보고 없음 ' + (t.reps.length - went.length) + '명') + '</span>' : '') + '<span class="mu">카톡 보고 기준 ›</span></button>';
     const b = $('.trh', scr());
-    if (b) b.onclick = () => go('trail');
+    if (b) b.onclick = () => go('trail', fmtDate_(now_(), 'yyyy-MM-dd')); // 달력 + 오늘 펼침(이슈 #259)
   }
 
   /* ---------- 1-2. 본부장·관리자 홈 '팀 현황'(이슈 #30): 맨 위 팀 전체 한 줄(강조는 여기 하나) → 담당자별 비교 표(눌러서 정렬) → 오늘 다녀온 곳 ---------- */
@@ -3771,39 +3781,133 @@ const GPT_URL = "";
     });
   }
 
-  /* ---------- 10-2. 다녀온 곳(본부장·관리자): 날짜별 사원 한 줄 → 누르면 타임라인 → 동선 점검(누를 때만). 카톡 보고 시각 기준 ---------- */
+  /* ---------- 10-2. 다녀온 곳(본부장·관리자, 이슈 #19·#259): 달력(날짜마다 방문 보고 수 하나) → 날짜를 누르면 그날 사원별 한 줄 → 사원을 누르면 타임라인 → 동선 점검(누를 때만). 카톡 보고 시각 기준 ----------
+     달력은 달을 넘길 때 한 번(team trail=Y&month), 그날 상세는 날짜를 누를 때만 부른다. 화면 안 '사원' 고르기는 그 사원 숫자만(보는 중과 다름).
+     근태처럼 보이지 않게: 칸에는 숫자만(색·배지·이름 없음), 보고 없음 표시는 달력에 없고 평일 상세 맨 아래 작은 글씨로만 */
+  // who: 화면 안에서 고른 사원. owner: 고른 사람(로그인·보는 중) — 로그아웃·다른 계정·보는 중이 바뀌면 고른 사원을 비운다
+  const TRAIL = { who: '', owner: '' };
+  const ymd = (d) => fmtDate_(d, 'yyyy-MM-dd');
+  const monthShift = (m, n) => fmtDate_(new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1 + n, 1), 'yyyy-MM');
+  const monthName = (m) => (m.slice(0, 4) === ymd(now_()).slice(0, 4) ? '' : m.slice(0, 4) + '년 ') + Number(m.slice(5, 7)) + '월';
+  const markDay = (day) => $$('.cald', scr()).forEach((x) => { x.classList.toggle('on', x.dataset.day === day); x.setAttribute('aria-pressed', String(x.dataset.day === day)); });
   async function renderTrail() {
     if (!ownMgr()) return go('today');
-    const [day0, who] = String(S.arg || '').split('|');
-    const day = day0 || fmtDate_(now_(), 'yyyy-MM-dd');
-    const shift = (n) => { const d = parseDate_(day); d.setDate(d.getDate() + n); return fmtDate_(d, 'yyyy-MM-dd'); };
+    const owner = ((S.rep && (S.rep.id || S.rep.name)) || '') + '|' + (S.viewAs || '');
+    if (TRAIL.owner !== owner) { TRAIL.who = ''; TRAIL.owner = owner; }
+    const [a0, who] = String(S.arg || '').split('|');
+    if (who) return trailRep(a0 || ymd(now_()), who);
+    const sel = /^\d{4}-\d{2}-\d{2}$/.test(a0) ? a0 : '';
+    return trailCalendar(sel ? sel.slice(0, 7) : /^\d{4}-\d{2}$/.test(a0) ? a0 : ymd(now_()).slice(0, 7), sel);
+  }
+  async function trailCalendar(month, sel) {
+    const my = paintSeq;
+    const ask = (extra) => safe('team', Object.assign({ trail: 'Y', month: month }, TRAIL.who ? { target: TRAIL.who } : {}, extra || {}));
+    const m = await ask();
+    if (my !== paintSeq) return;
+    if (m.__error) return screenShell(errCard(m.__error));
+    paintCal(m);
+    if (m.__stale) { // 빠른 서버의 낡은 사본(이슈 #157): 먼저 보여 주고 새로 받아 바꾼다
+      const f = await ask({ _fresh: 1 });
+      if (my === paintSeq && !f.__error && $('.cal', scr())) paintCal(f);
+    }
+    function paintCal(d) {
+      const hol = {};
+      (d.holidays || []).forEach((x) => { hol[x] = true; });
+      const y = Number(month.slice(0, 4));
+      const mo = Number(month.slice(5, 7)) - 1;
+      const first = new Date(y, mo, 1).getDay();
+      const last = new Date(y, mo + 1, 0).getDate();
+      let cells = '';
+      for (let i = 0; i < first; i++) cells += '<span class="calx" aria-hidden="true"></span>';
+      for (let n = 1; n <= last; n++) {
+        const day = month + '-' + String(n).padStart(2, '0');
+        const w = (first + n - 1) % 7;
+        const c = (d.days || {})[day] || 0;
+        const cls = ['cald', w === 0 || w === 6 || hol[day] ? 'rest' : '', day === d.today ? 'now' : '', day === sel ? 'on' : ''].filter(Boolean).join(' ');
+        cells += '<button class="' + cls + '" data-day="' + day + '" aria-pressed="' + (day === sel) + '" aria-label="' + esc(Number(month.slice(5, 7)) + '월 ' + n + '일' + (day === d.today ? '(오늘)' : '') + ' 방문 보고 ' + c + '건') + '"><i>' + n + '</i><b class="num">' + (c || '') + '</b></button>';
+      }
+      const opts = ['<option value="">사원 전체</option>'].concat((d.reps || []).map((r) => '<option value="' + esc(r) + '"' + (r === TRAIL.who ? ' selected' : '') + '>' + esc(r) + '</option>')).join('');
+      const h = '<b class="hd">다녀온 곳</b>' +
+        ((d.reps || []).length > 1 ? '<select id="trWho" aria-label="사원 고르기">' + opts + '</select>' : '') +
+        '<div class="calnav"><button class="bt sm bo" id="trPrev">‹ ' + esc(monthName(monthShift(month, -1))) + '</button><b>' + esc(monthName(month)) + '</b><button class="bt sm bo" id="trNext">' + esc(monthName(monthShift(month, 1))) + ' ›</button></div>' +
+        '<div class="cal" role="group" aria-label="' + esc(monthName(month)) + ' 날짜별 방문 보고 수">' + ['일', '월', '화', '수', '목', '금', '토'].map((x, i) => '<span class="calw' + (i === 0 || i === 6 ? ' rest' : '') + '">' + x + '</span>').join('') + cells + '</div>' +
+        '<span class="mu">이번 달 방문 보고 ' + (d.total || 0) + '건 · 보고한 날 ' + (d.reportDays || 0) + '일</span>' +
+        '<div id="trDay"></div><p class="mu">' + esc(d.basis || '') + '</p>';
+      screenShell(h);
+      $('#trPrev').onclick = () => { S.arg = monthShift(month, -1); trailCalendar(monthShift(month, -1), ''); };
+      $('#trNext').onclick = () => { S.arg = monthShift(month, 1); trailCalendar(monthShift(month, 1), ''); };
+      const ws = $('#trWho');
+      if (ws) ws.onchange = () => { TRAIL.who = ws.value; trailCalendar(month, sel); };
+      $$('.cald', scr()).forEach((b) => {
+        b.onclick = () => {
+          sel = sel === b.dataset.day ? '' : b.dataset.day; // 다시 누르면 접는다
+          S.arg = sel || month;
+          markDay(sel);
+          trailDay(sel, month);
+        };
+      });
+      if (sel) trailDay(sel, month);
+    }
+  }
+  /* 달력 아래 그날 상세(지금까지의 하루 화면). 전날·다음 날로 넘기다 달이 바뀌면 달력도 그 달로 */
+  async function trailDay(day, month) {
+    const box = $('#trDay');
+    if (!box) return;
+    if (!day) { box.innerHTML = ''; return; }
+    const shift = (n) => { const d = parseDate_(day); d.setDate(d.getDate() + n); return ymd(d); };
+    box.innerHTML = '<div class="sk-wrap" role="status"><i class="sk sk-c"></i>' + waitHtml('그날 다녀온 곳 정리하는 중') + '</div>';
+    const who = TRAIL.who;
     const t = await safe('team', who ? { trail: 'Y', date: day, target: who } : { trail: 'Y', date: day });
-    if (t.__error) return screenShell(errCard(t.__error));
-    let h = '<b class="hd">' + (who ? esc(who) + ' · ' : '') + '다녀온 곳</b>' +
-      '<div class="btns2"><button class="bt sm bo" data-go="trail" data-arg="' + esc(shift(-1) + (who ? '|' + who : '')) + '">‹ 전날</button><b class="num" style="text-align:center;align-self:center">' + esc(t.label) + '</b>' +
-      '<button class="bt sm bo" data-go="trail" data-arg="' + esc(shift(1) + (who ? '|' + who : '')) + '">다음 날 ›</button></div>';
-    if (!who) {
-      h += '<div class="cd"><div class="list">' + (t.reps.length ? t.reps.map((r) => '<button class="row lk" data-go="trail" data-arg="' + esc(day + '|' + r.rep) + '"><span><b>' + esc(r.rep) + '</b><br><span class="mu">' +
-        esc([r.firstAt + '~' + r.lastAt, '방문 ' + r.visits + '곳', r.fromOffice ? '사무실 출발' : '', r.direct ? '직출' : '', r.field].filter(Boolean).join(' · ')) + '</span></span><span class="mu">›</span></button>').join('')
-        : '<span class="mu">이 날 올라온 보고가 없습니다.</span>') + '</div></div>';
-      if (t.noReport && t.noReport.length) h += '<span class="mu">보고 없음: ' + esc(t.noReport.join(', ')) + '</span>';
-    } else {
-      h += '<div class="cd"><div class="list">' + (t.items.length ? t.items.map((x) => '<div class="row"><span><span class="mu">' + esc(x.time) + ' · ' + esc(x.kind) + '</span><br>' + esc(x.place || (x.kind === '사무실 도착' ? '사무실' : '')) +
-        (x.with || x.note ? '<br><span class="mu">' + esc([x.with ? x.with + ' 동행' : '', x.note].filter(Boolean).join(' · ')) + '</span>' : '') + '</span></div>').join('')
-        : '<span class="mu">이 날 올라온 보고가 없습니다.</span>') + '</div></div>';
-      if (t.visits >= 2) h += '<div id="trCheck"><button class="bt bo" id="trGo">' + IC.nav + '동선 점검(다닌 순서 vs 추천 순서)</button></div>';
-    }
-    h += '<p class="mu">' + esc(t.basis) + '</p>';
-    screenShell(h);
-    const g = $('#trGo');
-    if (g) {
-      g.onclick = async () => {
-        $('#trCheck').innerHTML = '<div class="sk-wrap" role="status"><i class="sk sk-c"></i>' + waitHtml('운전 시간 비교하는 중') + '</div>';
-        const c = await safe('team', { trail: 'Y', date: day, target: who, check: 'Y' });
-        $('#trCheck').innerHTML = '<div class="cd">' + cardLabel('동선 점검') + '<span>' + esc(c.__error || (c.check && c.check.text) || '') + '</span>' +
-          (c.check && c.check.bestOrder && c.check.savedMin >= 5 ? '<span class="mu">추천 순서: ' + esc(c.check.bestOrder.map(shortName).join(' → ')) + '</span>' : '') + '</div>';
+    const on = $('.cald.on', scr());
+    if (!box.isConnected || !on || on.dataset.day !== day) return; // 그사이 다른 날을 누르거나 접음
+    if (t.__error) { box.innerHTML = errCard(t.__error); return; }
+    let h = '<div class="btns2"><button class="bt sm bo" data-sh="-1">‹ 전날</button><b class="num" style="text-align:center;align-self:center">' + esc(t.label) + '</b><button class="bt sm bo" data-sh="1">다음 날 ›</button></div>';
+    h += who ? trailItems(t) : '<div class="cd"><div class="list">' + (t.reps.length ? t.reps.map((r) => '<button class="row lk" data-go="trail" data-arg="' + esc(day + '|' + r.rep) + '"><span><b>' + esc(r.rep) + '</b><br><span class="mu">' +
+      esc([r.firstAt + '~' + r.lastAt, '방문 ' + r.visits + '곳', r.fromOffice ? '사무실 출발' : '', r.direct ? '직출' : '', r.field].filter(Boolean).join(' · ')) + '</span></span><span class="mu">›</span></button>').join('')
+      : '<span class="mu">이 날 올라온 보고가 없습니다.</span>') + '</div></div>' +
+      (t.noReport && t.noReport.length && !t.restDay ? '<span class="mu sm">보고 없음: ' + esc(t.noReport.join(', ')) + '</span>' : '');
+    box.innerHTML = h;
+    wireGo(box);
+    $$('[data-sh]', box).forEach((b) => {
+      b.onclick = () => {
+        const nd = shift(Number(b.dataset.sh));
+        S.arg = nd;
+        if (nd.slice(0, 7) !== month) return trailCalendar(nd.slice(0, 7), nd);
+        markDay(nd);
+        trailDay(nd, month);
       };
-    }
+    });
+    wireCheck(box, day, who, t);
+  }
+  /* 사원 한 명의 타임라인(시각·종류·장소·동행) + 동선 점검 버튼 */
+  function trailItems(t) {
+    return '<div class="cd"><div class="list">' + (t.items.length ? t.items.map((x) => '<div class="row"><span><span class="mu">' + esc(x.time) + ' · ' + esc(x.kind) + '</span><br>' + esc(x.place || (x.kind === '사무실 도착' ? '사무실' : '')) +
+      (x.with || x.note ? '<br><span class="mu">' + esc([x.with ? x.with + ' 동행' : '', x.note].filter(Boolean).join(' · ')) + '</span>' : '') + '</span></div>').join('')
+      : '<span class="mu">이 날 올라온 보고가 없습니다.</span>') + '</div></div>' +
+      (t.visits >= 2 ? '<div class="trCheck"><button class="bt bo trGo">' + IC.nav + '동선 점검(다닌 순서 vs 추천 순서)</button></div>' : '');
+  }
+  function wireCheck(box, day, who, t) {
+    const g = $('.trGo', box);
+    if (!g || !who || !t) return;
+    g.onclick = async () => {
+      const ck = $('.trCheck', box);
+      ck.innerHTML = '<div class="sk-wrap" role="status"><i class="sk sk-c"></i>' + waitHtml('운전 시간 비교하는 중') + '</div>';
+      const c = await safe('team', { trail: 'Y', date: day, target: who, check: 'Y' });
+      ck.innerHTML = '<div class="cd">' + cardLabel('동선 점검') + '<span>' + esc(c.__error || (c.check && c.check.text) || '') + '</span>' +
+        (c.check && c.check.bestOrder && c.check.savedMin >= 5 ? '<span class="mu">추천 순서: ' + esc(c.check.bestOrder.map(shortName).join(' → ')) + '</span>' : '') + '</div>';
+    };
+  }
+  /* 사원 타임라인 화면(날짜 상세에서 사원을 눌렀을 때·담당자 상세의 '다녀온 곳'): 전날·다음 날, 달력으로 */
+  async function trailRep(day, who) {
+    const shift = (n) => { const d = parseDate_(day); d.setDate(d.getDate() + n); return ymd(d); };
+    const t = await safe('team', { trail: 'Y', date: day, target: who });
+    if (t.__error) return screenShell(errCard(t.__error));
+    const h = '<b class="hd">' + esc(who) + ' · 다녀온 곳</b>' +
+      '<div class="btns2"><button class="bt sm bo" data-go="trail" data-arg="' + esc(shift(-1) + '|' + who) + '">‹ 전날</button><b class="num" style="text-align:center;align-self:center">' + esc(t.label) + '</b>' +
+      '<button class="bt sm bo" data-go="trail" data-arg="' + esc(shift(1) + '|' + who) + '">다음 날 ›</button></div>' +
+      trailItems(t) + '<button class="sbt" data-go="trail" data-arg="' + esc(day) + '">‹ 달력으로</button><p class="mu">' + esc(t.basis) + '</p>';
+    screenShell(h);
+    wireCheck(scr(), day, who, t);
   }
 
   /* ---------- 10-3. PIN 바꾸기(모든 역할, 이슈 #21): 지금 PIN + 새 PIN 두 번. AI 대화가 아닌 이 화면에서만 ---------- */
