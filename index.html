@@ -569,7 +569,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = 'b001654'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '6304c2c'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -1915,10 +1915,11 @@ const GPT_URL = "";
       (c.subs || []).forEach((s) => {
         h += '<span>' + esc(s.text) + (s.confirmed ? '' : ' <span class="mu sm">본부장 확인 전</span>') + (ownMgr() && !s.confirmed ? ' <button class="lnk sm" data-sbc="' + esc(s.id) + '">확인</button>' : '') + '</span>';
       });
-      if (c.subShipText) h += '<div id="sbOrdBox"><button class="bt bo wide" id="sbOrder">이번 배송 주문 요청 넣기</button></div><button class="lnk" id="sbKt">배송 안내문</button>' + kt('sbKt', c.subShipText);
+      if (c.subShipText) h += '<div id="sbOrdBox"><button class="bt bo wide" id="sbOrder">이번 배송 주문 요청 넣기</button>' + (c.subOrder ? '<span class="mu sm">' + esc(c.subOrder.line) + '</span>' : '') + '</div><button class="lnk" id="sbKt">배송 안내문</button>' + kt('sbKt', c.subShipText);
       const cs = c.subCandidates || [];
       if (cs.length) {
         h += '<span class="mu">정기배송 후보(평소 같은 간격으로 사는 품목)</span>' + cs.slice(0, 3).map((x) => '<span>' + esc(x.text) + '</span>').join('') +
+          (c.subSpecials && c.subSpecials.length ? '<span class="mu sm">함께 받으시면: ' + esc(c.subSpecials.map((x) => x.text).join(', ')) + '</span>' : '') + // 그달 특판 1~2개(대표 결정 12-21), 작게
           '<div id="sbNewBox"><button class="lnk" id="sbNew">정기배송으로 묶기</button><div id="sbForm" hidden>' +
           cs.map((x, i) => '<label class="sbi"><input type="checkbox" data-sbi="' + i + '"' + (i === 0 ? ' checked' : '') + '> ' + esc(x.label) + '</label>' +
             '<span class="sbn">수량 <input type="number" min="1" class="nin" data-sbq="' + i + '" value="' + Math.max(1, Math.round(x.qty)) + '"> 개 · 주기 <input type="number" min="7" max="365" class="nin" data-sbd="' + i + '" value="' + x.gapDays + '"> 일</span>').join('') +
@@ -1998,7 +1999,7 @@ const GPT_URL = "";
       $('#sbOrder').onclick = async () => {
         const due = c.subs.filter((s) => s.due);
         $('#sbOrder').disabled = true;
-        const r = await safe('order_create', { client: c.name, items: JSON.stringify(due.map((s) => ({ product: s.product, spec: s.spec, qty: s.qty }))), memo: '정기배송' });
+        const r = await safe('order_create', { client: c.name, items: JSON.stringify(due.map((s) => ({ product: s.product, spec: s.spec, qty: s.qty }))), memo: c.subOrder ? c.subOrder.memo : '정기배송' }); // '정기배송 3% · 예상 금액'(대표 결정 12-21)
         if (r.__error || !r.saved) { $('#sbOrder').disabled = false; toast(r.__error || r.message || '주문 요청을 넣지 못했습니다.'); return; }
         for (const s of due) await safe('sub_update', { id: s.id, action: 'shipped', orderId: r.requestId });
         toast((r.warnings && r.warnings.length ? r.warnings[0] + ' ' : '') + '주문 요청을 넣었습니다. 다음 배송일을 미뤘습니다.');
