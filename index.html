@@ -508,7 +508,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '6939089'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '4ebe425'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -2920,9 +2920,13 @@ const GPT_URL = "";
   let histOn = false;
   let backAt = 0;
   /* 화면 위치를 주소(#화면/거래처 등)에 남겨, 페이지를 다시 불러와도 보던 화면으로 연다(이슈 #74) */
-  const hashOf = (tab, arg) => '#' + tab + (arg ? '/' + encodeURIComponent(arg) : '');
+  // 바깥 주소(#k=키, 이슈 #194): 화면 위치를 바꿔도 주소에 키를 남긴다. iPhone 홈 화면 앱은 Safari와 저장소가 따로라
+  // '홈 화면에 추가' 때의 주소에 키가 없으면 키 없음 화면이 된다. 앱스 스크립트 주소(?k=)는 그대로 둔다
+  const keyHash = () => (typeof KEY === 'string' && KEY && !/[?&]k=/.test(location.search) ? 'k=' + KEY : '');
+  const hashOf = (tab, arg) => '#' + tab + (arg ? '/' + encodeURIComponent(arg) : '') + (keyHash() ? '&' + keyHash() : '');
+  const rootUrl = () => location.pathname + location.search + (keyHash() ? '#' + keyHash() : '');
   function hashScreen(h) {
-    const m = /^#([a-z]+)(?:\/(.*))?$/.exec(h || '');
+    const m = /^#([a-z]+)(?:\/(.*))?$/.exec(String(h || '').replace(/[#&]?k=[A-Za-z0-9_-]+/, ''));
     if (!m || !SCREENS[m[1]] || m[1] === 'pin') return null;
     let arg = '';
     try { arg = m[2] ? decodeURIComponent(m[2]) : ''; } catch { arg = ''; }
@@ -2937,7 +2941,7 @@ const GPT_URL = "";
   function histStart() {
     if (histOn) return;
     try {
-      history.replaceState({ alpha: 'root' }, '', location.pathname + location.search);
+      history.replaceState({ alpha: 'root' }, '', rootUrl());
       history.pushState({ alpha: 'tab', tab: S.tab, arg: S.arg || '' }, '', hashOf(S.tab, S.arg));
     } catch { return; }
     histOn = true;
@@ -3073,7 +3077,7 @@ const GPT_URL = "";
   function logout() {
     // 주소의 화면 위치는 지우고, 같은 사람이 다시 들어오면 이어서 열도록 이름과 함께 둔다(다른 사람에게는 홈부터, 이슈 #74)
     if (S.rep && location.hash) store('alphaHashFor', S.rep.name + '\n' + location.hash);
-    try { history.replaceState({ alpha: 'root' }, '', location.pathname + location.search); } catch { /* 무시 */ }
+    try { history.replaceState({ alpha: 'root' }, '', rootUrl()); } catch { /* 무시 */ }
     S.rep = null;
     S.token = '';
     store('alphaToken', null);
@@ -3086,8 +3090,13 @@ const GPT_URL = "";
     $('#login').hidden = false;
   }
 
+  /* 접속 키 없이 열림(이슈 #194): 홈 화면 아이콘 주소에 키가 빠진 경우 등. 처음 받은 링크로 다시 열면 이 기기에 기억한다 */
+  const NO_KEY_TEXT = '접속 키가 없습니다. 처음 받은 알파 링크를 다시 눌러 열어 주세요. 홈 화면 아이콘은 그 링크로 연 화면에서 다시 추가해 주세요.';
+  const noKey = () => typeof KEY === 'string' && !KEY;
+
   async function login(ev) {
     ev.preventDefault();
+    if (noKey()) { $('#loginErr').textContent = NO_KEY_TEXT; return; }
     const name = $('#nameIn').value.trim();
     const pin = $('#pinIn').value.trim();
     $('#loginErr').textContent = '';
@@ -3312,6 +3321,12 @@ const GPT_URL = "";
     S.logout = () => { logout(); store('alphaHashFor', null); }; // 더보기 맨 아래 로그아웃 버튼(이슈 #62). 직접 로그아웃하면 다음에는 홈부터
     setupPull();
     setupDictation();
+    if (noKey()) {
+      $('#boot').hidden = true;
+      $('#login').hidden = false;
+      $('#loginErr').textContent = NO_KEY_TEXT;
+      return;
+    }
     const tok = stored('alphaToken');
     const prof = storedRep();
     if (tok && prof && prof.name) {
