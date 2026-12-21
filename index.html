@@ -475,6 +475,12 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .clamp2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--mut);cursor:pointer}
 .clamp2.open{display:block}
 details.cd>summary{list-style:none;cursor:pointer}
+/* 동선 약속 시간(이슈 #206) */
+.mtd summary{cursor:pointer;padding:6px 0}
+.mtr{gap:8px}
+.mtw{display:flex;gap:6px;flex:none}
+.mtw input,.mtw select{font-size:15px;padding:6px 8px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+.fxs{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 
 </style>
 </head>
@@ -523,7 +529,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = 'a1c8fd5'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = 'b6d4afd'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -1222,6 +1228,11 @@ const GPT_URL = "";
 
   /* ---------- 2. 동선: 오늘 꼭 갈 곳 → TMAP 순서·도착 시각 → 가는 길에 들를 곳 ---------- */
   const mustKey = () => 'alphaMust:' + (S.rep ? S.rep.name : '') + ':' + fmtDate_(now_(), 'yyyy-MM-dd');
+  // 약속 표시(이슈 #206): 약속 시각, 늦으면 빨강(경고 전용), 일찍 도착하면 여유 분, 못 넣은 곳
+  function fxHtml(x) {
+    if (x.notPlaced) return '<span class="tg">오늘 동선에 넣지 못함</span>';
+    return '<span class="tg">약속 ' + esc(x.fixed) + '</span>' + (x.late ? ' <b class="redt">' + x.late + '분 늦음</b>' : x.wait ? ' <span class="mu sm">' + x.wait + '분 여유</span>' : '');
+  }
   async function renderRoute() {
     // 관리자·총괄(이슈 #162): 본인 동선 대신 '팀 다녀온 곳'. '보는 중'으로 관리자·총괄을 볼 때도 같다. 본부장은 그대로
     const who = S.viewAs ? ((S.rep && S.rep.reps) || []).find((x) => x.name === S.viewAs) : S.rep;
@@ -1246,6 +1257,7 @@ const GPT_URL = "";
         '</div><span class="mu sm">날짜를 누르면 꼭 갈 곳에 넣고, 점검은 추천 순서와 운전 시간을 비교합니다.</span></div>';
     }
     h += '<div class="cd">' + cardLabel('오늘 꼭 갈 곳') + '<div class="picked" id="mPicked"></div>' +
+      '<details class="mtd" id="mTimes"><summary class="mu sm">약속 시간·머무는 시간</summary><div id="mTimeList"></div><span class="mu sm">시간을 넣은 곳은 그 시각에 도착하게 고정합니다. 오늘 일정에 시간이 있으면 자동으로 고정합니다.</span></details>' +
       '<div class="btns2"><input id="mQ" placeholder="거래처 이름으로 추가" autocomplete="off"><button class="bt" id="mAdd" style="flex:0 0 auto">' + IC.plus + '추가</button></div><div class="sugg" id="mSug" hidden></div>' +
       (pool.length ? '<span class="mu">' + (Object.keys(why).length ? '자주 가는 곳(최근 30일 방문 횟수)·오늘 일정·챙길 곳에서 고르기' : '오늘 일정·챙길 곳에서 고르기') + '</span><div class="btns" id="mPool">' +
         pool.slice(0, 12).map((c) => '<button class="chip" data-c="' + esc(c) + '"' + (why[c] ? ' title="자주 가는 곳 · ' + esc(why[c]) + '"' : '') + '>' + esc(shortName(c)) + (why[c] ? ' <span class="cnt">' + esc(why[c]) + '</span>' : '') + '</button>').join('') + '</div>' : '') +
@@ -1265,6 +1277,23 @@ const GPT_URL = "";
       $('#mPicked').innerHTML = S.must.length ? S.must.map((c, i) => '<button class="chip on" data-i="' + i + '" aria-label="' + esc(c) + ' 빼기">' + esc(shortName(c)) + '<span class="x">×</span></button>').join('') : '<span class="mu">아직 고른 곳이 없습니다.</span>';
       $$('#mPicked [data-i]').forEach((x) => { x.onclick = () => { S.must.splice(+x.dataset.i, 1); lsSet(mustKey(), S.must); paint(); routeStale(); }; });
       $$('#mPool [data-c]').forEach((x) => { x.hidden = S.must.indexOf(x.dataset.c) >= 0; });
+      // 약속 시간·머무는 시간(이슈 #206): 곳마다 시각(선택)과 머무는 분(기본 20분)
+      const tm = lsGet(timesKey(), {});
+      $('#mTimes').hidden = !S.must.length;
+      $('#mTimeList').innerHTML = S.must.map((c, i) => '<div class="row mtr"><span>' + esc(shortName(c)) + '</span><span class="mtw"><input type="time" data-tt="' + i + '" aria-label="' + esc(c) + ' 약속 시각" value="' + esc((tm[c] && tm[c].t) || '') + '">' +
+        '<select data-ts="' + i + '" aria-label="' + esc(c) + ' 머무는 시간">' + [0, 10, 30, 45, 60, 90].map((m) => '<option value="' + m + '"' + (((tm[c] && tm[c].s) || 0) === m ? ' selected' : '') + '>' + (m ? m + '분' : '기본') + '</option>').join('') + '</select></span></div>').join('');
+      $$('#mTimeList [data-tt], #mTimeList [data-ts]').forEach((x) => {
+        x.onchange = () => {
+          const i = +(x.dataset.tt || x.dataset.ts);
+          const c = S.must[i];
+          const all = lsGet(timesKey(), {});
+          const v = all[c] || {};
+          if (x.dataset.tt !== undefined) v.t = x.value; else v.s = +x.value;
+          all[c] = v;
+          lsSet(timesKey(), all);
+          routeStale();
+        };
+      });
     };
     S.routePaint = paint;
     const add = (name) => {
@@ -1478,6 +1507,12 @@ const GPT_URL = "";
 
   /* 주소 검색: 카카오 우편번호 서비스를 화면 위에 띄워 고른 도로명 주소를 돌려준다(키 필요 없음) */
   const addrMap = () => lsGet('alphaAddr', {});
+  const timesKey = () => mustKey() + ':t';
+  const timeParams = () => {
+    const tm = lsGet(timesKey(), {});
+    const pick = (f) => S.must.filter((c) => tm[c] && tm[c][f]).map((c) => c + '=' + tm[c][f]).join('|');
+    return { times: pick('t'), stays: pick('s') };
+  };
   const mustParam = () => { const m = addrMap(); return S.must.map((n) => (m[n] ? n + '::' + m[n] : n)).join('|'); };
   const Postcode = () => (window.kakao && window.kakao.Postcode) || (window.daum && window.daum.Postcode);
   function addrSearch(title, q) {
@@ -1542,7 +1577,7 @@ const GPT_URL = "";
     out.classList.remove('old');
     const stopAnim = routeSearching(out, S.must.length);
     showOut(out);
-    const r = await safe('visit_list', { must: mustParam(), start: startParam(start), back: start ? String(back) : 'false' });
+    const r = await safe('visit_list', Object.assign({ must: mustParam(), start: startParam(start), back: start ? String(back) : 'false' }, timeParams()));
     stopAnim();
     $('#mGo').disabled = false;
     if (r.__error) { out.innerHTML = errCard(r.__error); return r; }
@@ -1573,18 +1608,20 @@ const GPT_URL = "";
         esc(km(far.reduce((s2, x) => s2 + x.extraKm, 0))) + ' 줄어듭니다.</span><div class="acts"><button class="bt sm bo" data-dropfar="1">추천 안 하는 곳 모두 빼고 다시 짜기</button></div></div>';
     }
     r.stops.forEach((x) => {
-      o += '<div class="st' + (x.notToday ? ' far' : '') + '"><span class="dot">' + x.order + '</span><div class="body">' + (x.arrive ? '<span class="t">' + esc(x.arrive) + '</span>' : '') +
+      const si = r.stops.indexOf(x);
+      o += '<div class="st' + (x.notToday ? ' far' : '') + '"><span class="dot">' + x.order + '</span><div class="body">' + (x.arrive ? '<span class="t" data-at="' + si + '">' + esc(x.arrive) + '</span>' : '') +
+        (x.fixed || x.notPlaced ? '<span class="fxs" data-fx="' + si + '">' + fxHtml(x) + '</span>' : '') +
         (x.notToday ? '<span class="tg rd">오늘 동선에 추천 안함</span>' : '') + '<b>' + esc(x.client) + '</b>' +
         '<span class="mu">' + esc(x.noAddress ? '주소 없음 · 주소 찾기' : x.unlocated ? '주소로 위치를 찾지 못해 순서에서 뺐습니다' : (x.address || x.region || '')) + '</span>' +
         (x.legMin !== null && x.legMin !== undefined ? '<span class="leg">앞 지점에서 ' + esc(km(x.legKm)) + ' · ' + esc(x.legMin) + '분</span>' : '') +
         (x.notToday ? '<span class="mu redt">' + esc(x.notTodayWhy) + '</span>' : '') +
         (x.pref ? '<span class="mu sm">원장 성향: ' + esc(x.pref) + '</span>' : '') +
-        '<div class="acts"><button class="bt sm bo" data-go="visit" data-arg="' + esc(x.client) + '">브리핑</button>' +
+        '<div class="acts">' + (x.arrive && r.fixedApplied ? '<button class="bt sm bo" data-more="' + si + '">10분 더 있음</button>' : '') + '<button class="bt sm bo" data-go="visit" data-arg="' + esc(x.client) + '">브리핑</button>' +
         (x.unlocated || x.noAddress ? '<button class="bt sm red" data-addr="' + esc(x.input || x.client) + '">' + IC.search + '주소 찾기</button>'
           : '<a class="bt sm bo" target="_blank" rel="noopener" href="' + esc(x.mapUrl) + '">' + IC.nav + '길안내</a>' + (x.lat ? '<button class="bt sm bo" data-park="' + esc(x.client) + '" data-lat="' + x.lat + '" data-lon="' + x.lon + '">주차</button>' : '')) +
         '<button class="bt sm ' + (x.notToday ? 'red' : 'del') + '" data-drop="' + esc(x.input || x.client) + '" data-name="' + esc(x.client) + '">빼기</button></div><div class="parkbox" hidden></div></div></div>';
     });
-    if (r.back && r.returnAt) o += '<div class="st home"><span class="dot">' + IC.pin + '</span><div class="body"><span class="t">' + esc(r.returnAt) + '</span><b>' + esc(r.start) + ' 복귀</b>' + (r.returnKm ? '<span class="leg">' + esc(km(r.returnKm)) + '</span>' : '') + '</div></div>';
+    if (r.back && r.returnAt) o += '<div class="st home"><span class="dot">' + IC.pin + '</span><div class="body"><span class="t" id="rRet">' + esc(r.returnAt) + '</span><b>' + esc(r.start) + ' 복귀</b>' + (r.returnKm ? '<span class="leg">' + esc(km(r.returnKm)) + '</span>' : '') + '</div></div>';
     o += '</div><span class="mu">' + esc(r.note || '') + '</span>';
     if (r.unknown && r.unknown.length) {
       o += '<div class="note warnbox"><b>거래처 목록에 없는 곳 ' + r.unknown.length + '곳</b><span>주소를 찾아 넣으면 동선에 들어갑니다.</span><div class="acts">' +
@@ -1619,6 +1656,27 @@ const GPT_URL = "";
       return before - S.must.length;
     };
     $$('[data-drop]', out).forEach((x) => { x.onclick = () => drop([x.dataset.drop, x.dataset.name]); });
+    // 여기 10분 더 있음(이슈 #206): 뒤 도착 시각을 다시 계산(TMAP 다시 안 부름), 약속에 늦게 되는 줄만 빨강
+    $$('[data-more]', out).forEach((x) => {
+      x.onclick = async () => {
+        const i = +x.dataset.more;
+        x.disabled = true;
+        const res = await safe('route_shift', { stops: JSON.stringify(r.stops.map((z) => ({ arrive: z.arrive, legMin: z.legMin, stay: z.stay || r.stayMin, fixed: z.fixed || '' }))), from: i, extra: 10, stayMin: r.stayMin, returnLegMin: r.returnLegMin || 0 });
+        x.disabled = false;
+        if (res.__error) { toast(res.__error); return; }
+        res.stops.forEach((z, j) => {
+          const st = r.stops[j];
+          Object.assign(st, { arrive: z.arrive, stay: z.stay, wait: z.wait || undefined, late: z.late || undefined });
+          const at = $('[data-at="' + j + '"]', out);
+          if (at) at.textContent = z.arrive;
+          const fx = $('[data-fx="' + j + '"]', out);
+          if (fx) fx.innerHTML = fxHtml(st);
+        });
+        if (res.returnAt && $('#rRet', out)) $('#rRet', out).textContent = res.returnAt;
+        const late = r.stops.filter((z) => z.late).length;
+        toast(shortName(r.stops[i].client) + '에 10분 더 있는 것으로 뒤 도착 시각을 다시 계산했습니다' + (late ? ' · 늦는 약속 ' + late + '곳' : '') + '.');
+      };
+    });
     // 주소 찾기: 고른 주소를 이 기기에 기억하고 다시 계산
     $$('[data-addr]', out).forEach((x) => {
       x.onclick = async () => {
