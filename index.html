@@ -471,7 +471,7 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .chl{display:flex;flex-wrap:wrap;gap:4px 14px}
 .cd.hi{border-color:var(--brand);border-width:1.5px}
 .cd.hi .btns2 input{flex:1;min-width:0;font-size:15px;padding:8px 10px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
-.tl{display:flex;flex-direction:column;gap:2px;padding:10px 0;border-bottom:1px solid var(--line)}
+.tlr{display:flex;flex-direction:column;gap:2px;padding:10px 0;border-bottom:1px solid var(--line)}
 .clamp2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--mut);cursor:pointer}
 .clamp2.open{display:block}
 details.cd>summary{list-style:none;cursor:pointer}
@@ -523,7 +523,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '00e1976'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = 'a1c8fd5'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -1900,12 +1900,12 @@ const GPT_URL = "";
         '<div class="wfb" hidden>' + x.items.map((it) => '<div class="row"><span>' + esc(it.product) + (it.spec ? ' <span class="mu">' + esc(it.spec) + '</span>' : '') + '</span><span class="mu num">' + esc(it.amountText + qty(it.qty)) + '</span></div>').join('') + '</div>';
     }
     if (x.kind === 'visit') {
-      return '<div class="tl"><span>' + d + '방문(' + esc(x.src) + ')' + (x.rep ? ' <span class="mu sm">' + esc(x.rep) + '</span>' : '') + (x.tags ? ' <span class="tg">' + esc(x.tags) + '</span>' : '') + '</span>' +
+      return '<div class="tlr"><span>' + d + '방문(' + esc(x.src) + ')' + (x.rep ? ' <span class="mu sm">' + esc(x.rep) + '</span>' : '') + (x.tags ? ' <span class="tg">' + esc(x.tags) + '</span>' : '') + '</span>' +
         '<span class="clamp2" role="button" tabindex="0">' + esc(x.text).replace(/\n/g, '<br>') + (x.next ? ' → ' + esc(x.next) : '') + '</span></div>';
     }
-    if (x.kind === 'request') return '<div class="tl"><span>' + d + '주문 요청(' + esc(x.status) + ') <span class="mu sm">' + esc(x.items.map((it) => it.product + (it.spec ? ' ' + it.spec : '') + qty(it.qty)).join(', ')) + '</span></span></div>';
-    if (x.kind === 'ship') return '<div class="tl"><span>' + d + '배송 <span class="mu sm">' + esc(x.text) + '</span></span></div>';
-    return '<div class="tl"><span>' + d + esc(x.text) + '</span></div>';
+    if (x.kind === 'request') return '<div class="tlr"><span>' + d + '주문 요청(' + esc(x.status) + ') <span class="mu sm">' + esc(x.items.map((it) => it.product + (it.spec ? ' ' + it.spec : '') + qty(it.qty)).join(', ')) + '</span></span></div>';
+    if (x.kind === 'ship') return '<div class="tlr"><span>' + d + '배송 <span class="mu sm">' + esc(x.text) + '</span></span></div>';
+    return '<div class="tlr"><span>' + d + esc(x.text) + '</span></div>';
   }
   function paintTimeline(c, hist, chip) {
     const box = $('#tlBox');
