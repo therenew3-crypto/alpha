@@ -150,15 +150,19 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .redt{color:var(--redt)}
 .map{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:12px 14px;border-radius:var(--r-sm);background:var(--bg2)}
 .rg{font-weight:700;font-size:14px}.ar{color:var(--mut)}
-.rec{display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 0;border-radius:var(--r-md);background:var(--card);border:1px solid var(--line)}
-.mic{width:76px;height:76px;border-radius:50%;border:0;background:var(--brand);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(1,66,73,.3)}
-.mic.on{background:var(--red);box-shadow:0 0 0 0 rgba(217,45,32,.5);animation:micRing 1.4s ease-out infinite}
-@keyframes micRing{0%{box-shadow:0 0 0 0 rgba(217,45,32,.5)}100%{box-shadow:0 0 0 18px rgba(217,45,32,0)}}
-@media (prefers-reduced-motion:reduce){.mic.on{animation:none;box-shadow:0 0 0 6px var(--redbg)}}
-.micw{display:flex;align-items:center;gap:12px}
+@keyframes micRing{0%{box-shadow:0 0 0 0 rgba(217,45,32,.5)}100%{box-shadow:0 0 0 10px rgba(217,45,32,0)}}
 .lvl{display:flex;align-items:flex-end;gap:3px;height:28px}.lvl[hidden]{display:none}
 .lvl i{display:block;width:6px;border-radius:3px;background:var(--line)}.lvl i:nth-child(1){height:8px}.lvl i:nth-child(2){height:12px}.lvl i:nth-child(3){height:16px}.lvl i:nth-child(4){height:22px}.lvl i:nth-child(5){height:28px}
 .lvl i.on{background:var(--red)}
+/* 방문 기록 입력 방식(이슈 #247): 글 칸 아래 작은 회색 버튼 두 개(카톡 캡처 넣기·말로 하기). 녹음 중이면 말로 하기만 빨강 */
+.rin{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:-6px}
+.sbt{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--bg2);color:var(--mut);font-size:13.5px;font-weight:600;font-family:var(--font)}
+.sbt .ico{display:inline-flex}.sbt:disabled{opacity:.5}
+.sbt.on{background:var(--red);border-color:var(--red);color:#fff;animation:micRing 1.4s ease-out infinite}
+@media (prefers-reduced-motion:reduce){.sbt.on{animation:none}}
+.lvl.sm{height:18px}.lvl.sm i{width:4px}
+.capd.dup{opacity:.75}
+#rInterim:empty,#rFix:empty,#rCapOut:empty,#rOrg[hidden]{display:none}.capd.done{gap:4px}
 .itm{min-height:1.2em;color:var(--mut)}
 .vfx{text-align:left}
 .pk{border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden;background:var(--card)}
@@ -562,7 +566,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = 'dff8b58'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '5cebd84'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -2157,17 +2161,22 @@ const GPT_URL = "";
     }
   }
 
-  /* ---------- 4. 방문 기록(말로) ---------- */
+  /* ---------- 4. 방문 기록(적기·말로·카톡 캡처) ---------- */
+  // 입력 방식(이슈 #247, 대표 12-21): 맨 위는 글 칸, 그 아래 작은 회색 버튼 두 개 — '카톡 캡처 넣기'(사진 여러 장)·'말로 하기'(작은 마이크).
+  // 예전 큰 '눌러서 말하기' 버튼은 없앴다. 녹음 중 표시(이슈 #102: 빨간색·경과 시간·소리 막대·중간 결과)는 작은 버튼에서 그대로
+  const MIC_SM = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+  const IMG_SM = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>';
   async function renderRecord() {
     const client = S.arg || '';
-    let h = '<b class="hd">방문 기록</b><span class="mu">말하거나 적으면 알파가 정리합니다. 저장 전에 확인합니다.</span>';
+    let h = '<b class="hd">방문 기록</b><span class="mu">적거나 말하거나 카톡 캡처를 넣으면 알파가 정리합니다. 저장 전에 확인합니다.</span>';
     h += '<input id="rClient" placeholder="거래처 이름" value="' + esc(client) + '">';
-    // 녹음 중 표시(이슈 #102): 빨간 버튼·고리·정지 아이콘·경과 시간·소리 크기 막대, 중간 결과는 회색 줄
-    h += '<div class="rec"><div class="micw"><button class="mic" id="rMic" aria-label="말로 입력" ' + (S.dict ? '' : 'hidden') + '><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>' +
-      '<span class="lvl" id="rLvl" hidden aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></div><span class="mono" id="rState">' + (S.dict ? '눌러서 말하기' : '아래에 적어 주세요') + '</span></div>';
     h += '<textarea id="rText" rows="4" placeholder="예: 원장님이 경쟁사 견본 써 봤는데 입자가 안 맞는대. 세트 가격이면 다시 쓰겠다고. 다음 주 화요일에 견적 드리기로."></textarea>';
-    h += '<span class="mu itm" id="rInterim" aria-live="polite"></span><div id="rFix"></div>';
-    // 보는 중에는 읽기 전용(이슈 #130): 정리·저장 버튼을 막는다. 따로 안내 줄을 두지 않고 버튼 글자로(이슈 #242)
+    h += '<div class="rin"><button class="sbt" id="rCap"' + (viewing() ? ' disabled' : '') + '>' + IMG_SM + '카톡 캡처 넣기</button>' +
+      (S.dict ? '<button class="sbt" id="rMic" aria-label="말로 입력"><i class="ico">' + MIC_SM + '</i><span id="rState">말로 하기</span></button>' : '') +
+      '<span class="lvl sm" id="rLvl" hidden aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>' +
+      '<input type="file" id="rCapIn" accept="image/*" multiple hidden></div>';
+    h += '<span class="mu itm" id="rInterim" aria-live="polite"></span><div id="rFix"></div><div id="rCapOut"></div>';
+    // 보는 중에는 읽기 전용(이슈 #130): 정리·저장·캡처 버튼을 막는다. 따로 안내 줄을 두지 않고 버튼 글자로(이슈 #242)
     h += '<button class="bt" id="rOrg"' + (viewing() ? ' disabled' : '') + '>' + (viewing() ? '저장은 본인 화면에서' : S.sample ? '알파가 정리' : '확인하고 저장') + '</button><div id="rOut"></div>';
     screenShell(h);
     if (S.dict) {
@@ -2178,7 +2187,150 @@ const GPT_URL = "";
         S.dict.start().catch(() => toast('마이크를 쓸 수 없습니다. 적어 주세요.'));
       };
     }
+    $('#rCap').onclick = () => { if (!viewing()) $('#rCapIn').click(); };
+    $('#rText').addEventListener('focus', () => { $('#rOrg').hidden = false; });
+    $('#rCapIn').onchange = (e) => { const f = Array.from(e.target.files || []); e.target.value = ''; if (f.length) captureRead(f); };
     $('#rOrg').onclick = organize;
+  }
+
+  /*
+   * 카톡 캡처 읽기(이슈 #247): 사진은 휴대폰에서 줄여(가로 1280px·한 장 약 1.4MB 이하 JPEG) 서버 journal_ocr로 보낸다.
+   * 서버는 글을 읽어 일지 카드만 돌려주고 저장하지 않는다. 카드마다 고친 뒤 '저장'(journal_create, 출처 '카톡 캡처').
+   * 원본 사진은 휴대폰에도 서버에도 남기지 않는다. 다른 분 보고는 빠지고 한 줄로 알린다(본부장·관리자는 '팀원 보고로 넣기').
+   */
+  const CAP_MAX = 4;
+  const CAP_FAIL = '사진에서 글을 찾지 못했습니다';
+  function shrinkImage(file) {
+    return new Promise((resolve) => {
+      if (!file || !/^image\//.test(file.type || '')) { resolve(''); return; }
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        const k = Math.min(1, 1280 / img.width, 3200 / img.height);
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.width * k));
+        c.height = Math.max(1, Math.round(img.height * k));
+        const g = c.getContext('2d');
+        g.fillStyle = '#fff';
+        g.fillRect(0, 0, c.width, c.height);
+        g.drawImage(img, 0, 0, c.width, c.height);
+        let q = 0.85;
+        let d = c.toDataURL('image/jpeg', q);
+        while (d.length > 1900000 && q > 0.4) { q -= 0.15; d = c.toDataURL('image/jpeg', q); }
+        resolve(d.length > 2700000 ? '' : d);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); resolve(''); };
+      img.src = url;
+    });
+  }
+  async function captureRead(files, team, ready) {
+    const out = $('#rCapOut');
+    if (!out) return;
+    if (files.length > CAP_MAX) toast('한 번에 ' + CAP_MAX + '장까지 읽습니다.');
+    const list = files.slice(0, CAP_MAX);
+    out.innerHTML = '<div class="cd"><span class="mu">캡처에서 글을 읽는 중… 사진 ' + list.length + '장</span></div>';
+    const images = ready || (await Promise.all(list.map(shrinkImage))).filter(Boolean);
+    if (!images.length) { capFail(out); return; }
+    let r;
+    try { r = await runOp('journal_ocr', team ? { images: images, team: 'Y' } : { images: images }); } catch (e) {
+      if (out.isConnected) out.innerHTML = errCard(e.message.replace(/^[A-Z_]+: /, ''));
+      return;
+    }
+    if (!out.isConnected) return;
+    if (!r.drafts.length && !r.excluded && !r.outScope) { capFail(out, r.message && r.message.indexOf(CAP_FAIL) < 0 ? r.message : ''); return; }
+    let h = '';
+    if (r.note) h += '<span class="mu sm" id="capNote">' + esc(r.note) + (r.excluded && isMgr() && !team ? ' · <button class="lnk" id="capTeam">팀원 보고로 넣기</button>' : '') + '</span>';
+    h += r.drafts.map((d, i) => draftCard(d, i)).join('');
+    if (!r.drafts.length) h += '<div class="cd"><span class="mu">내 보고가 없습니다.</span></div>';
+    out.innerHTML = h;
+    // 한 화면에 강조는 하나(대표 12-15): 카드가 있는 동안 아래 '확인하고 저장'은 숨기고, 글 칸을 다시 누르면 보인다
+    if (r.drafts.some((d) => !d.duplicate) && $('#rOrg')) $('#rOrg').hidden = true;
+    if ($('#capTeam')) $('#capTeam').onclick = () => captureRead(list, true, images);
+    r.drafts.forEach((d, i) => wireDraft(out, d, i));
+  }
+  function capFail(out, msg) {
+    if ($('#rOrg')) $('#rOrg').hidden = false;
+    out.innerHTML = '<div class="cd"><span class="mu">' + esc(msg || CAP_FAIL) + (msg ? '' : ' · <button class="lnk" id="capPaste">글로 붙여넣기</button>') + '</span></div>';
+    if ($('#capPaste')) $('#capPaste').onclick = () => { out.innerHTML = ''; $('#rText').placeholder = '카톡 보고 글을 길게 눌러 복사해 여기에 붙여 넣어 주세요.'; $('#rText').focus(); };
+  }
+  function draftCard(d, i) {
+    const when = d.time ? d.visitDate + 'T' + d.time : '';
+    if (d.duplicate) {
+      return '<div class="cd capd dup" data-cd="' + i + '"><b>' + esc(d.client || d.place) + '</b><span class="mu sm">' + esc(d.duplicate.note) + '</span></div>';
+    }
+    const pick = !d.client && d.candidates.length ? '<span class="mu sm">어느 거래처인가요?</span><div class="btns">' + d.candidates.map((n) => '<button class="chip" data-cc="' + esc(n) + '">' + esc(n) + '</button>').join('') + '</div>' : '';
+    const info = [d.matchedBy === '주소' ? '사진 주소로 맞춤' : '', d.address ? '사진 주소: ' + d.address + (d.addressSame ? ' · 거래처 주소와 같음' : '') : '',
+      d.people ? '만난 사람: ' + d.people : '', d.request ? '요청: ' + d.request : '', d.tags ? '태그: ' + d.tags : ''].filter(Boolean);
+    return '<div class="cd capd" data-cd="' + i + '">' + cardLabel(d.mine ? '캡처에서 읽음' : d.rep + ' 님 보고') +
+      '<input class="cClient" placeholder="거래처 이름" value="' + esc(d.client || (d.candidates.length ? '' : d.place)) + '">' + pick +
+      '<label class="mu">시각' + (d.timeFrom ? ' <span class="sm">(' + esc(d.timeFrom) + ')</span>' : '') + (when ? '<input class="cWhen" type="datetime-local" value="' + esc(when) + '">' : '<input class="cWhen" type="date" value="' + esc(d.visitDate) + '">') + '</label>' +
+      '<textarea class="cContent" rows="3">' + esc(d.content) + '</textarea>' +
+      '<label class="mu">다음 할 일<input class="cNext" value="' + esc(d.nextAction) + '"></label>' +
+      '<label class="mu">다음 연락일<input class="cDate" type="date" value="' + esc(d.nextDate) + '"></label>' +
+      (info.length ? '<span class="mu sm">' + esc(info.join(' · ')) + '</span>' : '') +
+      '<button class="bt cSave"' + (viewing() ? ' disabled' : '') + '>' + (viewing() ? '저장은 본인 화면에서' : '저장') + '</button><div class="cOut"></div></div>';
+  }
+  function wireDraft(out, d, i) {
+    const card = out.querySelector('[data-cd="' + i + '"]');
+    if (!card || d.duplicate) return;
+    const q = (c) => card.querySelector(c);
+    $$('[data-cc]', card).forEach((b) => { b.onclick = () => { q('.cClient').value = b.dataset.cc; $$('[data-cc]', card).forEach((x) => x.classList.toggle('on', x === b)); }; });
+    q('.cSave').onclick = async () => {
+      const client = q('.cClient').value.trim();
+      const content = q('.cContent').value.trim();
+      if (!client || !content) { toast('거래처와 내용을 넣어 주세요.'); return; }
+      const body = { client: client, content: content, visitDate: q('.cWhen').value.slice(0, 10), nextAction: q('.cNext').value.trim(), nextDate: q('.cDate').value, tags: d.tags || '', source: '카톡 캡처' };
+      if (!d.mine) body.forRep = d.rep;
+      q('.cSave').disabled = true;
+      q('.cOut').innerHTML = '<span class="mu sm">저장하는 중…</span>';
+      try {
+        const r = await runOp('journal_create', body);
+        if (r.needChoice) {
+          q('.cSave').disabled = false;
+          q('.cOut').innerHTML = '<span class="mu sm">어느 거래처인가요?</span><div class="btns">' + r.candidates.slice(0, 3).map((n) => '<button class="chip" data-cc="' + esc(n) + '">' + esc(n) + '</button>').join('') + '</div>';
+          $$('.cOut [data-cc]', card).forEach((b) => { b.onclick = () => { q('.cClient').value = b.dataset.cc; q('.cOut').innerHTML = ''; }; });
+          return;
+        }
+        if (body.nextDate && d.mine && !r.duplicate) await runOp('schedule_create', { date: body.nextDate, client: r.journal.client, title: body.nextAction || '후속 연락' }).catch(() => null);
+        card.classList.add('done');
+        card.innerHTML = '<div class="row"><span><b>' + esc(r.journal.client) + '</b> <span class="mu sm">' + esc(r.journal.visitDate || body.visitDate) + '</span></span><span class="tg">' + (r.duplicate ? '이미 있음 · 한 건으로' : '저장됨') + '</span></div>' +
+          (r.duplicate ? '<span class="mu sm">' + esc(r.message) + '</span>' : '') + '<div class="cOrd"></div>';
+        if (d.order) askOrder(card.querySelector('.cOrd'), r.journal.client, d.order);
+      } catch (e) {
+        q('.cSave').disabled = false;
+        q('.cOut').innerHTML = '<span class="mu sm">' + esc(e.message.replace(/^[A-Z_]+: /, '')) + '</span>';
+      }
+    };
+  }
+  // 본문에 '주문'이 있으면 한 번만 묻는다(이슈 #247). 만들면 지금 주문 요청(order_create)과 같고 발송 확인(#239) 대상에도 오른다
+  function askOrder(box, client, o) {
+    box.innerHTML = '<div class="row"><span>주문 요청도 만들까요? <span class="mu sm">' + esc(o.text) + '</span></span></div><div class="btns"><button class="chip" data-o="y">만들기</button><button class="chip" data-o="n">아니요</button></div>';
+    box.querySelector('[data-o="n"]').onclick = () => { box.innerHTML = ''; };
+    box.querySelector('[data-o="y"]').onclick = () => {
+      box.innerHTML = '<label class="mu">제품<input class="oP" value="' + esc(o.product) + '"></label><label class="mu">규격<input class="oS" value="' + esc(o.spec || '') + '" placeholder="여러 규격이면 골라 주세요"></label>' +
+        '<label class="mu">수량<input class="oQ" type="number" min="1" value="' + esc(o.qty || '') + '"></label><div class="oSpec"></div><button class="bt oGo">주문 요청 넣기</button><span class="mu sm oMsg"></span>';
+      const q = (c) => box.querySelector(c);
+      q('.oGo').onclick = async () => {
+        const item = { product: q('.oP').value.trim(), spec: q('.oS').value.trim(), qty: Number(q('.oQ').value) || 0 };
+        if (!item.product || !item.qty) { toast('제품과 수량을 넣어 주세요.'); return; }
+        q('.oGo').disabled = true;
+        try {
+          const r = await runOp('order_create', { client: client, items: [item], memo: '카톡 캡처: ' + o.text });
+          q('.oGo').disabled = false;
+          if (r.needSpec) {
+            q('.oSpec').innerHTML = '<div class="btns">' + r.specs.map((x) => '<button class="chip" data-sp="' + esc(x) + '">' + esc(x) + '</button>').join('') + '</div>';
+            $$('[data-sp]', box).forEach((b) => { b.onclick = () => { q('.oS').value = b.dataset.sp.replace(q('.oP').value.trim(), '').trim() || b.dataset.sp; q('.oSpec').innerHTML = ''; }; });
+            return;
+          }
+          if (r.needChoice) { q('.oMsg').textContent = '어느 거래처인지 골라 주세요: ' + r.candidates.join(', '); return; }
+          box.innerHTML = '<div class="row"><span>주문 요청 접수</span><span class="tg">사무실로</span></div>' + (r.warnings && r.warnings.length ? '<span class="mu sm">' + esc(r.warnings.join(' · ')) + '</span>' : '');
+        } catch (e) {
+          q('.oGo').disabled = false;
+          q('.oMsg').textContent = e.message.replace(/^[A-Z_]+: /, '');
+        }
+      };
+    };
   }
 
   /*
@@ -2920,7 +3072,7 @@ const GPT_URL = "";
     const row = (attr, icon, title, sub) => '<button class="row lk" ' + attr + '><span style="display:flex;gap:12px;align-items:center"><span class="qi" style="width:40px;height:40px;border-radius:13px;display:flex;align-items:center;justify-content:center;background:var(--bg2);flex:none">' + icon + '</span><span><b>' + esc(title) + '</b>' + (sub ? '<br><span class="mu">' + esc(sub) + '</span>' : '') + '</span></span><span class="mu">›</span></button>';
     h += '<div id="perf"></div>';
     h += '<div class="cd"><div class="list">' +
-      row('data-go="record"', IC.pen, '방문 기록', '말하거나 적으면 정리해서 저장') +
+      row('data-go="record"', IC.pen, '방문 기록', '적거나 말하거나 카톡 캡처로 정리해서 저장') +
       row('data-go="ship"', IC.truck, '배송·송장 조회', '거래처 이름이나 송장번호로') +
       row('data-go="area"', IC.pin, '지역 방문 리스트', '갈 지역의 우선순위 거래처') +
       row('data-go="collect"', IC.grid, '미수 회수 계획', '거래처마다 약속 입금·출고정지 의견') +
@@ -3884,7 +4036,7 @@ const GPT_URL = "";
     const buzz = () => { try { if (navigator.vibrate) navigator.vibrate(30); } catch { /* 진동 없는 기기 */ } };
     const paint = (on) => {
       const m = $('#rMic');
-      if (m) { m.classList.toggle('on', on); m.setAttribute('aria-label', on ? '말하기 끝내기' : '말로 입력'); m.innerHTML = on ? MIC_STOP : MIC_ICON; }
+      if (m) { m.classList.toggle('on', on); m.setAttribute('aria-label', on ? '말하기 끝내기' : '말로 입력'); (m.querySelector('.ico') || m).innerHTML = on ? MIC_STOP : MIC_ICON; } // 작은 '말로 하기' 버튼은 아이콘만 바꾼다(이슈 #247)
       const lv = $('#rLvl');
       if (lv) lv.hidden = !on;
       const it = $('#rInterim');
@@ -3927,7 +4079,7 @@ const GPT_URL = "";
       if (s0.lock) s0.lock.release().catch(() => { /* 무시 */ });
       paint(false);
       const el = $('#rState');
-      if (el) el.textContent = '눌러서 말하기';
+      if (el) el.textContent = '말로 하기';
       buzz();
       const said = s0.said.trim();
       if (said) {
@@ -3995,8 +4147,8 @@ const GPT_URL = "";
       },
     };
   }
-  const MIC_ICON = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
-  const MIC_STOP = '<svg width="24" height="24" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="#fff"/></svg>';
+  const MIC_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+  const MIC_STOP = '<svg width="16" height="16" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>';
 
   /*
    * 새 배포 자동 반영(이슈 #158): 휴대폰에서 앱을 띄워 둔 채 쓰면 화면 코드가 예전 것 그대로라 새 배포가 들어가지 않았다.
