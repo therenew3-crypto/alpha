@@ -582,7 +582,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = 'bd4a483'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '085f351'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -2075,7 +2075,7 @@ const GPT_URL = "";
   function clientHead(c) {
     const won = (t) => (t ? t : '');
     const l1 = [c.rep ? '담당 ' + c.rep : '', c.firstOrder ? '첫 주문 ' + c.firstOrder : '', c.lastOrder ? '최근 주문 ' + c.lastOrder : '', c.avgOrderGapDays ? '평소 ' + c.avgOrderGapDays + '일 간격' : ''].filter(Boolean).join(' · ');
-    const l2 = [c.thisYearText ? '올해 ' + won(c.thisYearText) : '', c.lastYearText ? '작년 ' + won(c.lastYearText) : '', c.receivableText && c.receivableText !== '없음' ? '미수 ' + c.receivableText + (c.receivableBad ? ' · 별도 관리' : '') : ''].filter(Boolean).join(' · ');
+    const l2 = [c.thisYearText ? '올해 ' + won(c.thisYearText) : '', c.lastYearText ? '작년 ' + won(c.lastYearText) : '', c.receivableText && c.receivableText !== '없음' ? '미수 ' + c.receivableText + (c.receivableBad ? ' · 별도 관리' : '') + (c.receivableLine ? ' · ' + c.receivableLine : '') : ''].filter(Boolean).join(' · ');
     const tel = String(c.phone || '').replace(/[^0-9+]/g, '');
     const l3 = (c.address ? '<a class="lnk sm" target="_blank" rel="noopener" href="https://map.kakao.com/link/search/' + encodeURIComponent(c.address) + '">' + IC.nav + esc(c.address) + '</a>' : '') +
       (tel ? '<a class="lnk sm" href="tel:' + esc(tel) + '">' + esc(c.phone) + '</a>' : '');
@@ -2587,7 +2587,7 @@ const GPT_URL = "";
     let h = clientSearchHtml() + '<div class="btns rcs">' + [['amount', '금액 큰 순'], ['old', '오래된 순']].map((x) => '<button class="chip rcc' + (rc.sort === x[0] ? ' on' : '') + '" data-rcs="' + x[0] + '">' + x[1] + '</button>').join('') +
       (d.reps && d.reps.length > 1 ? '<select id="rcOwner" aria-label="담당"><option value="">담당 전체</option>' + d.reps.map((r) => '<option value="' + esc(r.rep) + '"' + (r.rep === rc.owner ? ' selected' : '') + '>' + esc(r.rep + ' ' + r.count) + '</option>').join('') + '</select>' : '') + '</div>';
     const one = (it, i) => {
-      const facts = [it.amountText, it.daysText, it.termsText].join(' · ');
+      const facts = [it.amountText, it.daysText, it.monthText, it.termsText].filter(Boolean).join(' · ');
       const who = mgr ? [it.rep ? '담당 ' + it.rep : '', it.last ? '처리 ' + it.last : ''].filter(Boolean).join(' · ') : '';
       const acts = it.status === 'badRequest' ? [['악성', '악성으로 옮기기'], ['확인함', '문제없음']]
         : [['확인함', '문제없음(확인함)'], ['약속', '입금 약속 있음'], ['악성', mgr ? '악성으로 올리기' : '악성으로 올려 달라고 요청']];
@@ -3711,6 +3711,8 @@ const GPT_URL = "";
     h += '<div class="cd">' + cardLabel('들어온 자료') + d.sources.map((s) => '<div class="row"><span>' + esc(s.label) + '<br><span class="mu">' + esc([s.rows ? s.rows.toLocaleString('ko-KR') + '행' : '', s.filledPct !== null && s.filledPct !== undefined ? '채움 ' + s.filledPct + '%' : '', s.importedAt ? '반영 ' + s.importedAt : '', s.how].filter(Boolean).join(' · ')) + '</span></span><span class="tg ' + cls[s.state] + '">' + esc(s.stateText) + '</span></div>').join('') + '</div>';
     // 거래처 발송 확인용 출고(이슈 #239): 매출장 계정 열이 빠지면 '출고 자료 없음 · 마지막 출고 반영일'
     if (d.outbound) h += '<div class="cd"><div class="row"><span>출고(발송 확인)<br><span class="mu">' + esc(d.outbound.ok ? (d.outbound.lastAt ? '반영 ' + d.outbound.lastAt + ' · ' : '') + '매출장 계정 외출' : d.outbound.text) + '</span></span><span class="tg ' + (d.outbound.ok ? 'gn' : 'rd') + '">' + (d.outbound.ok ? '들어옴' : '없음') + '</span></div></div>';
+    // 수금·미수 회의보고(이슈 #255): 반영 요약·'담당 확인'과 담당 없는 거래처 겹침(건수만)
+    if (d.recvMeeting) h += '<div class="cd" id="stMeet">' + cardLabel('미수 회의보고(' + String(d.recvMeeting.fileDate).slice(5) + ')') + (d.recvMeeting.summary ? '<span class="mu sm">' + esc(d.recvMeeting.summary) + '</span>' : '') + (d.recvMeeting.ownerCheck ? '<span class="mu sm">' + esc(d.recvMeeting.ownerCheck.text) + '</span>' : '') + '</div>';
     h += '<div class="cd">' + cardLabel('기능') + d.features.map((f) => '<div class="row"><span>' + esc(f.feature) + (f.missing.length ? '<br><span class="mu">필요: ' + esc(f.missing.join(', ')) + '</span>' : '') + '</span><span class="tg ' + (f.state === '켜짐' ? 'gn' : f.state === '일부' ? 'bl' : 'rd') + '">' + esc(f.state) + '</span></div>').join('') + '</div>';
     if (d.unknownReps && d.unknownReps.length) h += '<div class="cd red">' + cardLabel('영업사원 시트에 없는 담당 이름', true) + '<span class="mu">' + esc(d.unknownRepsNote) + '</span><span>' + esc(d.unknownReps.map((u) => u.name + ' ' + u.clients + '곳').join(' · ')) + '</span></div>';
     h += '<div class="cd">' + cardLabel('메일 자동 반영') + '<span>' + (d.mail.on ? '켜짐' : '꺼짐 — 사무실에서 시트 메뉴로 켭니다') + '</span>' + (d.mail.last ? '<span class="mu">마지막: ' + esc(d.mail.last.at + ' ' + d.mail.last.from + ' · ' + d.mail.last.result) + '</span>' : '') + '</div>';
@@ -4005,15 +4007,19 @@ const GPT_URL = "";
       const p = it.plan;
       // 잘못된 경보 막기(이슈 #211): 기준일 · 최근 입금일 · 이번 달 주문을 함께, 자료가 3일 넘게 지났으면 '자료 기준 MM-DD'
       const sub = [it.amountText, '결제 ' + (it.terms || '월말'), it.memo].filter(Boolean).join(' · ');
-      const facts = [it.asOf ? '기준일 ' + it.asOf.slice(5) : '', it.lastPaid ? '최근 입금 ' + it.lastPaid.slice(5) + '(' + it.daysSincePaid + '일)' : '입금 기록 없음', it.monthOrder ? '이번 달 주문 ' + it.monthOrder.count + '건 ' + it.monthOrder.amountText : '이번 달 주문 없음'].filter(Boolean).join(' · ');
-      const planLine = p ? '약속 ' + p.promiseAmountText + ' · ' + p.promiseDate.slice(5) + ' · 출고정지 ' + p.stopOpinion + (p.followUp ? ' · ' + p.followUp : '') : '계획 미입력';
+      const facts = [it.asOf ? '기준일 ' + it.asOf.slice(5) : '', it.meetLine || (it.lastPaid ? '최근 입금 ' + it.lastPaid.slice(5) + '(' + it.daysSincePaid + '일)' : '입금 기록 없음'), it.monthOrder ? '이번 달 주문 ' + it.monthOrder.count + '건 ' + it.monthOrder.amountText : '이번 달 주문 없음'].filter(Boolean).join(' · ');
+      // 회의에서 적은 약속(이슈 #255): 계획이 없으면 입력 칸 초기값으로 넣고 작은 회색 줄로 알린다(영업이 고쳐 저장)
+      const f = p || it.prefill || null;
+      const planLine = p ? '약속 ' + p.promiseAmountText + ' · ' + p.promiseDate.slice(5) + ' · 출고정지 ' + p.stopOpinion + (p.followUp ? ' · ' + p.followUp : '')
+        : it.prefill ? '계획 미입력 · 회의 약속 ' + it.prefill.promiseAmountText + (it.prefill.promiseDate ? ' · ' + it.prefill.promiseDate.slice(5) : '') : '계획 미입력';
       return '<details class="cd cpc" data-cpi="' + i + '"><summary class="row"><span><b>' + esc(it.client) + '</b>' + (it.priority ? ' <span class="tg">우선 점검</span>' : '') + (it.overdue ? ' <span class="tg">약속일 지남</span>' : '') +
         (it.overTerms ? ' <span class="tg">결제 조건 넘김</span>' : '') + (it.noPay2m ? ' <span class="tg">최근 2개월 입금 없음</span>' : '') + (it.stale ? ' <span class="tg">자료 기준 ' + esc(it.asOf.slice(5)) + '</span>' : '') +
         '<br><span class="mu">' + esc(sub) + '</span><br><span class="mu sm">' + esc(facts) + '</span>' + payBars(it.months) + '<span class="' + (p ? '' : 'mu') + '">' + esc(planLine) + '</span></span>' + CHEV + '</summary>' +
-        '<div class="cpf"><label>약속 입금액(원)<input type="number" inputmode="numeric" min="0" data-cpa value="' + (p ? p.promiseAmount : '') + '" placeholder="' + won(it.amount) + '"></label>' +
-        '<label>약속 입금일<input type="date" data-cpd value="' + esc(p ? p.promiseDate : '') + '"></label>' +
+        '<div class="cpf">' + (!p && it.prefill ? '<span class="mu sm">회의(' + esc(String(it.prefill.from).slice(5)) + ')에서 적은 약속을 넣어 두었습니다. 고쳐서 저장하세요.</span>' : '') +
+        '<label>약속 입금액(원)<input type="number" inputmode="numeric" min="0" data-cpa value="' + (f ? f.promiseAmount : '') + '" placeholder="' + won(it.amount) + '"></label>' +
+        '<label>약속 입금일<input type="date" data-cpd value="' + esc(f ? f.promiseDate : '') + '"></label>' +
         '<label>출고정지 의견<select data-cpo>' + ['', ...d.opinions].map((o) => '<option value="' + esc(o) + '"' + (p && p.stopOpinion === o ? ' selected' : '') + '>' + esc(o || '고르기') + '</option>').join('') + '</select></label>' +
-        '<label>후속조치<input type="text" maxlength="200" data-cpf value="' + esc(p ? p.followUp : '') + '" placeholder="예: 원장님 통화, 분할 입금 확인"></label>' +
+        '<label>후속조치<input type="text" maxlength="200" data-cpf value="' + esc(f ? f.followUp : '') + '" placeholder="예: 원장님 통화, 분할 입금 확인"></label>' +
         '<button class="bt wide" data-cps="' + i + '">저장</button>' + (p ? '<span class="mu sm">' + esc(p.enteredBy + ' · ' + p.enteredAt) + '</span>' : '') + '</div></details>';
     };
     const pri = d.items.filter((x) => x.priority);
@@ -4053,6 +4059,8 @@ const GPT_URL = "";
     // 악성(별도 관리) 묶음 하나(이슈 #211): 영업 화면·홈에는 올리지 않는다
     if (d.bad && d.bad.count) h += '<details class="cd" id="cpBad"><summary class="row"><b>' + esc('별도 관리(악성) ' + d.bad.count + '곳 · ' + d.bad.totalText) + '</b>' + CHEV + '</summary><div class="list">' +
       d.bad.items.map((x) => '<div class="row"><span>' + esc(x.client) + '<br><span class="mu sm">' + esc([x.rep || '담당 없음', x.reason].filter(Boolean).join(' · ')) + '</span></span><span class="num">' + esc(x.amountText) + '</span></div>').join('') + '</div></details>';
+    // CB 투자 계정(이슈 #255): 일반 미수·우선 점검에서 뺀 합계 한 줄(관리 화면에만)
+    if (d.cb && d.cb.count) h += '<p class="mu sm" id="cpCb">' + esc('CB 투자 계정 ' + d.cb.count + '곳 · ' + d.cb.totalText + ' (일반 미수·우선 점검에서 뺌)') + '</p>';
     h += '<p class="mu">사원을 누르면 거래처별 계획을 보고 대신 입력할 수 있습니다.</p>';
     screenShell(h);
     if ($('#cpCopy')) $('#cpCopy').onclick = async () => {
