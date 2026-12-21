@@ -488,6 +488,8 @@ details.cd>summary{list-style:none;cursor:pointer}
 .pbi i{display:block;width:16px;background:var(--brand-lb);border-radius:3px 3px 0 0;border-bottom:1px solid var(--line)}
 .pbi i.na{background:none}
 
+.kdl{display:block;margin-top:2px}.fixd{margin:14px 0 4px;text-align:center}.fixd summary{cursor:pointer;list-style:none}.fixd[open]{text-align:left}
+
 </style>
 </head>
 <body>
@@ -535,7 +537,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '3dc8793'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = 'e83afe8'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -1762,10 +1764,11 @@ const GPT_URL = "";
     const hosp = !c.kind || c.kind === '치과·병원';
     const head = c.director ? '<span><b>' + esc(c.director) + '</b> ' + (hosp ? '대표원장' : '대표') + ' <span class="mu sm">사업자 등록 기준' + (hosp && dp && dp.match === '일치' ? ' · 홈페이지와 일치' : '') + '</span></span>' : '';
     const empty = hosp && !c.director && !(dp && (dp.line || dp.note)) ? '<span>' + esc(c.memo || '공개된 원장님 정보를 찾지 못했습니다(심평원·홈페이지). 방문 때 들은 내용을 기록하면 여기에 보입니다.') + '</span>' : c.memo ? '<span>' + esc(c.memo) + '</span>' : '';
-    const kindBtn = c.kind ? '<button class="lnk sm" id="kdTg">' + (hosp ? '병원 아님?' : esc(c.kind) + ' · 유형 바꾸기') + '</button>' : '';
+    // 유형(이슈 #214): 묻는 문구 없이. 이름으로 확실하면 버튼 없이 맨 아래 '거래처 정보 고치기' 안에만, 확실하지 않을 때만 카드 아래 작은 회색 줄
     const kindRow = c.kind ? '<div id="kdRow" class="btns2" hidden>' + ['치과·병원', '대리점·업체', '기타'].map((k) => '<button class="bt sm' + (k === c.kind ? '' : ' bo') + '" data-kind="' + esc(k) + '">' + esc(k) + '</button>').join('') + '</div>' : '';
-    h += '<div class="cd"><div class="row">' + cardLabel(hosp ? '원장님·병원' : '대표·회사') + kindBtn + '</div>' + kindRow + head + empty + (hosp ? directorLine(c) : (c.companyLine ? '<span>' + esc(c.companyLine) + '</span>' : '')) + '<span class="mu">' + esc([c.region, c.phone, c.rep ? '담당 ' + c.rep : ''].filter(Boolean).join(' · ')) + '</span>' +
-      (c.addressNote ? '<span class="mu" id="adNote">' + esc(c.address + ' · ' + c.addressNote) + (c.addressNote.indexOf('알파에서 주소 확인함') === 0 ? ' <button class="lnk" id="adOk">맞음</button>' : '') + '</span>' : '') + '</div>';
+    const kindLine = c.kind ? '<span class="mu sm kdl">거래처 유형: ' + esc(c.kind) + ' · <button class="lnk sm" id="kdTg">바꾸기</button></span>' + kindRow : '';
+    h += '<div class="cd"><div class="row">' + cardLabel(hosp ? '원장님·병원' : '대표·회사') + '</div>' + head + empty + (hosp ? directorLine(c) : (c.companyLine ? '<span>' + esc(c.companyLine) + '</span>' : '')) + '<span class="mu">' + esc([c.region, c.phone, c.rep ? '담당 ' + c.rep : ''].filter(Boolean).join(' · ')) + '</span>' +
+      (c.addressNote ? '<span class="mu" id="adNote">' + esc(c.address + ' · ' + c.addressNote) + (c.addressNote.indexOf('알파에서 주소 확인함') === 0 ? ' <button class="lnk" id="adOk">맞음</button>' : '') + '</span>' : '') + (c.kindSure ? '' : kindLine) + '</div>';
     if (c.note) h += errCard(c.note);
     // 최근 주문이 있으면 '마지막 주문' 줄은 아래 '최근 주문' 목록이 대신한다
     const orders = c.recentOrders || [];
@@ -1808,6 +1811,7 @@ const GPT_URL = "";
     if (c.history) h += '<div class="cd" id="tlCard">' + cardLabel('지난 일') + '<div class="btns" id="tlChips">' + TL_CHIPS.map((x, i) => '<button class="chip' + (i ? '' : ' on') + '" data-tl="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>' +
       '<div class="csb"><input id="tlQ" type="search" enterkeyhint="search" placeholder="품목으로 찾기(산 적 있나)" aria-label="품목으로 찾기"><div id="tlPq"></div></div><div id="tlBox"></div></div>';
     if (c.topProducts) h += '<details class="cd"><summary>' + cardLabel('자주 사는 품목') + '</summary><span>' + esc(c.topProducts) + '</span></details>';
+    if (c.kind && c.kindSure) h += '<details class="fixd" id="kdFix"><summary class="mu sm">거래처 정보 고치기</summary>' + kindLine + '</details>';
     screenShell(h);
     if (c.history) paintTimeline(c, c.history, 'all');
     wireBeforeGo(c);
