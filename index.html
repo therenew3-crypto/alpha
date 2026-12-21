@@ -538,7 +538,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '3a9e397'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '8e25d1b'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -613,7 +613,7 @@ const GPT_URL = "";
   // 빠른 조회 서버(이슈 #24): 미리 계산해 둔 화면(로그인 첫 화면·홈·내 거래처·특판 목록)은 Cloudflare 사본에 먼저 묻는다.
   // 사본이 없거나(miss)·2.5초 안에 답이 없거나·오류면 지금처럼 앱스 스크립트에 묻는다.
   // 앱스 스크립트로 넘어갈 때는 어느 화면(web 바깥 주소·gas 구글 주소)에서·왜(login·boot)·빠른 서버를 왜 놓쳤는지를 _f로 함께 보내 감사로그 메모에 남긴다(이슈 #29).
-  const FAST_OPS = { me: 1, briefing: 1, portfolio: 1, products: 1, team: 1, product_list: 1 }; // product_list: 검색용 제품 목록(이슈 #49)
+  const FAST_OPS = { me: 1, briefing: 1, portfolio: 1, products: 1, team: 1, product_list: 1, client_names: 1, client_index: 1 }; // product_list: 검색용 제품 목록(이슈 #49), client_names·client_index: 거래처 검색용 목록(이슈 #213, 빠른 서버 사본이 이미 있음 #227)
   function callServer(op, params, why) {
     if (!FAST_OPS[op] || (op === 'team' && (params.board !== 'Y' || params.target))) return slowCall(op, params); // team은 관리자 홈 팀 현황(board=Y)만
     const tag = (typeof EXEC_URL === 'string' && EXEC_URL ? 'web' : 'gas') + (why ? ' ' + why : '');
@@ -1363,9 +1363,9 @@ const GPT_URL = "";
       const v = $('#mQ').value.trim();
       if (v.length < 2) { $('#mSug').hidden = true; return; }
       tm = setTimeout(async () => {
-        const r = await safe('clients', { q: v });
+        const found = await routeClients(v);
         if ($('#mQ').value.trim() !== v) return; // 그사이 추가했거나 다른 글자를 넣은 경우
-        const items = r.__error ? [] : (r.items || []).slice(0, 6);
+        const items = found.slice(0, 6);
         $('#mSug').innerHTML = items.map((c) => '<button data-c="' + esc(c.name) + '"><b>' + esc(c.name) + '</b><br><span class="mu">' + esc([c.region, c.rep ? '담당 ' + c.rep : ''].filter(Boolean).join(' · ')) + '</span></button>').join('');
         $('#mSug').hidden = !items.length;
         $$('#mSug [data-c]').forEach((x) => { x.onclick = () => add(x.dataset.c); });
@@ -1427,6 +1427,19 @@ const GPT_URL = "";
     const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     out.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'center' });
   }
+  /* 동선 이름 입력 제안(이슈 #227): 거래처 탭처럼 기기에 받아 둔 거래처 이름 목록(client_names, #213)에서 먼저 찾는다.
+     목록이 아직 없거나 맞는 곳이 없을 때만 서버(clients)에 묻는다. 이름이 똑같은 곳을 맨 앞에 둔다. */
+  function routeClients(v) {
+    const names = clGet('client_names');
+    if (!names) clRefresh('client_names'); // 다음 입력부터 쓰게 뒤에서 받아 둔다
+    const nq = normQ(v);
+    const ci = (c) => (names ? names.cols.indexOf(c) : -1);
+    const items = names && nq ? names.rows.filter((r) => normQ(r[ci('name')]).indexOf(nq) >= 0)
+      .sort((a, b) => (normQ(b[ci('name')]) === nq) - (normQ(a[ci('name')]) === nq)).slice(0, 30)
+      .map((r) => ({ name: r[ci('name')], rep: r[ci('rep')], region: r[ci('region')] })) : [];
+    if (items.length) return Promise.resolve(items);
+    return safe('clients', { q: v }).then((r) => (r.__error ? [] : r.items || []));
+  }
   function startPicker(pool) {
     const inp = $('#mStart');
     const box = $('#mStartSug');
@@ -1451,8 +1464,7 @@ const GPT_URL = "";
     // 기억한 주소가 없는 이름: 거래처 목록에 있으면 그대로, 없으면 주소를 한 번 찾게 한다
     const pickLocal = async (v) => {
       if (isHomeName(v) || addrMap()[v]) { save(v); return; }
-      const r = await safe('clients', { q: v });
-      const hit = !r.__error && (r.items || []).find((c) => nkey(c.name) === nkey(v));
+      const hit = (await routeClients(v)).find((c) => nkey(c.name) === nkey(v));
       if (hit) save(hit.name); else search(v);
     };
     let tm = null;
@@ -1482,9 +1494,9 @@ const GPT_URL = "";
       if (v.length < 2) return;
       const my = ++seq;
       tm = setTimeout(async () => {
-        const r = await safe('clients', { q: v });
+        const found = await routeClients(v);
         if (my !== seq || inp.value.trim() !== v) return;
-        paint(r.__error ? [] : r.items || []);
+        paint(found);
       }, 250);
     };
     inp.onfocus = show;
