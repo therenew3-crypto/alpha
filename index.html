@@ -517,9 +517,12 @@ details.cd>summary{list-style:none;cursor:pointer}
 .rcp{margin-top:8px;display:flex;flex-direction:column;gap:8px}.rcd{display:flex;flex-direction:column;gap:6px}
 .rcl{margin:4px 0 8px}
 .rcw{display:block;font-size:13px}
+/* 주문 요청(이슈 #252): 재고가 모자란 줄만 빨간 바탕 */
+.odl{display:grid;gap:6px;padding-bottom:10px;border-bottom:1px solid var(--line)}.odWarn{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:var(--r-sm);background:var(--redbg)}
 /* 준비 중인 기능(이슈 #258): 숨기지 않고 회색, 한 줄 안내 */
 .off button,.off input,.off select,.off textarea,button[aria-disabled=true]{opacity:.45;cursor:not-allowed}
 .offl{display:block;font-size:13.5px;line-height:1.45;color:#4E5968;margin-top:6px}
+.odWarn .offl{display:none} /* 경고 줄의 입고 대기 버튼은 회색만, 안내 한 줄은 넣기 버튼 아래 하나 */
 
 </style>
 </head>
@@ -569,7 +572,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = 'd467f5b'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '7f0a428'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -728,7 +731,7 @@ const GPT_URL = "";
   const TAG_LABEL = { OLD: '매출 감소', DORMANT: '끊긴 거래처', NEW: '새 거래처', GROWTH: '더 팔 제품 있음', CORE: '꾸준히 주문' };
   const tagHtml = (t) => (t ? '<span class="tg ' + (TAG_CLASS[t] || '') + '">' + esc(TAG_LABEL[t] || t) + '</span>' : '');
   const scr = () => $('#pane-screen');
-  const SUB = { visit: 'route', area: 'route', proposal: 'portfolio', status: 'more', diagnosis: 'more', ship: 'more', record: 'today', special: 'stock', kakao: 'more', trail: 'today', pin: 'more', board: 'today', report: 'today', notice: 'more', split: 'more', collect: 'more', shipcheck: 'more' };
+  const SUB = { visit: 'route', area: 'route', proposal: 'portfolio', status: 'more', diagnosis: 'more', ship: 'more', record: 'today', special: 'stock', kakao: 'more', trail: 'today', pin: 'more', board: 'today', report: 'today', notice: 'more', split: 'more', collect: 'more', shipcheck: 'more', order: 'more' };
   const svg = (d) => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
   const IC = {
     search: svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),
@@ -801,7 +804,7 @@ const GPT_URL = "";
   // 거래처 줄: 줄 전체를 누르면 방문 브리핑, 끝에 ›(대표 12-17, 이슈 #62)
   const briefRow = (client, inner, tag, cls) => '<button class="row lk' + (cls || '') + '" data-go="visit" data-arg="' + esc(client) + '"><span>' + inner + '</span><span class="rowr">' + (tag || '') + '<span class="mu" aria-hidden="true">›</span></span></button>';
   const SCREEN_WAIT = { today: '오늘 일정 정리하는 중', route: '오늘 동선 준비하는 중', visit: '거래처 정보 모으는 중', record: '방문 기록 여는 중', proposal: '제안 자료 만드는 중', portfolio: '내 거래처 관리 상태 보는 중',
-    more: '메뉴 여는 중', area: '지역 거래처 고르는 중', status: '자료 상태 확인하는 중', diagnosis: '거래처 진단하는 중', stock: '재고 화면 여는 중', ship: '배송 조회 여는 중', special: '특판 자세히 여는 중', kakao: '카톡 붙여넣기 여는 중', trail: '다녀온 곳 정리하는 중', pin: 'PIN 바꾸기 여는 중', board: '담당자 실적 정리하는 중', report: '알파 업무 보고 정리하는 중', notice: '알파 이용 안내 여는 중', split: '방문 보고 나누는 중', collect: '미수 회수 계획 여는 중', shipcheck: '발송 확인 목록 여는 중' };
+    more: '메뉴 여는 중', area: '지역 거래처 고르는 중', status: '자료 상태 확인하는 중', diagnosis: '거래처 진단하는 중', stock: '재고 화면 여는 중', ship: '배송 조회 여는 중', special: '특판 자세히 여는 중', kakao: '카톡 붙여넣기 여는 중', trail: '다녀온 곳 정리하는 중', pin: 'PIN 바꾸기 여는 중', board: '담당자 실적 정리하는 중', report: '알파 업무 보고 정리하는 중', notice: '알파 이용 안내 여는 중', split: '방문 보고 나누는 중', collect: '미수 회수 계획 여는 중', shipcheck: '발송 확인 목록 여는 중', order: '주문 요청 여는 중' };
   const skel = (n, label) => '<div class="sk-wrap" role="status" aria-label="' + esc(label || '준비하는 중') + '"><i class="sk sk-h"></i>' + '<i class="sk sk-c"></i>'.repeat(n || 3) + waitHtml(label || '준비하는 중') + '</div>';
   // S.quiet(이슈 #236): 자료가 바뀌어 지금 화면만 조용히 다시 받을 때. 보던 화면을 자리 표시로 바꾸지 않는다
   function withLoading(fn, label) {
@@ -877,7 +880,7 @@ const GPT_URL = "";
    * 화면 사본(lastFirst)은 기능마다 기대는 종류(LAST_KINDS, 적지 않은 기능은 모두), 검색용 목록은 제품(재고)·거래처 이름(거래처·매출)·내 범위 거래처(거래처·매출).
    */
   const LAST_KINDS = { products: ['inventory', 'special'], portfolio: ['sales', 'receivables', 'clients'], team: ['sales', 'receivables', 'clients', 'special'] };
-  const LIST_KINDS = { 'alphaLast:plist': ['inventory'], 'alphaLast:client_names': ['clients', 'sales'], 'alphaLast:client_index': ['clients', 'sales'] };
+  const LIST_KINDS = { 'alphaLast:plist': ['inventory', 'sales'], 'alphaLast:client_names': ['clients', 'sales'], 'alphaLast:client_index': ['clients', 'sales'] };
   function dropCopies(kinds) {
     const hit = (list) => !list || list.some((k) => kinds.indexOf(k) >= 0);
     const rm = (k) => { try { localStorage.removeItem(k); } catch { /* 무시 */ } };
@@ -3105,6 +3108,7 @@ const GPT_URL = "";
     h += '<div id="perf"></div>';
     h += '<div class="cd"><div class="list">' +
       row('data-go="record"', IC.pen, '방문 기록', '적거나 말하거나 카톡 캡처로 정리해서 저장') +
+      row('data-go="order"', IC.box, '주문 요청', '고르면 바로 지금 재고(추정)·입고 예정') +
       row('data-go="ship"', IC.truck, '배송·송장 조회', '거래처 이름이나 송장번호로') +
       row('data-go="area"', IC.pin, '지역 방문 리스트', '갈 지역의 우선순위 거래처') +
       row('data-go="collect"', IC.grid, '미수 회수 계획', '거래처마다 약속 입금·출고정지 의견') +
@@ -3292,9 +3296,149 @@ const GPT_URL = "";
       const o = {};
       list.cols.forEach((k, j) => { o[k] = h.r[j]; });
       const flags = String(o.flags || '');
-      return { code: o.code, name: o.name, spec: o.spec, price: o.priceText ? 1 : null, priceText: o.priceText, stock: o.qty, stockAsOf: o.asOf, incomingText: o.incoming,
+      return { code: o.code, name: o.name, spec: o.spec, price: o.priceText ? 1 : null, priceText: o.priceText, stock: o.qty, stockAsOf: o.asOf, incomingText: o.incoming, avail: o.avail,
         stockNote: flags.indexOf('C') >= 0 ? '실사 때 수량이 달랐던 품목입니다. 주문 전 물류팀 확인을 권장합니다.' : '', spFlag: flags.indexOf('S') >= 0 };
     });
+  }
+
+  /* ---------- 주문 요청(이슈 #252, 대표 12-21): 품목을 고르는 즉시 규격별 '지금 재고(추정)·입고 예정'. 모자라거나 0이면 그 줄만 빨간 경고 +
+     '입고 대기로 넣기 / 다른 규격 보기'. 경고가 있어도 넣을 수 있다(사무실이 판단). 숫자는 휴대폰에 받아 둔 제품 목록(product_list)의
+     추정 가용 재고(기준일 재고 − 기준일 뒤 출고 − 처리 전 요청)이고, 최신이 아닐 수 있다: 휴대폰 사본은 최대 30분(PLIST_EVERY),
+     다른 사람이 방금 넣은 요청은 서버 사본이 다음 15분 미리 계산에서 바뀐다(빠른 서버는 주문 저장 뒤 그 사본을 쓰지 않음).
+     그래서 넣을 때 서버가 그 시점 값으로 다시 확인해 경고를 붙이고, 이 휴대폰에서 넣은 뒤에는 목록 사본을 버린다. ---------- */
+  const OD_STALE_DAYS = 3;
+  const odAvail = (it) => (typeof it.avail === 'number' ? it.avail : typeof it.stock === 'number' ? it.stock : null);
+  const odDay = (it) => String(asOfOf(it) || '').slice(0, 10);
+  // 같은 제품의 다른 규격(이름이 같은 줄)
+  function odSpecs(name) {
+    const list = plist();
+    if (!list) return [];
+    const ci = (c) => list.cols.indexOf(c);
+    return list.rows.filter((r) => normQ(r[ci('name')]) === normQ(name)).map((r) => {
+      const o = {};
+      list.cols.forEach((k, j) => { o[k] = r[j]; });
+      return { code: o.code, name: o.name, spec: o.spec, stock: o.qty, stockAsOf: o.asOf, incomingText: o.incoming, avail: o.avail };
+    });
+  }
+  // 한 품목 줄의 재고 표시. 모자라면 {short:true}
+  function odStock(it, qty, wait) {
+    if (!it || !it.name) return { html: '' };
+    const a = odAvail(it);
+    if (a === null) return { html: '<span class="mu sm">재고 정보 없음 — 사무실 확인</span>' };
+    const day = odDay(it);
+    const n = Math.max(0, a).toLocaleString('ko-KR');
+    const inc = it.incomingText ? esc(it.incomingText) : '입고 예정 없음';
+    const short = a <= 0 || a < qty;
+    if (!short) return { html: '<span class="mu sm odSt">지금 재고 ' + n + '개(' + esc(day.slice(5) || '기준일 미상') + ' 기준, 추정) · ' + inc + '</span>' };
+    return { short: true, html: '<div class="odWarn" role="alert"><b class="redt">' + (a <= 0 ? '재고 없음' : '재고 부족') + ' — 지금 재고 ' + n + '개(' + esc(day.slice(5) || '기준일 미상') + ' 기준, 추정)' + (a > 0 ? ' · 요청 ' + qty + '개' : '') + '</b>' +
+      '<span class="mu sm">' + inc + '</span><div class="btns"><span class="odWB"><button class="chip odWait' + (wait ? ' on' : '') + '">' + (wait ? '입고 대기로 넣음' : '입고 대기로 넣기') + '</button></span><button class="chip odOther">다른 규격 보기</button></div><div class="odOthers"></div></div>' };
+  }
+  function renderOrder() {
+    if (viewing()) { screenShell('<b class="hd">주문 요청</b>' + errCard('보는 중에는 주문 요청을 넣을 수 없습니다. 내 화면으로 돌아와서 넣어 주세요.')); return; }
+    const lines = [{ q: '', it: null, qty: 1 }];
+    let h = '<b class="hd">주문 요청</b><div class="cd cpf" id="odForm">';
+    h += '<label>거래처<input id="odClient" placeholder="거래처 이름" autocomplete="off" value="' + esc(S.arg || '') + '"></label><div id="odCSug" class="list" hidden></div>';
+    h += '<div id="odLines" style="display:grid;gap:10px"></div><button class="lnk" id="odAdd" type="button">품목 더하기</button>';
+    h += '<span class="mu sm" id="odBasis"></span><div id="odGoBox" style="display:grid;gap:10px"><label>메모<input id="odMemo" placeholder="배송 요청 등(없으면 비움)" autocomplete="off"></label>';
+    h += '<button class="bt red wide" id="odGo">주문 요청 넣기</button></div><div id="odOut"></div></div>';
+    screenShell(h);
+    // 주문 요청이 준비 중(이슈 #258)이면 재고 보기는 그대로 두고 메모·넣기 버튼만 회색 + 한 줄
+    const off = offBox($('#odGoBox'), 'order_create');
+    plistRefresh().then(() => paint()); // 휴대폰에 받아 둔 제품 목록이 없거나 30분 지났으면 뒤에서 받는다
+    const box = $('#odLines');
+    function basis() {
+      const days = lines.map((l) => (l.it ? odDay(l.it) : '')).filter(Boolean).sort();
+      const d = days[0];
+      const old = d && Math.round((parseDate_(fmtDate_(now_())) - parseDate_(d)) / 86400000) > OD_STALE_DAYS; // 서버 StockOut.STALE_DAYS와 같은 규칙
+      // 최근 출고 표는 31일치(서버 StockOut.DAYS)라 그보다 오래된 기준일이면 그 사이 출고가 다 빠지지 않았다
+      const partial = d && Math.round((parseDate_(fmtDate_(now_())) - parseDate_(d)) / 86400000) > 31;
+      $('#odBasis').textContent = old ? '재고 기준일 ' + d.slice(5) + ' — 사무실 확인 필요' + (partial ? ' · 출고 일부만 반영(31일)' : '') : '';
+    }
+    function lineHtml(l, i) {
+      const sel = l.it ? '<span class="row"><b>' + esc(l.it.name) + (l.it.spec ? ' <span class="mu">' + esc(l.it.spec) + '</span>' : '') + '</b><button class="lnk odRe" type="button">바꾸기</button></span>' : '';
+      return '<div class="odl" data-i="' + i + '">' + (l.it ? sel : '<input class="odP" placeholder="제품 이름 일부(예: 리뉴오스 1.0)" autocomplete="off" value="' + esc(l.q) + '"><div class="odHits list"></div>') +
+        '<label class="mu">수량<input class="odQ" type="number" inputmode="numeric" min="1" value="' + esc(l.qty) + '"></label><div class="odS">' + odStock(l.it, l.qty, l.wait).html + '</div></div>';
+    }
+    function hits(el, l) {
+      const list = plist();
+      const v = l.q.trim();
+      const found = list && v ? plistFind(v, list).slice(0, 6) : [];
+      el.innerHTML = found.map((x, k) => { const a = odAvail(x); return '<button class="row lk" type="button" data-k="' + k + '"><span>' + esc(x.name) + (x.spec ? ' <span class="mu">' + esc(x.spec) + '</span>' : '') + '</span><span class="mu sm' + (a !== null && a <= 0 ? ' redt' : '') + '">' + (a === null ? '재고 정보 없음' : '재고 ' + Math.max(0, a).toLocaleString('ko-KR')) + '</span></button>'; }).join('') +
+        (v && list && !found.length ? '<span class="mu sm">목록에 없는 제품입니다 — 적은 이름 그대로 접수됩니다</span>' : '') + (v && !list ? '<span class="mu sm">제품 목록 받는 중…</span>' : '');
+      $$('[data-k]', el).forEach((b) => { b.onclick = () => { l.it = found[+b.dataset.k]; l.wait = false; paint(); }; });
+    }
+    function paint() {
+      if (!box.isConnected) return;
+      box.innerHTML = lines.map(lineHtml).join('');
+      $$('.odl', box).forEach((el) => {
+        const l = lines[+el.dataset.i];
+        const p = el.querySelector('.odP');
+        if (p) {
+          p.oninput = () => { l.q = p.value; hits(el.querySelector('.odHits'), l); };
+          if (l.q) hits(el.querySelector('.odHits'), l);
+        }
+        const re = el.querySelector('.odRe');
+        if (re) re.onclick = () => { l.q = l.it.name; l.it = null; l.wait = false; paint(); };
+        const q = el.querySelector('.odQ');
+        q.oninput = () => { l.qty = Math.max(0, Math.floor(Number(q.value) || 0)); showStock(el, l); };
+        wireLine(el, l);
+      });
+      basis();
+    }
+    // 재고 표시를 다시 그린다. 모자라지 않게 되면(수량을 줄임) '입고 대기' 표시도 지운다(모자라지 않은 줄이 입고 대기로 들어가지 않게)
+    function showStock(el, l) {
+      const st = odStock(l.it, l.qty, l.wait);
+      if (!st.short && l.wait) l.wait = false;
+      el.querySelector('.odS').innerHTML = st.html;
+      wireLine(el, l);
+    }
+    function wireLine(el, l) {
+      const wb = el.querySelector('.odWB');
+      if (wb && !offBox(wb, 'order_create')) wb.querySelector('.odWait').onclick = () => { l.wait = !l.wait; showStock(el, l); };
+      const o = el.querySelector('.odOther');
+      if (o) o.onclick = () => {
+        const others = odSpecs(l.it.name).filter((x) => x.spec !== l.it.spec);
+        const out = el.querySelector('.odOthers');
+        out.innerHTML = others.length ? others.map((x, k) => { const a = odAvail(x); return '<button class="row lk" type="button" data-o="' + k + '"><span>' + esc(x.spec || x.name) + '</span><span class="mu sm' + (a !== null && a <= 0 ? ' redt' : '') + '">' + (a === null ? '재고 정보 없음' : '재고 ' + Math.max(0, a).toLocaleString('ko-KR')) + '</span></button>'; }).join('')
+          : '<span class="mu sm">다른 규격이 없습니다</span>';
+        $$('[data-o]', out).forEach((b) => { b.onclick = () => { l.it = others[+b.dataset.o]; l.wait = false; paint(); }; });
+      };
+    }
+    paint();
+    $('#odAdd').onclick = () => { if (lines.length >= 20) { toast('한 번에 20품목까지 넣을 수 있습니다.'); return; } lines.push({ q: '', it: null, qty: 1 }); paint(); };
+    const ci = $('#odClient');
+    const cs = $('#odCSug');
+    ci.oninput = async () => {
+      const v = ci.value.trim();
+      if (!v) { cs.hidden = true; return; }
+      const items = (await routeClients(v)).slice(0, 5);
+      if (ci.value.trim() !== v) return;
+      cs.innerHTML = items.map((c) => '<button class="row lk" type="button" data-c="' + esc(c.name) + '"><span>' + esc(c.name) + '</span><span class="mu sm">' + esc(c.region || '') + '</span></button>').join('');
+      cs.hidden = !items.length || (items.length === 1 && items[0].name === v); // 이름을 다 맞게 쳤으면 제안을 닫는다
+      $$('[data-c]', cs).forEach((b) => { b.onclick = () => { ci.value = b.dataset.c; cs.hidden = true; }; });
+    };
+    if (off) return;
+    $('#odGo').onclick = async () => {
+      const client = ci.value.trim();
+      const items = lines.filter((l) => (l.it || l.q.trim()) && l.qty > 0).map((l) => (l.it ? { product: l.it.name, spec: l.it.spec || '', qty: l.qty, wait: !!(l.wait && odStock(l.it, l.qty).short) } : { product: l.q.trim(), spec: '', qty: l.qty }));
+      if (!client || !items.length) { toast('거래처와 제품·수량을 넣어 주세요.'); return; }
+      const btn = $('#odGo');
+      btn.disabled = true;
+      const out = $('#odOut');
+      try {
+        const r = await runOp('order_create', { client: client, items: items, memo: $('#odMemo').value.trim() });
+        btn.disabled = false;
+        if (r.needChoice) { out.innerHTML = '<span class="mu sm">어느 거래처인지 골라 주세요</span><div class="btns">' + r.candidates.map((c) => '<button class="chip" data-c="' + esc(c) + '">' + esc(c) + '</button>').join('') + '</div>'; $$('[data-c]', out).forEach((b) => { b.onclick = () => { ci.value = b.dataset.c; out.innerHTML = ''; }; }); return; }
+        if (r.needSpec) { out.innerHTML = '<span class="mu sm">' + esc(r.message) + '</span>'; return; }
+        plistMem = null; try { localStorage.removeItem(PLIST_KEY); } catch { /* 무시 */ } // 처리 전 요청이 늘어 추정 가용 재고가 바뀌었다: 다음에 다시 받는다
+        $('#odForm').innerHTML = '<div class="row"><b>주문 요청 접수</b><span class="tg">사무실로</span></div><span class="mu sm">' + esc(r.requestId + ' · ' + client) + '</span>' +
+          (r.warnings && r.warnings.length ? r.warnings.map((w) => '<span class="note">' + esc(w) + '</span>').join('') : '') + '<button class="bt bo wide" data-go="order">주문 하나 더 넣기</button>';
+        wireGo($('#odForm'));
+      } catch (e) {
+        btn.disabled = false;
+        out.innerHTML = '<span class="mu sm">' + esc(e.message.replace(/^[A-Z_]+: /, '')) + '</span>';
+      }
+    };
   }
 
   /* ---------- 11. 특판·재고(조회만, 물류팀 전화 없이) — 하단 탭 '특판·재고': 검색창 → 진행 중 특판 목록 → 검색 결과(이슈 #14) ---------- */
@@ -3815,7 +3959,7 @@ const GPT_URL = "";
     };
   }
 
-  const SCREENS_RAW = { today: renderToday, route: renderRoute, visit: renderVisit, record: renderRecord, proposal: renderProposal, portfolio: renderPortfolio, more: renderMore, area: renderArea, status: renderStatus, diagnosis: renderDiagnosis, stock: renderStock, ship: renderShip, special: renderSpecial, kakao: renderKakao, trail: renderTrail, pin: renderPin, board: renderBoardRep, report: renderReport, notice: renderNotice, split: renderSplit, collect: renderCollect, shipcheck: renderShipCheck };
+  const SCREENS_RAW = { today: renderToday, route: renderRoute, visit: renderVisit, record: renderRecord, proposal: renderProposal, portfolio: renderPortfolio, more: renderMore, area: renderArea, status: renderStatus, diagnosis: renderDiagnosis, stock: renderStock, ship: renderShip, special: renderSpecial, kakao: renderKakao, trail: renderTrail, pin: renderPin, board: renderBoardRep, report: renderReport, notice: renderNotice, split: renderSplit, collect: renderCollect, shipcheck: renderShipCheck, order: renderOrder };
   const SCREENS = {};
   // 본부장·관리자가 초기화 PIN 그대로면 어느 화면을 눌러도 PIN 바꾸기부터(이슈 #71). 다른 사원 화면 보기 중에도 같다
   function pinMust() { return !!(S.rep && S.rep.pinMustChange); }
