@@ -497,6 +497,15 @@ details.cd>summary{list-style:none;cursor:pointer}
 
 .kdl{display:block;margin-top:2px}.fixd{margin:14px 0 4px;text-align:center}.fixd summary{cursor:pointer;list-style:none}.fixd[open]{text-align:left}
 .dfm{display:flex;flex-direction:column;gap:6px;margin-top:6px}.dfm input,.dfm textarea{width:100%}.dhint{display:flex;flex-direction:column;gap:4px;padding:8px 0}
+/* 미수 확인(이슈 #221): 작은 회색 칩 하나 + 목록. 빨간색은 '약속 지남'에만 */
+.chip.rcc{min-height:32px;padding:4px 12px;font-size:13px;color:var(--mut);background:var(--bg2);border-color:var(--bg2);align-self:flex-start}
+.chip.rcc.on{background:var(--brand-hi);color:var(--brand);border-color:var(--brand-hi)}
+.rcs{align-items:center;margin-bottom:10px}.rcs select{min-height:32px;font-size:13px}
+.rcr{padding:10px 0;border-bottom:1px solid var(--line)}.rcr:last-child{border-bottom:0}
+.rcr .row{align-items:flex-start;gap:10px}.rcr .bt.sm{flex:none}
+.rcp{margin-top:8px;display:flex;flex-direction:column;gap:8px}.rcd{display:flex;flex-direction:column;gap:6px}
+.rcl{margin:4px 0 8px}
+.rcw{display:block;font-size:13px}
 
 </style>
 </head>
@@ -545,7 +554,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '65266ae'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = 'b4ca14d'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -2286,7 +2295,91 @@ const GPT_URL = "";
     const recent = lsGet(RECENT_KEY, []);
     return '<div class="csb"><input id="csQ" type="search" enterkeyhint="search" placeholder="거래처 이름·지역·전화 끝자리·품목" aria-label="거래처 검색">' +
       (recent.length ? '<div class="csr"><span class="mu sm">최근 본 곳</span>' + recent.map((n) => '<button class="lnk sm" data-go="visit" data-arg="' + esc(n) + '">' + esc(shortName(n)) + '</button>').join('') + '</div>' : '') +
-      '<div id="csOut"></div></div>';
+      '<div id="rcBox">' + rcChipHtml() + '</div><div id="csOut"></div></div>';
+  }
+  /* 미수 확인(이슈 #221): 거래처 탭 거르기 칩 하나 '미수 확인 n'(작은 회색, 0이면 숨김). 누르면 목록이 미수 확인 필요 거래처로 바뀐다.
+     기준·회수 계획은 기존 것(#196·#211)을 서버(recv_check)가 그대로 쓴다. 빨간색은 '약속 지남'에만. */
+  const rc = { n: null, who: '', busy: null, sort: 'amount', owner: '', open: -1 };
+  const rcWho = () => ((S.rep && (S.rep.id || S.rep.name)) || '') + ':' + (S.viewAs || '');
+  const rcChipHtml = () => (S.rcOn || (rc.n && rc.who === rcWho()) ? '<button class="chip rcc' + (S.rcOn ? ' on' : '') + '" id="rcChip" aria-pressed="' + (S.rcOn ? 'true' : 'false') + '">미수 확인 <b>' + (rc.n || 0) + '</b></button>' : '');
+  function wireRcChip() {
+    const box = $('#rcBox');
+    if (!box) return;
+    const wire = () => { const b = $('#rcChip'); if (b) b.onclick = () => { S.rcOn = !S.rcOn; rc.open = -1; renderPortfolio(); }; };
+    wire();
+    if (S.rcOn || rc.busy) return;
+    const who = rcWho();
+    rc.busy = safe('recv_check', {}).then((d) => {
+      rc.busy = null;
+      if (d.__error) return;
+      rc.n = d.total;
+      rc.who = who;
+      const b2 = $('#rcBox');
+      if (b2 && !S.rcOn) { b2.innerHTML = rcChipHtml(); wire(); }
+    });
+  }
+  async function renderRecvCheck() {
+    const mgr = ownMgr();
+    const q = { sort: rc.sort };
+    if (mgr && rc.owner) q.owner = rc.owner;
+    const d = await safe('recv_check', q);
+    if (d.__error) return screenShell(clientSearchHtml() + errCard(d.__error));
+    rc.n = d.total;
+    rc.who = rcWho();
+    const ro = isMgr() && S.viewAs; // 다른 사원 화면 보기 중에는 처리하지 않는다
+    let h = clientSearchHtml() + '<div class="btns rcs">' + [['amount', '금액 큰 순'], ['old', '오래된 순']].map((x) => '<button class="chip rcc' + (rc.sort === x[0] ? ' on' : '') + '" data-rcs="' + x[0] + '">' + x[1] + '</button>').join('') +
+      (d.reps && d.reps.length > 1 ? '<select id="rcOwner" aria-label="담당"><option value="">담당 전체</option>' + d.reps.map((r) => '<option value="' + esc(r.rep) + '"' + (r.rep === rc.owner ? ' selected' : '') + '>' + esc(r.rep + ' ' + r.count) + '</option>').join('') + '</select>' : '') + '</div>';
+    const one = (it, i) => {
+      const facts = [it.amountText, it.daysText, it.termsText].join(' · ');
+      const who = mgr ? [it.rep ? '담당 ' + it.rep : '', it.last ? '처리 ' + it.last : ''].filter(Boolean).join(' · ') : '';
+      const acts = it.status === 'badRequest' ? [['악성', '악성으로 옮기기'], ['확인함', '문제없음']]
+        : [['확인함', '문제없음(확인함)'], ['약속', '입금 약속 있음'], ['악성', mgr ? '악성으로 올리기' : '악성으로 올려 달라고 요청']];
+      return '<div class="rcr" data-rci="' + i + '"><div class="row"><span><button class="lnk" data-go="visit" data-arg="' + esc(it.client) + '"><b>' + esc(it.client) + '</b></button>' + (it.tag ? ' <span class="tg sm">' + esc(it.tag) + '</span>' : '') +
+        '<span class="mu sm">' + esc(facts) + '</span>' + (it.plan ? '<span class="mu sm">' + esc(it.plan) + '</span>' : '') +
+        (it.reason ? '<span class="sm rcw' + (it.status === 'promiseOver' ? ' redt' : '') + '">' + esc(it.reason) + '</span>' : '') + (who ? '<span class="mu sm">' + esc(who) + '</span>' : '') + '</span>' +
+        (ro ? '' : '<button class="bt sm bo" data-rcb="' + i + '" aria-expanded="' + (rc.open === i ? 'true' : 'false') + '">처리</button>') + '</div>' +
+        '<div class="rcp"' + (rc.open === i ? '' : ' hidden') + '><div class="btns">' + acts.map((a) => '<button class="chip" data-rca="' + a[0] + '">' + esc(a[1]) + '</button>').join('') + '</div>' +
+        '<div class="rcd" hidden><label>입금 약속일<input type="date" data-rcd></label><label>약속 입금액(원, 선택)<input type="number" inputmode="numeric" min="0" data-rcm></label><button class="bt wide" data-rcok>저장</button></div></div></div>';
+    };
+    h += '<div class="cd">' + cardLabel('미수 확인 ' + d.count + '곳') + (d.items.length ? '<div class="list">' + d.items.map(one).join('') + '</div>' : '<span class="mu">지금 확인할 미수가 없습니다.</span>') + '</div>';
+    if (d.recent && d.recent.length) h += '<details class="rcl"><summary class="mu sm">처리 기록 ' + d.recent.length + '줄</summary>' + d.recent.map((x) => '<span class="mu sm">' + esc(x) + '</span>').join('<br>') + '</details>';
+    h += '<p class="mu sm">' + esc(d.rule) + '. 문제없음·입금 약속으로 처리하면 빠지고, 잔액이 20% 넘게 늘거나 60일 동안 입금이 없거나 약속일이 지나면 다시 보입니다.</p>';
+    screenShell(h);
+    wireClientSearch();
+    wireRcChip();
+    $$('[data-rcs]', scr()).forEach((b) => { b.onclick = () => { rc.sort = b.dataset.rcs; rc.open = -1; renderRecvCheck(); }; });
+    if ($('#rcOwner')) $('#rcOwner').onchange = (e) => { rc.owner = e.target.value; rc.open = -1; renderRecvCheck(); };
+    const save = async (it, body, btn) => {
+      btn.disabled = true;
+      const r = await safe('recv_check_save', Object.assign({ client: it.client, owner: it.rep }, body));
+      btn.disabled = false;
+      if (r.__error) { toast(r.__error); return; }
+      toast(r.note);
+      rc.open = -1;
+      renderRecvCheck();
+    };
+    $$('[data-rci]', scr()).forEach((w) => {
+      const i = +w.dataset.rci;
+      const it = d.items[i];
+      const tg = $('[data-rcb]', w);
+      if (tg) tg.onclick = () => { const p = $('.rcp', w); p.hidden = !p.hidden; rc.open = p.hidden ? -1 : i; tg.setAttribute('aria-expanded', String(!p.hidden)); };
+      $$('[data-rca]', w).forEach((b) => {
+        b.onclick = () => {
+          const a = b.dataset.rca;
+          if (a === '약속') { $('.rcd', w).hidden = false; b.classList.add('on'); return; }
+          // 악성은 한 번 더 눌러 확정(실수로 옮기지 않게)
+          if (a === '악성' && !b.dataset.sure) { b.dataset.sure = '1'; b.textContent = mgr ? '한 번 더 누르면 악성으로 옮깁니다' : '한 번 더 누르면 요청합니다'; return; }
+          save(it, { action: a }, b);
+        };
+      });
+      const ok = $('[data-rcok]', w);
+      if (ok) ok.onclick = () => {
+        const dt = $('[data-rcd]', w).value;
+        if (!dt) { toast('입금 약속일을 넣어 주세요.'); return; }
+        const amt = $('[data-rcm]', w).value;
+        save(it, Object.assign({ action: '약속', promiseDate: dt }, amt !== '' ? { promiseAmount: amt } : {}), ok);
+      };
+    });
   }
   /* 거래처 탭 검색(이슈 #213): 이름·지역·전화 끝자리는 휴대폰에 받아 둔 목록에서 바로 찾는다(서버 요청 없음).
      client_names = 전체 거래처 이름·담당·지역(누구에게나 같음), client_index = 내 범위 거래처의 전화 끝 4자리·최근 주문·주문 수·올해 매출.
@@ -2407,6 +2500,7 @@ const GPT_URL = "";
     q.onkeydown = (e) => { if (e.key === 'Enter') local(); };
   }
   function renderPortfolio() {
+    if (S.rcOn) return renderRecvCheck(); // 미수 확인 칩을 켠 동안은 그 목록(이슈 #221)
     if (ownMgr()) return lastFirst('portfolio', {}, paintAllClients); // 본부장·관리자 본인: 전체 거래처 현황(이슈 #43)
     return lastFirst('portfolio', {}, paintPortfolio);
   }
@@ -2432,6 +2526,7 @@ const GPT_URL = "";
     h += '<p class="mu">' + esc(d.rule) + '</p><p class="mu">데이터 기준 ' + esc(d.dataAsOf) + ' · 사원을 고르면 그 사원 거래처 정리를 봅니다.</p>';
     screenShell(h);
     wireClientSearch();
+    wireRcChip();
     $$('[data-st]', scr()).forEach((el) => { el.onclick = () => { f.st = f.st === el.dataset.st ? '' : el.dataset.st; f.n = 50; paintAllClients(d); }; });
     $('#acRep').onchange = (e) => { f.rep = e.target.value; f.n = 50; paintAllClients(d); };
     $('#acRegion').onchange = (e) => { f.region = e.target.value; f.n = 50; paintAllClients(d); };
@@ -2448,6 +2543,7 @@ const GPT_URL = "";
     h += '<p class="mu">데이터 기준 ' + esc(p.dataAsOf) + '</p>';
     screenShell(h);
     wireClientSearch();
+    wireRcChip();
     if (p.suggestions.length) wireSuggest(p);
   }
   /* 알파 제안 · 다시 챙길 곳(이슈 #172 다시 설계): 화면 원칙대로 강조 하나·버튼 반복 없음.
@@ -3349,7 +3445,7 @@ const GPT_URL = "";
       b.onclick = async () => {
         const box = b.closest('.cpf');
         const it = d.items[+b.dataset.cps];
-        const v = { client: it.client, promiseAmount: box.querySelector('[data-cpa]').value, promiseDate: box.querySelector('[data-cpd]').value, stopOpinion: box.querySelector('[data-cpo]').value, followUp: box.querySelector('[data-cpf]').value };
+        const v = { client: it.client, owner: it.rep, promiseAmount: box.querySelector('[data-cpa]').value, promiseDate: box.querySelector('[data-cpd]').value, stopOpinion: box.querySelector('[data-cpo]').value, followUp: box.querySelector('[data-cpf]').value };
         if (v.promiseAmount === '' || !v.promiseDate || !v.stopOpinion) { toast('약속 입금액·약속 입금일·출고정지 의견을 넣어 주세요.'); return; }
         b.disabled = true;
         const r = await safe('collect_save', v);
