@@ -511,7 +511,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '31ea94c'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = 'e68a1bc'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -1563,11 +1563,11 @@ const GPT_URL = "";
     r.stops.forEach((x) => {
       o += '<div class="st' + (x.notToday ? ' far' : '') + '"><span class="dot">' + x.order + '</span><div class="body">' + (x.arrive ? '<span class="t">' + esc(x.arrive) + '</span>' : '') +
         (x.notToday ? '<span class="tg rd">오늘 동선에 추천 안함</span>' : '') + '<b>' + esc(x.client) + '</b>' +
-        '<span class="mu">' + esc(x.unlocated ? '주소로 위치를 찾지 못해 순서에서 뺐습니다' : (x.address || x.region || '')) + '</span>' +
+        '<span class="mu">' + esc(x.noAddress ? '주소 없음 · 주소 찾기' : x.unlocated ? '주소로 위치를 찾지 못해 순서에서 뺐습니다' : (x.address || x.region || '')) + '</span>' +
         (x.legMin !== null && x.legMin !== undefined ? '<span class="leg">앞 지점에서 ' + esc(km(x.legKm)) + ' · ' + esc(x.legMin) + '분</span>' : '') +
         (x.notToday ? '<span class="mu redt">' + esc(x.notTodayWhy) + '</span>' : '') +
         '<div class="acts"><button class="bt sm bo" data-go="visit" data-arg="' + esc(x.client) + '">브리핑</button>' +
-        (x.unlocated ? '<button class="bt sm red" data-addr="' + esc(x.input || x.client) + '">' + IC.search + '주소 찾기</button>'
+        (x.unlocated || x.noAddress ? '<button class="bt sm red" data-addr="' + esc(x.input || x.client) + '">' + IC.search + '주소 찾기</button>'
           : '<a class="bt sm bo" target="_blank" rel="noopener" href="' + esc(x.mapUrl) + '">' + IC.nav + '길안내</a>' + (x.lat ? '<button class="bt sm bo" data-park="' + esc(x.client) + '" data-lat="' + x.lat + '" data-lon="' + x.lon + '">주차</button>' : '')) +
         '<button class="bt sm ' + (x.notToday ? 'red' : 'del') + '" data-drop="' + esc(x.input || x.client) + '" data-name="' + esc(x.client) + '">빼기</button></div><div class="parkbox" hidden></div></div></div>';
     });
@@ -1579,8 +1579,8 @@ const GPT_URL = "";
     }
     o += '</div>';
     if (r.suggestions && r.suggestions.length) {
-      o += '<div class="cd">' + cardLabel('가는 길에 들를 만한 곳') + '<div class="way">' + r.suggestions.map((g) => '<div class="it"><div><b>' + esc(g.client) + '</b><span class="mu">' + esc(g.why) + '</span><span class="det">' + esc(g.between) + ' 사이 · 약 ' + esc(km(g.detourKm)) + ' 더</span></div>' +
-        '<button class="bt sm red" data-add="' + esc(g.client) + '">' + IC.plus + '추가</button></div>').join('') + '</div><span class="mu">길에서 3km 안쪽으로 돌아가는 챙길 거래처(매출 감소·주문 시점 지남·새 거래처·미수·끊긴 곳)입니다. 돌아가는 거리는 추정치입니다.</span></div>';
+      o += '<div class="cd">' + cardLabel('가는 길에 들를 만한 곳') + '<div class="way">' + r.suggestions.map((g) => '<div class="it"><div><b>' + esc(g.client) + '</b><span class="mu">' + esc(g.why) + '</span><span class="det">' + esc(g.sameArea ? '같은 구역 · 위치를 몰라 거리는 계산하지 않았습니다' : g.between + ' 사이 · 약 ' + km(g.detourKm) + ' 더') + '</span></div>' +
+        '<button class="bt sm red" data-add="' + esc(g.client) + '">' + IC.plus + '추가</button></div>').join('') + '</div><span class="mu">' + (r.suggestions[0].sameArea ? '꼭 갈 곳과 같은 구역의 챙길 거래처입니다.' : '길에서 3km 안쪽으로 돌아가는 챙길 거래처(매출 감소·주문 시점 지남·새 거래처·미수·끊긴 곳)입니다. 돌아가는 거리는 추정치입니다.') + '</span></div>';
     } else if (r.engine !== '구역') {
       o += '<div class="cd"><span class="mu">가는 길에 3km 안쪽으로 들를 만한 챙길 거래처가 없습니다.</span></div>';
     }
