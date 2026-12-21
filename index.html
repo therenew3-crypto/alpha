@@ -538,7 +538,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '91a78c5'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = 'fb4a4b6'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -870,7 +870,7 @@ const GPT_URL = "";
       esc(b.route.map((r) => (r.time ? r.time + ' ' : '') + shortName(r.client)).slice(0, 4).join(' → ') || '등록된 방문 없음 — 꼭 갈 곳을 고르면 순서를 짜 드립니다') +
       '</span>' + (b.mainRegion ? '<span class="mu2">' + esc(b.mainRegion + (b.mainRegionCount ? ' ' + b.mainRegionCount + '곳' : '')) + '</span>' : '') + '<button class="bt red" data-go="route">' + IC.nav + '동선 짜기</button></div>';
     if (b.alerts && b.alerts.length) {
-      h += '<div class="cd">' + cardLabel('챙길 거래처 ' + b.alerts.length) + '<div class="list">' + b.alerts.map((a) => briefRow(a.client, esc(a.client) + '<br><span class="mu">' + esc(a.text) + '</span>', tagHtml(a.tag))).join('') + '</div></div>';
+      h += '<div class="cd">' + cardLabel('챙길 거래처 ' + b.alerts.length) + '<div class="list">' + b.alerts.map((a) => briefRow(a.client, esc(a.client) + '<br><span class="mu">' + esc(a.text) + (a.contact ? ' · ' + esc(a.contact) : '') + '</span>', tagHtml(a.tag))).join('') + '</div></div>';
     }
     // 본부장·관리자 본인 홈: 오늘 다녀온 곳(팀 카드). 다른 사원 화면을 보는 중이면 영업사원 화면과 똑같이 두지 않는다(이슈 #100)
     if (ownMgr()) h += '<div id="trailHome"></div>';
@@ -1184,7 +1184,7 @@ const GPT_URL = "";
       sub: '<button class="bt sm bo" data-go="visit" data-arg="' + c + '">정기배송 묶기</button>', // 거래처 자세히의 정기배송(이슈 #185·#186)
     };
     return '<button class="wfh" aria-expanded="false"><span><b>' + esc(w.type) + (w.client ? ' · ' + c : '') + '</b><span class="mu">' + esc(w.reason) + '</span></span><span class="chev" aria-hidden="true">›</span></button>' +
-      '<div class="wfb" hidden data-sgc="' + (w.kind && w.kind !== 'cash' ? c : '') + '">' + (w.action ? '<p>' + esc(w.action) + '</p>' : '') + (w.products ? '<span class="mu">자주 사던 품목: ' + esc(w.products) + '</span>' : '') +
+      '<div class="wfb" hidden data-sgc="' + (w.kind && w.kind !== 'cash' ? c : '') + '">' + (w.action ? '<p>' + esc(w.action) + '</p>' : '') + (w.products ? '<span class="mu">자주 사던 품목: ' + esc(w.products) + '</span>' : '') + (w.contact ? '<span class="mu sm">연락: ' + esc(w.contact) + '</span>' : '') +
       '<div class="acts">' + (w.acts || []).map((a) => act[a] || '').join('') + '</div>' +
       ((w.acts || []).indexOf('schedule') >= 0 ? '<div class="wsch btns2" hidden data-client="' + c + '"><input type="date" value="' + fmtDate_(now_(), 'yyyy-MM-dd') + '" aria-label="날짜"><input type="time" value="14:00" aria-label="시간"><button class="bt sm">넣기</button></div>' : '') + '</div>';
   }
@@ -1314,6 +1314,7 @@ const GPT_URL = "";
         if (S.must.length >= 15) { toast('꼭 갈 곳은 15곳까지 고를 수 있습니다.'); return; }
         S.must.push(n);
         lsSet(mustKey(), S.must);
+        if (b.contacts && b.contacts[n]) toast(shortName(n) + ' 원장님 연락: ' + b.contacts[n]); // 이슈 #216
       }
       $('#mQ').value = '';
       $('#mSug').hidden = true;
@@ -1626,7 +1627,7 @@ const GPT_URL = "";
         '<span class="mu">' + esc(x.noAddress ? '주소 없음 · 주소 찾기' : x.unlocated ? '주소로 위치를 찾지 못해 순서에서 뺐습니다' : (x.address || x.region || '')) + '</span>' +
         (x.legMin !== null && x.legMin !== undefined ? '<span class="leg">앞 지점에서 ' + esc(km(x.legKm)) + ' · ' + esc(x.legMin) + '분</span>' : '') +
         (x.notToday ? '<span class="mu redt">' + esc(x.notTodayWhy) + '</span>' : '') +
-        (x.pref ? '<span class="mu sm">원장 성향: ' + esc(x.pref) + '</span>' : '') +
+        (x.pref ? '<span class="mu sm">원장 성향: ' + esc(x.pref) + '</span>' : '') + (x.contact ? '<span class="mu sm">연락: ' + esc(x.contact) + '</span>' : '') +
         '<div class="acts">' + (x.arrive && r.fixedApplied ? '<button class="bt sm bo" data-more="' + si + '">10분 더 있음</button>' : '') + '<button class="bt sm bo" data-go="visit" data-arg="' + esc(x.client) + '">브리핑</button>' +
         (x.unlocated || x.noAddress ? '<button class="bt sm red" data-addr="' + esc(x.input || x.client) + '">' + IC.search + '주소 찾기</button>'
           : '<a class="bt sm bo" target="_blank" rel="noopener" href="' + esc(x.mapUrl) + '">' + IC.nav + '길안내</a>' + (x.lat ? '<button class="bt sm bo" data-park="' + esc(x.client) + '" data-lat="' + x.lat + '" data-lon="' + x.lon + '">주차</button>' : '')) +
@@ -1644,6 +1645,10 @@ const GPT_URL = "";
         '<button class="bt sm red" data-add="' + esc(g.client) + '">' + IC.plus + '추가</button></div>').join('') + '</div><span class="mu">' + (r.suggestions[0].sameArea ? '꼭 갈 곳과 같은 구역의 챙길 거래처입니다.' : '길에서 3km 안쪽으로 돌아가는 챙길 거래처(매출 감소·주문 시점 지남·새 거래처·미수·끊긴 곳)입니다. 돌아가는 거리는 추정치입니다.') + '</span></div>';
     } else if (r.engine !== '구역') {
       o += '<div class="cd"><span class="mu">가는 길에 3km 안쪽으로 들를 만한 챙길 거래처가 없습니다.</span></div>';
+    }
+    // 같은 구역이지만 원장님이 방문을 싫어하는 곳(이슈 #216): 들르지 말고 카톡으로
+    if (r.kakaoInstead && r.kakaoInstead.length) {
+      o += '<div class="cd">' + cardLabel('카톡으로 챙길 곳') + r.kakaoInstead.map((g) => '<div class="row"><span>' + esc(g.client) + '<br><span class="mu sm">' + esc(g.why) + ' · 방문 싫어함</span></span><button class="lnk sm" data-go="visit" data-arg="' + esc(g.client) + '">안내문</button></div>').join('') + '</div>';
     }
     out.innerHTML = o;
     if (out.getBoundingClientRect && out.getBoundingClientRect().top < 0) out.scrollIntoView({ block: 'start' }); // 결과 맨 위(출발·이동·총 소요)가 보이게
@@ -1957,10 +1962,44 @@ const GPT_URL = "";
     if (b.subs) rows.push('<span>정기배송 ' + b.subs + '건 등록</span>');
     const pref = '<div class="row"><span id="bgPref">' + (b.pref ? '원장 성향: <b>' + esc(b.pref) + '</b>' : '<span class="mu">원장 성향 메모 없음</span>') + '</span><button class="lnk sm" id="bgPrefE">' + (b.pref ? '고치기' : '적기') + '</button></div>' +
       '<div id="bgPrefF" hidden class="btns2"><input id="bgPrefI" maxlength="60" placeholder="예: 방문 싫어함 · 카톡으로 연락" value="' + esc(b.pref || '') + '"><button class="bt sm" id="bgPrefS">저장</button></div>';
-    return '<div class="cd hi" id="bgCard">' + cardLabel('가기 전에 알 것') + pref + rows.join('') + '</div>';
+    return '<div class="cd hi" id="bgCard">' + cardLabel('가기 전에 알 것') + contactHtml(b, c.name) + pref + rows.join('') + '</div>';
+  }
+  // 연락 방식(이슈 #216): 정했으면 회색 한 줄 + 바꾸기, 안 정했으면 칩. 일지에서 찾은 제안은 한 번만
+  function contactHtml(b, name) {
+    if (!b.contacts) return '';
+    const line = [b.contact, b.contactTime ? b.contactTime + ' 연락 선호' : ''].filter(Boolean).join(' · ');
+    const chips = (list, cur, key) => '<div class="btns ctc">' + list.map((x) => '<button class="chip' + (x === cur ? ' on' : '') + '" data-' + key + '="' + esc(x) + '">' + esc(x) + '</button>').join('') + '</div>';
+    const hint = b.contactHint && !lsGet('alphaCtHint:' + name, 0) ? '<div class="dhint" id="ctHint"><span class="mu sm">일지(' + esc(b.contactHint.date.slice(5)) + '): "' + esc(b.contactHint.quote) + '"</span><span>연락 방식: 방문 싫어함으로 둘까요?</span><div class="btns2"><button class="bt sm" id="ctHintY">두기</button><button class="bt sm bo" id="ctHintN">닫기</button></div></div>' : '';
+    return hint + '<div class="row"><span id="ctLine" class="mu">' + (line ? '연락: ' + esc(line) : '연락 방식 안 정함') + '</span><button class="lnk sm" id="ctE">' + (line ? '바꾸기' : '고르기') + '</button></div>' +
+      '<div id="ctF" hidden><span class="mu sm">연락 방식</span>' + chips(b.contacts, b.contact, 'ct') + '<span class="mu sm">연락 시간(선택)</span>' + chips(b.contactTimes, b.contactTime, 'cm') + '</div>';
   }
   function wireBeforeGo(c) {
     if (!$('#bgPrefE')) return;
+    const b = c.beforeGo;
+    // 연락 방식 칩: 한 번 누르면 저장(같은 칩을 다시 누르면 지움)
+    const ctSave = async (patch) => {
+      const r = await safe('client_pref', Object.assign({ client: c.name }, patch));
+      if (r.__error) { toast(r.__error); return; }
+      b.contact = r.contact;
+      b.contactTime = r.contactTime;
+      $('#ctLine').textContent = r.contactLine ? '연락: ' + r.contactLine : '연락 방식 안 정함';
+      $('#ctE').textContent = r.contactLine ? '바꾸기' : '고르기';
+      $$('#ctF [data-ct]').forEach((x) => x.classList.toggle('on', x.dataset.ct === r.contact));
+      $$('#ctF [data-cm]').forEach((x) => x.classList.toggle('on', x.dataset.cm === r.contactTime));
+      if ($('#ctHint')) $('#ctHint').remove();
+      toast(r.note);
+    };
+    if ($('#ctE')) {
+      $('#ctE').onclick = () => { $('#ctF').hidden = !$('#ctF').hidden; };
+      $$('#ctF [data-ct]').forEach((x) => { x.onclick = () => ctSave({ contact: x.dataset.ct === b.contact ? '' : x.dataset.ct }); });
+      $$('#ctF [data-cm]').forEach((x) => { x.onclick = () => ctSave({ contactTime: x.dataset.cm === b.contactTime ? '' : x.dataset.cm }); });
+    }
+    if ($('#ctHint')) {
+      $('#ctHintY').onclick = () => { lsSet('alphaCtHint:' + c.name, 1); ctSave({ contact: b.contactHint.contact }); };
+      $('#ctHintN').onclick = () => { lsSet('alphaCtHint:' + c.name, 1); $('#ctHint').remove(); };
+    }
+    // 안내문 복사·전화를 누를 때 연락 시간이 있으면 한 줄 알림
+    $$('a[href^="tel:"], [id$="Copy"], .kt .bt').forEach((x) => x.addEventListener('click', () => { if (b.contactTime) toast(b.contactTime + ' 연락 선호'); }));
     $('#bgPrefE').onclick = () => { $('#bgPrefF').hidden = !$('#bgPrefF').hidden; if (!$('#bgPrefF').hidden) $('#bgPrefI').focus(); };
     $('#bgPrefS').onclick = async () => {
       $('#bgPrefS').disabled = true;
