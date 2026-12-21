@@ -489,6 +489,7 @@ details.cd>summary{list-style:none;cursor:pointer}
 .pbi i.na{background:none}
 
 .kdl{display:block;margin-top:2px}.fixd{margin:14px 0 4px;text-align:center}.fixd summary{cursor:pointer;list-style:none}.fixd[open]{text-align:left}
+.dfm{display:flex;flex-direction:column;gap:6px;margin-top:6px}.dfm input,.dfm textarea{width:100%}.dhint{display:flex;flex-direction:column;gap:4px;padding:8px 0}
 
 </style>
 </head>
@@ -537,7 +538,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = 'e83afe8'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '91a78c5'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -1815,12 +1816,21 @@ const GPT_URL = "";
     screenShell(h);
     if (c.history) paintTimeline(c, c.history, 'all');
     wireBeforeGo(c);
-    const dSave = async (wrong) => {
-      const r = await safe('director_note', { client: c.name, text: $('#dNote').value.trim(), wrong: wrong ? 'Y' : '' });
+    const dSave = async (wrong, extra) => {
+      const p = Object.assign({ client: c.name, text: $('#dNote') ? $('#dNote').value.trim() : '', wrong: wrong ? 'Y' : '' }, extra || {});
+      if (!wrong && !extra && $('#dEdu') && ($('#dEdu').value.trim() || $('#dSoc').value.trim())) { p.education = $('#dEdu').value.trim(); p.society = $('#dSoc').value.trim(); }
+      const r = await safe('director_note', p);
       if (r.__error) { toast(r.__error); return; }
       toast(wrong ? '틀림으로 표시했습니다. 자동으로 다시 덮지 않습니다.' : '저장했습니다.');
+      if (p.education !== undefined || p.society !== undefined) { renderVisit(); return; }
       $('#dEdit').hidden = true;
     };
+    // 일지에서 찾은 원장 정보 제안(이슈 #215): 넣기 = 그 칸만 저장, 닫기 = 이 기기에서 다시 묻지 않음
+    if ($('#dHint')) {
+      const h0 = c.directorHint;
+      $('#dHintY').onclick = () => { lsSet('alphaDHint:' + c.name, 1); dSave(false, Object.assign({}, h0.education ? { education: h0.education } : {}, h0.society ? { society: h0.society } : {})); };
+      $('#dHintN').onclick = () => { lsSet('alphaDHint:' + c.name, 1); $('#dHint').remove(); };
+    }
     // 거래처 유형 바꾸기(이슈 #126): 한 번 눌러 저장, 브리핑을 다시 그린다
     if ($('#kdTg')) {
       $('#kdTg').onclick = () => { $('#kdRow').hidden = !$('#kdRow').hidden; };
@@ -1901,22 +1911,27 @@ const GPT_URL = "";
     if ($('#dFix')) {
       $('#dFix').onclick = () => { $('#dEdit').hidden = !$('#dEdit').hidden; };
       $('#dOk').onclick = () => dSave(false);
-      $('#dWrong').onclick = () => dSave(true);
+      if ($('#dWrong')) $('#dWrong').onclick = () => dSave(true);
     }
   }
   // 원장 한 줄(이슈 #63·#127): 병원이 공개한 학력 · 전문의 · 학회(있는 것만). 의사·전문의 수는 작은 회색 줄.
   // 다 비면 '공개된 학력·학회 정보를 찾지 못했습니다(심평원·홈페이지 MM-DD 확인)'. 누르면 뽑은 줄 그대로와 출처·확인일, 담당이 고치기
+  // 원장 정보 적기(이슈 #215): 출신 학교·전공, 학회, 한 줄 메모. 저장하면 상태 '담당 확인'(자동 수집이 덮지 않음)
+  const directorForm = (d) => '<div id="dEdit" hidden class="dfm"><input id="dEdu" maxlength="120" placeholder="출신 학교·전공(예: ○○대 치과대학)" value="' + esc((d && d.status === '담당 확인' && d.education) || '') + '">' +
+    '<input id="dSoc" maxlength="120" placeholder="학회(예: 대한○○학회)" value="' + esc((d && d.status === '담당 확인' && d.society) || '') + '">' +
+    '<textarea id="dNote" rows="2" placeholder="한 줄 메모(예: 원장님 바뀜, 보철과 전문의)"></textarea><div class="btns2"><button class="bt sm" id="dOk">저장</button>' + (d && d.source && d.status === '자동' ? '<button class="bt sm del" id="dWrong">자동 정보 틀림</button>' : '') + '</div></div>';
   function directorLine(c) {
     const d = c.directorProfile;
-    if (!d || (!d.line && !d.note && !d.missing && !d.counts)) return '';
+    const hint = c.directorHint && !lsGet('alphaDHint:' + c.name, 0) ? '<div class="dhint" id="dHint"><span class="mu sm">일지에서: ' + esc([c.directorHint.education, c.directorHint.society].filter(Boolean).join(' · ')) + (c.directorHint.from ? ' (' + esc(c.directorHint.from.slice(5)) + ')' : '') + '</span><span>원장 정보에 넣을까요?</span><div class="btns2"><button class="bt sm" id="dHintY">넣기</button><button class="bt sm bo" id="dHintN">닫기</button></div></div>' : '';
+    if (!d || (!d.line && !d.note && !d.missing && !d.counts)) return hint + '<div class="acts"><button class="lnk sm" id="dFix">원장 정보 적기</button></div>' + directorForm(d);
     const lines = [d.education, d.specialist, d.society].filter(Boolean).join('\n').split('\n').filter(Boolean);
     const none = '공개된 학력·학회 정보를 찾지 못했습니다(심평원·홈페이지' + (d.checkedAt ? ' ' + String(d.checkedAt).slice(5) : '') + ' 확인)';
-    return '<details class="ntc dpf"><summary>' + (d.line ? esc(d.line) : '<span class="mu">' + esc(none) + '</span>') + (d.counts ? '<br><span class="mu sm">' + esc(d.counts) + '</span>' : '') + '</summary>' +
+    const src = d.line && d.sourceLabel ? '<br><span class="mu sm">출처: ' + esc(d.sourceLabel) + (d.checkedAt ? ' · ' + esc(String(d.checkedAt).slice(5)) + ' 확인' : '') + '</span>' : '';
+    return hint + '<details class="ntc dpf"><summary>' + (d.line ? esc(d.line) : '<span class="mu">' + esc(none) + '</span>') + (d.counts ? '<br><span class="mu sm">' + esc(d.counts) + '</span>' : '') + src + '</summary>' +
       lines.map((x) => '<span class="mu">' + esc(x) + '</span>').join('') +
       (d.note ? '<span class="mu">메모: ' + esc(d.note) + '</span>' : '') +
       '<span class="mu">' + esc((d.source ? '출처 ' + d.source : '') + (d.checkedAt ? ' · 확인 ' + d.checkedAt : '') + (d.status && d.status !== '자동' ? ' · ' + d.status : '')) + '</span>' +
-      '<div class="acts"><button class="bt sm bo" id="dFix">고치기·메모</button></div>' +
-      '<div id="dEdit" hidden><textarea id="dNote" rows="2" placeholder="예: 원장님 바뀜(김○○), 보철과 전문의"></textarea><div class="btns2"><button class="bt sm" id="dOk">저장</button><button class="bt sm del" id="dWrong">자동 정보 틀림</button></div></div></details>';
+      '<div class="acts"><button class="bt sm bo" id="dFix">' + (d.education || d.society ? '고치기·메모' : '원장 정보 적기') + '</button></div>' + directorForm(d) + '</details>';
   }
   /* 거래처 한 화면(이슈 #205): 머리(담당·주소 길안내·전화·첫/최근 주문·평소 간격·올해/작년·미수) */
   function clientHead(c) {
