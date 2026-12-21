@@ -328,6 +328,8 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .stale{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mut)}
 .stale .wave{transform:scale(.8)}
 .stale .lnk{font-size:13px;text-decoration:underline}
+/* 자료 갱신 한 줄(이슈 #236): 화면 맨 위 작은 회색 글씨, 3초 뒤 사라짐. 배너·팝업 아님 */
+.fresh{display:block;font-size:12px;color:var(--mut)}
 .mu.sm{font-size:13.5px}
 .tg.spt{border:0;cursor:pointer;font-family:var(--font)}
 /* 관리자·본부장 홈 '팀 현황'(이슈 #30): 가로로 밀어 보는 비교 표, 이름 아래 주의 한 줄, 월별 막대 */
@@ -556,7 +558,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '762e0cc'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '2c3f764'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -625,13 +627,13 @@ const GPT_URL = "";
     if (bar) busy(1, op, quiet);
     if (S.lastWait) { p._w = S.lastWait; S.lastWait = ''; }
     const t0 = Date.now();
-    inflight[k] = callServer(op, p, why).then((r) => { S.lastWait = op + ':' + Math.min(Date.now() - t0, 9999999); return r; }).finally(() => { delete inflight[k]; if (bar) busy(-1, op, quiet); });
+    inflight[k] = callServer(op, p, why).then((r) => { S.lastWait = op + ':' + Math.min(Date.now() - t0, 9999999); if (fpWait && r && r.ok && /_(create|save|update|ack)$/.test(op)) setTimeout(fpFlush, 300); return r; }).finally(() => { delete inflight[k]; if (bar) busy(-1, op, quiet); });
     return inflight[k];
   }
   // 빠른 조회 서버(이슈 #24): 미리 계산해 둔 화면(로그인 첫 화면·홈·내 거래처·특판 목록)은 Cloudflare 사본에 먼저 묻는다.
   // 사본이 없거나(miss)·2.5초 안에 답이 없거나·오류면 지금처럼 앱스 스크립트에 묻는다.
   // 앱스 스크립트로 넘어갈 때는 어느 화면(web 바깥 주소·gas 구글 주소)에서·왜(login·boot)·빠른 서버를 왜 놓쳤는지를 _f로 함께 보내 감사로그 메모에 남긴다(이슈 #29).
-  const FAST_OPS = { me: 1, briefing: 1, portfolio: 1, products: 1, team: 1, product_list: 1, client_names: 1, client_index: 1 }; // product_list: 검색용 제품 목록(이슈 #49), client_names·client_index: 거래처 검색용 목록(이슈 #213, 빠른 서버 사본이 이미 있음 #227)
+  const FAST_OPS = { me: 1, briefing: 1, portfolio: 1, products: 1, team: 1, product_list: 1, client_names: 1, client_index: 1, fresh: 1 }; // product_list: 검색용 제품 목록(이슈 #49), client_names·client_index: 거래처 검색용 목록(이슈 #213, 빠른 서버 사본이 이미 있음 #227), fresh: 자료 지문(이슈 #236)
   function callServer(op, params, why) {
     if (!FAST_OPS[op] || (op === 'team' && (params.board !== 'Y' || params.target))) return slowCall(op, params); // team은 관리자 홈 팀 현황(board=Y)만
     const tag = (typeof EXEC_URL === 'string' && EXEC_URL ? 'web' : 'gas') + (why ? ' ' + why : '');
@@ -704,7 +706,7 @@ const GPT_URL = "";
   /* PIN을 바꾸면 서버가 준 새 토큰으로 이 기기 로그인을 이어 간다(다른 기기는 풀림) */
   function keepToken(t) { if (t) { S.token = t; store('alphaToken', t); } }
 
-  /* eslint no-unused-vars: ["error", { "varsIgnorePattern": "^(SUB|SCREENS)$" }] -- 화면 앞뒤 코드(검증판 app.js, 웹앱 host.js)와 같은 블록에 합쳐져 거기서 쓴다 */
+  /* eslint no-unused-vars: ["error", { "varsIgnorePattern": "^(SUB|SCREENS|dropCopies)$" }] -- 화면 앞뒤 코드(검증판 app.js, 웹앱 host.js)와 같은 블록에 합쳐져 거기서 쓴다 */
   /* 바깥(host)에서 받는 것: $ $$ esc S toast setTab runOp isMgr askAlpha(text) aiOn() moreAdmin() keepToken(token) fmtDate_ now_ parseDate_ */
   /* ==========================================================================
      기획서·디자인('영업사원 하루 화면') 그대로의 화면: 오늘 · 동선 · 방문 브리핑 · 기록 · 제안 · 거래처 정리 · 더보기
@@ -764,10 +766,12 @@ const GPT_URL = "";
   const SCREEN_WAIT = { today: '오늘 일정 정리하는 중', route: '오늘 동선 준비하는 중', visit: '거래처 정보 모으는 중', record: '방문 기록 여는 중', proposal: '제안 자료 만드는 중', portfolio: '내 거래처 관리 상태 보는 중',
     more: '메뉴 여는 중', area: '지역 거래처 고르는 중', status: '자료 상태 확인하는 중', diagnosis: '거래처 진단하는 중', stock: '재고 화면 여는 중', ship: '배송 조회 여는 중', special: '특판 자세히 여는 중', kakao: '카톡 붙여넣기 여는 중', trail: '다녀온 곳 정리하는 중', pin: 'PIN 바꾸기 여는 중', board: '담당자 실적 정리하는 중', report: '알파 업무 보고 정리하는 중', notice: '알파 이용 안내 여는 중', split: '방문 보고 나누는 중', collect: '미수 회수 계획 여는 중', shipcheck: '발송 확인 목록 여는 중' };
   const skel = (n, label) => '<div class="sk-wrap" role="status" aria-label="' + esc(label || '준비하는 중') + '"><i class="sk sk-h"></i>' + '<i class="sk sk-c"></i>'.repeat(n || 3) + waitHtml(label || '준비하는 중') + '</div>';
+  // S.quiet(이슈 #236): 자료가 바뀌어 지금 화면만 조용히 다시 받을 때. 보던 화면을 자리 표시로 바꾸지 않는다
   function withLoading(fn, label) {
     return async function () {
       const my = ++paintSeq;
-      const tm = setTimeout(() => { if (paintSeq === my && S.painted !== my) scr().innerHTML = '<div class="sc">' + skel(3, label) + '</div>'; }, 150);
+      const quiet = !!S.quiet;
+      const tm = setTimeout(() => { if (!quiet && paintSeq === my && S.painted !== my) scr().innerHTML = '<div class="sc">' + skel(3, label) + '</div>'; }, 150);
       try { return await fn.apply(this, arguments); } finally { clearTimeout(tm); }
     };
   }
@@ -797,34 +801,59 @@ const GPT_URL = "";
   const staleDone = () => { const el = $('#stale'); if (el) el.remove(); };
   // paint(data): 화면을 그린다(data.__error도 paint가 처리). fresh: 새 결과를 받는 함수(없으면 op를 부름)
   // early(): 기기에 저장한 결과가 없을 때 먼저 그릴 머리 부분(html, 없으면 '' — 이슈 #234). 그리면 전체 화면 자리 표시는 뜨지 않는다
+  // 자료 갱신(이슈 #236, S.quiet): 지금 화면이 이미 보이므로 사본·머리를 다시 그리지 않고 '새로 불러오는 중' 줄도 막대도 없이 받아 바꾼다
   async function lastFirst(op, input, paint, fresh, early) {
     const my = paintSeq;
+    const quiet = !!S.quiet && !!$('.sc', scr());
     const old = lsGet(lastKey(op, input), null);
     const has = !!(old && old.at && old.data);
-    if (has) { paint(old.data); staleNote(esc(agoText(old.at)) + ' 자료 · 새로 불러오는 중' + WAVE); }
-    else if (early) { const h = early(); if (h) screenShell(h); }
-    let d = await (fresh ? fresh() : safe(op, has ? Object.assign({}, input, { _bg: 1 }) : input)); // 기기 사본이 보이면 뒤에서 받기(막대 없음, 이슈 #170)
+    if (has && !quiet) { paint(old.data); staleNote(esc(agoText(old.at)) + ' 자료 · 새로 불러오는 중' + WAVE); }
+    else if (early && !quiet) { const h = early(); if (h) screenShell(h); }
+    let d = await (fresh ? fresh() : safe(op, has || quiet ? Object.assign({}, input, { _bg: 1 }) : input)); // 기기 사본이 보이면 뒤에서 받기(막대 없음, 이슈 #170)
     if (my !== paintSeq) return; // 그사이 다른 화면으로 옮김
     // 빠른 서버가 낡은 사본(계산 시각 __stale)을 주면 먼저 보이고, 앱스 스크립트에 새로 계산을 맡긴다(이슈 #157). 기기 저장본이 더 오래됐어도 서버 사본 시각으로 표시
     if (d && d.__stale) {
       const a0 = document.activeElement;
-      if (!(has && a0 && scr().contains(a0) && /^(INPUT|TEXTAREA|SELECT)$/.test(a0.tagName) && a0.value)) paint(d);
-      staleNote(esc(agoText(d.__stale)) + ' 자료 · 새로 불러오는 중' + WAVE);
+      if (!quiet) {
+        if (!(has && a0 && scr().contains(a0) && /^(INPUT|TEXTAREA|SELECT)$/.test(a0.tagName) && a0.value)) paint(d);
+        staleNote(esc(agoText(d.__stale)) + ' 자료 · 새로 불러오는 중' + WAVE);
+      }
       d = await safe(op, Object.assign({}, input, { _fresh: 1 }));
       if (my !== paintSeq) return;
     }
+    if (d.__error && quiet) return; // 조용히 받다가 실패하면 보던 화면 그대로
     if (d.__error && has) { staleNote(esc(agoText(old.at)) + ' 자료 · 새 자료를 받지 못했습니다(' + esc(d.__error) + ')'); return; }
     if (!d.__error) lastPut(op, input, d);
     if (has && JSON.stringify(old.data) === JSON.stringify(d)) { staleDone(); return; }
     // 고르거나 적는 중이면 화면을 갑자기 바꾸지 않고 눌러서 바꾸게 한다
     const a = document.activeElement;
-    if (has && a && scr().contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.value) {
-      const el = staleNote(esc(agoText(old.at)) + ' 자료 · <button class="lnk" id="staleGo">새 자료로 바꾸기</button>');
+    if ((has || quiet) && a && scr().contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.value) {
+      const el = staleNote((has ? esc(agoText(old.at)) + ' 자료 · ' : '') + '<button class="lnk" id="staleGo">새 자료로 바꾸기</button>');
       if (el) $('#staleGo').onclick = () => { paint(d); staleDone(); };
       return;
     }
     paint(d);
     staleDone();
+  }
+  /*
+   * 자료가 바뀌면(이슈 #236, host.js fpApply) 휴대폰에 둔 사본 중 바뀐 종류(sales·receivables·inventory·clients·special)에 기대는 것만 버린다.
+   * 화면 사본(lastFirst)은 기능마다 기대는 종류(LAST_KINDS, 적지 않은 기능은 모두), 검색용 목록은 제품(재고)·거래처 이름(거래처·매출)·내 범위 거래처(거래처·매출).
+   */
+  const LAST_KINDS = { products: ['inventory', 'special'], portfolio: ['sales', 'receivables', 'clients'], team: ['sales', 'receivables', 'clients', 'special'] };
+  const LIST_KINDS = { 'alphaLast:plist': ['inventory'], 'alphaLast:client_names': ['clients', 'sales'], 'alphaLast:client_index': ['clients', 'sales'] };
+  function dropCopies(kinds) {
+    const hit = (list) => !list || list.some((k) => kinds.indexOf(k) >= 0);
+    const rm = (k) => { try { localStorage.removeItem(k); } catch { /* 무시 */ } };
+    const idx = lsGet('alphaLastKeys', []);
+    lsSet('alphaLastKeys', idx.filter((k) => { const op = k.split(':')[3] || ''; if (hit(LAST_KINDS[op])) { rm(k); return false; } return true; }));
+    let keys = [];
+    try { keys = Object.keys(localStorage); } catch { /* 저장이 막힌 브라우저 */ }
+    Object.keys(LIST_KINDS).forEach((p) => {
+      if (!hit(LIST_KINDS[p])) return;
+      keys.filter((k) => k === p || k.indexOf(p + ':') === 0).forEach(rm);
+      if (p === PLIST_KEY) plistMem = null;
+      Object.keys(clMem).filter((k) => k === p || k.indexOf(p + ':') === 0).forEach((k) => { delete clMem[k]; delete clMem[k + '#t']; });
+    });
   }
   const errCard = (e) => '<div class="cd"><span class="mu">' + esc(e) + '</span></div>';
   const cardLabel = (t, red) => '<span class="lb' + (red ? ' red' : '') + '">' + esc(t) + '</span>';
@@ -3606,8 +3635,13 @@ const GPT_URL = "";
     $$('#nav button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === navTab)));
     if (!fromBack) histPush();
     if (verWait && verReload(verWait, true)) return; // 새 버전이 있는데 입력 중이라 미뤘으면 화면을 옮길 때 새로 불러온다(이슈 #158)
-    if (SCREENS[t]) SCREENS[t]();
+    const fw = fpWait; // 입력 중이라 미룬 자료 갱신(이슈 #236): 바뀐 사본은 이미 버렸으니 새 화면이 새 자료로 열린다. 다 그린 뒤 한 줄
+    fpWait = '';
+    const shown = SCREENS[t] ? SCREENS[t]() : null;
+    if (fw) Promise.resolve(shown).then(() => freshNote(fw), () => null);
     verCheck();
+    fpCheck();
+    pollArm();
   }
 
   /* 뒤로 가기: 화면을 옮길 때마다 기록해 휴대폰 뒤로 버튼이 이전 화면으로 가게 하고, 첫 화면에서는 '두 번 누르면 종료'(이슈 #93) */
@@ -3956,10 +3990,24 @@ const GPT_URL = "";
    */
   let verAt = 0;
   let verWait = '';
+  // 입력 중: 칸에 커서가 있거나, 화면의 칸 중 하나라도 처음 그린 값과 달라졌거나(적고 나서 다른 곳을 눌러도), 답 적기 칸이 열려 있으면(이슈 #236 보완)
+  function edited(e) {
+    if (e.id === 'viewAs') return false; // 보는 사람 고르기는 화면 코드가 값을 넣는다
+    if (e.tagName === 'SELECT') {
+      const o = Array.from(e.options);
+      if (e.multiple) return o.some((x) => x.selected !== x.defaultSelected);
+      const d = o.findIndex((x) => x.defaultSelected);
+      return o.length > 0 && e.selectedIndex !== (d < 0 ? 0 : d);
+    }
+    if (e.type === 'checkbox' || e.type === 'radio') return e.checked !== e.defaultChecked;
+    return e.value !== e.defaultValue;
+  }
   function typing() {
     const a = document.activeElement;
     if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return true;
-    return $$('#main textarea').some((e) => e.value.trim());
+    if ($$('#main textarea').some((e) => e.value.trim())) return true;
+    if ($$('#main input, #main select, #main textarea').some(edited)) return true;
+    return $$('#main .rcp').some((e) => !e.hidden);
   }
   function verReload(remote, moving) {
     if (!S.ver || !remote || remote === S.ver || !(typeof EXEC_URL === 'string' && EXEC_URL)) return false;
@@ -3979,7 +4027,112 @@ const GPT_URL = "";
       .then((t) => { t = t.trim(); if (/^\w{7}$/.test(t)) verReload(t, false); })
       .catch(() => { /* 연결이 없으면 다음에 */ });
   }
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !$('#main').hidden) { verAt = 0; verCheck(); } });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') { pollArm(); return; } // 화면이 꺼지거나 뒤로 가면 확인하지 않는다(배터리, 이슈 #236)
+    if ($('#main').hidden) return;
+    verAt = 0; // 자료 지문은 1분에 한 번 그대로(앞뒤로 자주 오가도 서버에 매번 묻지 않게)
+    verCheck();
+    fpCheck();
+    pollArm();
+  });
+
+  /*
+   * 자료 갱신(이슈 #236): 배포 버전(version.txt)과 함께 서버의 자료 지문(fresh: 매출 기준일·가져온 시각·특판 수정 시각)도 본다.
+   *  - 볼 때: 화면을 옮길 때·앱이 다시 앞으로 나올 때(1분에 한 번), 한 화면에 오래 있으면 화면이 보이는 동안 10분마다(POLL_MS).
+   *    화면이 꺼져 있거나 뒤로 가 있으면 확인하지 않는다. 빠른 서버(D1 한 줄)가 답하고, 없으면 앱스 스크립트.
+   *  - 바뀌면: 바뀐 종류에 기대는 휴대폰 사본만 버리고(dropCopies), 지금 화면만 조용히 다시 받아(S.quiet: 자리 표시·막대·'새로 불러오는 중' 없음)
+   *    맨 위에 작은 회색 한 줄 '자료 갱신: 매출 12-21 15:23 기준'을 3초.
+   *    바뀐 것은 종류마다 시각이 앞으로 간 것만(빠른 서버의 늦은 사본이 예전 값을 줘도 다시 받지 않는다).
+   *  - 다시 받는 화면은 보기만 하는 목록(quietOk: 홈·거래처 브리핑·내 거래처·검색 전 특판 목록)만. 입력 칸이 있는 화면
+   *    (발송 확인·미수 확인·일지·PIN 등)은 사본만 버리고 아무것도 보이지 않는다(다음에 열 때 새 자료로).
+   *  - 입력 중(칸에 커서가 있거나 처음 값과 달라진 칸·열린 답 적기 칸이 있으면)이면 미뤘다가 저장하거나 화면을 옮긴 뒤에.
+   *  - 앱을 처음 연 직후의 첫 확인은 사본만 버린다(첫 화면은 어차피 새로 받는 중).
+   *  - 구글 주소(앱스 스크립트 웹앱)에서도 같다(버전 확인만 바깥 주소 전용).
+   */
+  const POLL_MS = 10 * 60000;
+  const FP_KEY = 'alphaFresh';
+  const FP_NAME = { sales: '매출', receivables: '미수', inventory: '재고', clients: '거래처', special: '특판' };
+  let fpAt = 0;
+  let fpWait = '';
+  let fpFirst = true;
+  let pollT = null;
+  function pollArm() {
+    clearTimeout(pollT);
+    pollT = null;
+    if (document.visibilityState !== 'visible' || !S.rep) return;
+    pollT = setTimeout(() => { verAt = 0; fpAt = 0; verCheck(); fpCheck(); pollArm(); }, POLL_MS);
+  }
+  function fpCheck() {
+    if (!S.rep || !S.token || $('#main').hidden || Date.now() - fpAt < 60000) return;
+    fpAt = Date.now();
+    const tok = S.token;
+    call('fresh', { token: tok, _bg: 1 })
+      .then((r) => { if (r && r.ok && r.data && tok === S.token) fpApply(r.data); })
+      .catch(() => { /* 연결이 없으면 다음에 */ });
+  }
+  function fpApply(fp) {
+    if (!fp.v || !fp.at) return;
+    let old = null;
+    try { old = JSON.parse(localStorage.getItem(FP_KEY) || 'null'); } catch { old = null; }
+    const first = fpFirst;
+    fpFirst = false;
+    const had = !!(old && old.at);
+    if (had && old.v === fp.v) return;
+    // 앞으로 간 종류만 바뀐 것으로 본다: 앱스 스크립트가 준 새 값 뒤에 빠른 서버(D1)가 늦은 사본으로 예전 값을 줘도 다시 버리거나 받지 않는다
+    const newer = (a, b) => String(a || '') > String(b || '');
+    const kinds = had ? Object.keys(FP_NAME).filter((k) => newer(fp.at[k], old.at[k])) : [];
+    const asOfUp = had && newer(fp.asOf, old.asOf);
+    if (asOfUp && kinds.indexOf('sales') < 0) kinds.push('sales');
+    if (had && !kinds.length) return; // 같거나 뒤로 간 지문: 휴대폰에 둔 더 새 기준을 그대로
+    // 휴대폰에 두는 기준은 종류마다 더 새 값(뒤로 간 종류는 예전 값을 지킨다)
+    const keep = { v: fp.v, asOf: had && !asOfUp ? old.asOf : fp.asOf, at: {} };
+    Object.keys(FP_NAME).forEach((k) => { keep.at[k] = String((had && !newer(fp.at[k], old.at[k]) ? old.at[k] : fp.at[k]) || ''); });
+    S.fp = keep;
+    try { localStorage.setItem(FP_KEY, JSON.stringify(keep)); } catch { /* 저장이 막힌 브라우저: 이번에는 넘어감 */ }
+    if (!kinds.length) return;
+    dropCopies(kinds);
+    if (first) return;
+    // 입력 칸이 있는 화면(발송 확인·미수 확인·일지·PIN 등)은 다시 그리지 않는다: 사본만 버렸으니 다음에 열 때 새 자료로. 한 줄도 없음
+    if (!quietOk()) return;
+    // 한 줄에는 한 종류만: 매출이 바뀌었으면 매출, 아니면 가장 최근에 바뀐 것
+    const k = kinds.indexOf('sales') >= 0 ? 'sales' : kinds.slice().sort((a, b) => String(fp.at[b] || '').localeCompare(String(fp.at[a] || '')))[0];
+    const when = String(fp.at[k] || '').slice(5, 16);
+    const text = '자료 갱신: ' + FP_NAME[k] + (when ? ' ' + when : '') + ' 기준';
+    if (typing()) { fpWait = text; return; }
+    quietRefresh(text);
+  }
+  // 조용히 다시 받아도 되는 화면: 보기만 하는 목록(화면 사본 lastFirst를 쓰는 홈·거래처 브리핑·내 거래처·검색 전 특판 목록)
+  function quietOk() {
+    const t = S.tab;
+    if (t === 'today') return !isLogi(); // 물류 계정 홈은 발송 확인(답 적는 화면)
+    if (t === 'stock') return !S.arg;
+    return t === 'visit' || t === 'portfolio';
+  }
+  function fpFlush() {
+    if (!fpWait || typing() || $('#main').hidden) return;
+    if (!quietOk()) { fpWait = ''; return; }
+    const t = fpWait;
+    fpWait = '';
+    quietRefresh(t);
+  }
+  function quietRefresh(text) {
+    if (!S.rep || !SCREENS[S.tab]) return;
+    S.prefetch = null;
+    S.quiet = true; // 화면 코드가 그리기 전(첫 await 전)에 읽는다
+    let p = null;
+    try { p = SCREENS[S.tab](); } finally { S.quiet = false; }
+    Promise.resolve(p).then(() => freshNote(text), () => null);
+  }
+  let freshT = null;
+  function freshNote(text) {
+    const sc = $('#pane-screen .sc');
+    if (!sc) return;
+    const was = $('#freshNote');
+    if (was) was.remove();
+    sc.insertAdjacentHTML('afterbegin', '<span class="fresh" id="freshNote" role="status">' + esc(text) + '</span>');
+    clearTimeout(freshT);
+    freshT = setTimeout(() => { const el = $('#freshNote'); if (el) el.remove(); }, 3000);
+  }
 
   /* 바깥 주소(웹 페이지)에서만: 휴대폰 홈 화면에 앱처럼 설치 */
   function setupInstall() {
