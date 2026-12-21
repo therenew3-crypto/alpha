@@ -511,7 +511,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '1efa09b'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = 'f300d71'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -852,7 +852,8 @@ const GPT_URL = "";
       '<button data-go="area"><span class="qi">' + IC.pin + '</span>지역 리스트</button><button data-ask=""><span class="qi">' + IC.chat + '</span>알파에게</button></div>';
     const carry = (b.carry || []).filter((c) => c.from !== '특판'); // 예전 서버 응답에 섞여 올 수 있는 특판 줄은 뺀다
     if (carry.length) h += '<div class="cd">' + cardLabel('차에 꼭 실을 것') + carry.map((c) => '<span>' + (c.client ? esc(shortName(c.client)) + ' · ' : '') + esc(c.item) + '</span>').join('') + '</div>';
-    if (b.receivableAlerts && b.receivableAlerts.length) h += '<div class="cd">' + cardLabel('먼저 챙길 미수') + b.receivableAlerts.map((r) => '<div class="row"><span>' + esc(r.client) + '<br><span class="mu">' + esc(r.daysSincePaid) + '일째</span></span><b class="num">' + esc(r.amountText) + '</b></div>').join('') + '</div>';
+    // 먼저 챙길 미수(이슈 #196): 카드를 하나 더 붙이지 않고, 줄을 누르면 미수 회수 계획 화면으로
+    if (b.receivableAlerts && b.receivableAlerts.length) h += '<div class="cd" id="recvCard">' + cardLabel('먼저 챙길 미수') + b.receivableAlerts.map((r) => '<button class="row lk" data-go="collect"><span>' + esc(r.client) + '<br><span class="mu">' + esc(r.daysSincePaid) + '일째</span></span><b class="num">' + esc(r.amountText) + '</b></button>').join('') + '<button class="lnk" data-go="collect">미수 회수 계획 ›</button></div>';
     if (pf.achievementPct !== undefined || pf.monthText) {
       const pct = Math.max(0, Math.min(100, Number(pf.achievementPct) || 0));
       h += '<div class="cd"><div class="row">' + cardLabel('이번 달 목표') + '<b class="num">' + (pf.achievementPct !== undefined ? esc(pf.achievementPct) + '%' : '') + '</b></div><div class="bar"><div style="width:' + pct + '%"></div></div><span class="mu">' +
@@ -2915,7 +2916,7 @@ const GPT_URL = "";
       const p = it.plan;
       const sub = [it.amountText, it.lastPaid ? '마지막 입금 ' + it.lastPaid.slice(5) + '(' + it.daysSincePaid + '일)' : '입금 기록 없음', it.memo].filter(Boolean).join(' · ');
       const planLine = p ? '약속 ' + p.promiseAmountText + ' · ' + p.promiseDate.slice(5) + ' · 출고정지 ' + p.stopOpinion + (p.followUp ? ' · ' + p.followUp : '') : '계획 미입력';
-      return '<details class="cd cpc" data-cpi="' + i + '"><summary class="row"><span><b>' + esc(it.client) + '</b>' + (it.priority ? ' <span class="tg">우선 점검</span>' : '') +
+      return '<details class="cd cpc" data-cpi="' + i + '"><summary class="row"><span><b>' + esc(it.client) + '</b>' + (it.priority ? ' <span class="tg">우선 점검</span>' : '') + (it.overdue ? ' <span class="tg">약속일 지남</span>' : '') +
         '<br><span class="mu">' + esc(sub) + '</span><br><span class="' + (p ? '' : 'mu') + '">' + esc(planLine) + '</span></span>' + CHEV + '</summary>' +
         '<div class="cpf"><label>약속 입금액(원)<input type="number" inputmode="numeric" min="0" data-cpa value="' + (p ? p.promiseAmount : '') + '" placeholder="' + won(it.amount) + '"></label>' +
         '<label>약속 입금일<input type="date" data-cpd value="' + esc(p ? p.promiseDate : '') + '"></label>' +
