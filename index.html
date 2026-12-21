@@ -102,6 +102,8 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .sc{display:flex;flex-direction:column;gap:14px;padding:18px 16px 28px;font-size:16px;line-height:1.5;font-family:var(--font)}
 .sc input,.sc textarea,.sc select{width:100%;border:1.5px solid var(--line);border-radius:var(--r-sm);padding:12px 14px;background:var(--card);font-size:16px;color:var(--ink);font-family:inherit;transition:border-color .15s}
 .sc input:focus,.sc textarea:focus{outline:none;border-color:var(--ink)}
+/* 체크박스·라디오는 줄 너비를 다 차지하지 않게(이슈 #228) */
+.sc input[type=checkbox],.sc input[type=radio]{width:auto}
 .sc :focus-visible{outline:2.5px solid var(--acc);outline-offset:2px}
 .sc .hd{font-size:26px;line-height:1.25;letter-spacing:-.02em;font-weight:800}
 .sc .sub{font-size:15px;color:var(--mut);margin-top:-6px}
@@ -309,7 +311,8 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .spl .nm{flex:1;min-width:0;text-align:left}
 .spl .rowr{display:flex;flex-direction:column;align-items:flex-end;gap:0;flex:none}
 .spl .rowr .mu{font-size:13px}
-.lnk{border:0;background:none;padding:0;font:inherit;font-size:14px;font-weight:700;color:var(--mut);cursor:pointer}
+/* 글자 링크 버튼(이슈 #228): 위아래 안쪽 여백 6px로 누르는 높이를 32px 넘게 넓히고, 같은 만큼 바깥 여백을 빼서 보이는 모양·줄 간격은 그대로 둔다 */
+.lnk{border:0;background:none;padding:0;font:inherit;font-size:14px;font-weight:700;color:var(--mut);cursor:pointer;padding-block:6px;margin-block:-6px}
 .spimg{width:100%;aspect-ratio:4/3;border-radius:12px;background:var(--bg2);display:flex;align-items:center;justify-content:center;overflow:hidden;color:var(--mut)}
 .spimg img{width:100%;height:100%;object-fit:contain;background:#fff}
 .spimg.big{aspect-ratio:auto;min-height:120px}.spimg.big img{height:auto}
@@ -386,10 +389,14 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .sgw{display:flex;flex-direction:column;gap:6px}.sgw[hidden]{display:none}
 .tgk{min-height:38px;padding:0 4px;text-decoration:underline}
 .trg,.afc{display:flex;flex-direction:column;gap:8px;padding:4px 0 8px}.trg[hidden],.trs[hidden],.afc[hidden]{display:none}
-.trg .btns{flex-wrap:wrap}.trm{min-height:40px}
+.trg .btns{flex-wrap:wrap}
+/* 알파 제안 시트 '정리' 메모 칸: 시트는 .sc 밖이라 앱 입력칸 모양을 따로 준다(이슈 #228) */
+.trm{min-height:40px;width:100%;border:1.5px solid var(--line);border-radius:var(--r-sm);padding:12px 14px;background:var(--card);font-size:16px;color:var(--ink);font-family:inherit}.trm:focus{outline:none;border-color:var(--ink)}
+/* 제안서 가격 칸: 금액이 숫자 중간에서 줄바뀌지 않게(이슈 #228) */
+.row>.mu.r{flex:none;white-space:nowrap}
 /* 홈 인사(이슈 #79): 인사 줄 전체가 버튼, 그다음 두 줄은 작은 링크 */
 .fcm{border:0;background:none;padding:0;text-align:left;font:inherit;color:inherit;display:flex;flex-direction:column;gap:4px;cursor:pointer}
-.fcn{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-top:6px}.fcn .lnk{min-height:32px;text-align:left}
+.fcn{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-top:6px}.fcn .lnk{min-height:32px;text-align:left;padding:0;margin:0}
 #fcList[hidden]{display:none}#fcList{margin-top:10px}
 /* 금주의 프로모션(이슈 #88): 줄 왼쪽 품명·혜택·재고, 오른쪽 숫자 두 개(마감 D-n·권할 곳) */
 .prr{align-items:center}.prm{display:flex;flex-direction:column;gap:2px;min-width:0}.prm b{font-size:16.5px}
@@ -441,7 +448,7 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 @media (prefers-reduced-motion:reduce){.chev2{transition:none}}
 .sgs{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .sgt{display:flex;flex-direction:column;gap:2px;min-width:0}.sgt b{font-size:16.5px;font-weight:800}
-.sgm{font-size:13px;color:var(--mut)}.sgm .lnk{font-size:13px;min-height:0;padding:0}
+.sgm{font-size:13px;color:var(--mut)}.sgm .lnk{font-size:13px;min-height:0;padding:0;margin:0}
 .sgc .sgr{all:unset;display:flex;flex-direction:column;gap:3px;width:100%;cursor:pointer;padding:2px 0;box-sizing:border-box}
 .sgc .sgr:focus-visible{outline:2px solid var(--ink);outline-offset:2px;border-radius:6px}
 .sg1{display:flex;align-items:baseline;justify-content:space-between;gap:10px;min-width:0}
@@ -457,7 +464,7 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .bshp .sgnm{font-size:17px;font-weight:800;white-space:normal}
 @media (prefers-reduced-motion:reduce){.bshb,.bshp{transition:none}}
 .bshp>.row{display:flex;justify-content:space-between;align-items:center;min-height:44px}
-.bshp>.shtg{align-self:center;min-height:44px;padding:0 16px}
+.bshp>.shtg{align-self:center;min-height:44px;padding:0 16px;margin:0}
 .sgxd{margin-top:6px}.sgxd>summary{cursor:pointer;min-height:36px;display:flex;align-items:center}.sgxd .sgx{display:flex;justify-content:space-between;align-items:center;min-height:44px}
 .aiSoon{opacity:.55}
 .sbi{display:flex;gap:8px;align-items:center;margin-top:8px}.sbn{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.sbn .nin{width:64px}
@@ -538,7 +545,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '8e25d1b'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '65266ae'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -1087,7 +1094,7 @@ const GPT_URL = "";
     h += '<div class="cd">' + cardLabel('알파') + [['제안 자료', a.kits], ['카톡 일지 정리', a.kakaoJournals], ['조회·문의 처리', a.queries], ['주소 찾아 넣음', a.addresses], ['자동 발송', a.autoSent || '없음']]
       .map((x) => '<div class="row"><span>' + esc(x[0]) + '</span><b class="num">' + esc(x[1]) + '</b></div>').join('') + '</div>';
     h += '<div class="cd">' + cardLabel('사람(본부별)') + (r.people.length ? r.people.map((g) => '<div class="row"><span>' + esc(g.division) + ' <span class="mu">' + esc(g.reps + '명') + '</span></span><span class="mu">' + esc('다녀온 곳 ' + g.visits + ' · 일지 ' + g.journals + ' · 주문 요청 ' + g.orders) + '</span></div>').join('') : '<span class="mu">영업사원이 없습니다.</span>') + '</div>';
-    h += '<div class="cd">' + cardLabel('카톡방에 붙여 넣을 글') + '<pre class="sm" id="rpText">' + esc(r.text) + '</pre><button class="bt bo" id="rpCopy">복사</button><span class="mu sm">알파는 카톡방에 올리지 않습니다. 복사해서 붙여 넣어 주세요.</span></div>';
+    h += '<div class="cd">' + cardLabel('카톡방에 붙여 넣을 글') + '<pre class="sm pre" id="rpText">' + esc(r.text) + '</pre><button class="bt bo" id="rpCopy">복사</button><span class="mu sm">알파는 카톡방에 올리지 않습니다. 복사해서 붙여 넣어 주세요.</span></div>';
     h += '<p class="mu">' + esc(r.basis) + '</p>';
     screenShell(h);
     $('#rpCopy').onclick = async () => {
@@ -2788,7 +2795,8 @@ const GPT_URL = "";
     $('#aGo').onclick = () => go('area', $('#aRegion').value.trim());
     if (!region) {
       const p = await safe('portfolio', {});
-      const regs = p.__error ? [] : p.nextWeek.map((x) => x.replace(/^[월화수목금토일] /, ''));
+      // 본부장·관리자의 portfolio 답에는 다음 주 지역(nextWeek)이 없다 → 칩 없이 입력칸만(이슈 #228)
+      const regs = p.__error ? [] : (p.nextWeek || []).map((x) => x.replace(/^[월화수목금토일] /, ''));
       $('#aChips').innerHTML = regs.map((g) => '<button data-go="area" data-arg="' + esc(g.split(' ').pop()) + '">' + esc(g) + '</button>').join('');
       $$('[data-go]', $('#aChips')).forEach((b) => { b.onclick = () => go('area', b.dataset.arg); });
       return;
