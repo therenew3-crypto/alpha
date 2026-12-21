@@ -540,6 +540,10 @@ details.cd>summary{list-style:none;cursor:pointer}
 .off button,.off input,.off select,.off textarea,button[aria-disabled=true]{opacity:.45;cursor:not-allowed}
 .offl{display:block;font-size:13.5px;line-height:1.45;color:#4E5968;margin-top:6px}
 .odWarn .offl{display:none} /* 경고 줄의 입고 대기 버튼은 회색만, 안내 한 줄은 넣기 버튼 아래 하나 */
+/* 오늘 동선·들러 볼 곳(이슈 #262): 곳마다 이유 한 줄, 아래 작은 추천 기준 */
+.rts{display:flex;flex-direction:column;gap:6px;margin:2px 0 4px}.rt{display:flex;flex-direction:column;line-height:1.35}.rt b{font-size:15.5px}.rt .mu2{font-size:13.5px}
+.rk{font-style:normal;font-size:12px;font-weight:600;color:#C6D0E0;border:1px solid #5A6B86;border-radius:6px;padding:0 5px;margin-left:4px;vertical-align:1px}
+.cd.dark .lnk.rb{color:#C6D0E0;font-size:13px;font-weight:400;text-align:left;margin-top:2px}.rhelp{display:flex;flex-direction:column;gap:4px;color:#C6D0E0;font-size:13px;line-height:1.45}
 
 </style>
 </head>
@@ -589,7 +593,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '902c7a7'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '2149eb7'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -974,9 +978,16 @@ const GPT_URL = "";
         '<div class="btns2"><button class="bt bo" id="pinNow" data-go="pin">바꾸기</button><button class="bt bo" id="pinLater">나중에</button></div></div>';
     }
     // 순서(이슈 #14): 오늘 동선 → 챙길 거래처 → 진행 중 특판(간단한 목록) → 그 밖의 카드. 재고 검색은 특판·재고 탭에서만
-    h += '<div class="cd dark">' + cardLabel('오늘 동선', true) + '<b class="big">방문 ' + b.route.length + '곳</b><span class="mu2">' +
-      esc(b.route.map((r) => (r.time ? r.time + ' ' : '') + shortName(r.client)).slice(0, 4).join(' → ') || '등록된 방문 없음 — 꼭 갈 곳을 고르면 순서를 짜 드립니다') +
-      '</span>' + (b.mainRegion ? '<span class="mu2">' + esc(b.mainRegion + (b.mainRegionCount ? ' ' + b.mainRegionCount + '곳' : '')) + '</span>' : '') + '<button class="bt red" data-go="route">' + IC.nav + '동선 짜기</button></div>';
+    // 오늘 동선(이슈 #262): 일정·할 일이 없으면 '오늘 들러 볼 곳(추천)'. 곳마다 이유 한 줄, 정해진 곳은 '예정'. 아래 작은 '추천 기준' 한 줄(누르면 설명)
+    const picks = b.route.some((r) => r.kind === '추천');
+    const isPlan = (b.routeTitle || '오늘 동선') === '오늘 동선';
+    h += '<div class="cd dark">' + cardLabel(b.routeTitle || '오늘 동선', true) + '<b class="big">' + (isPlan ? '방문 ' : '추천 ') + b.route.length + '곳</b>' +
+      (b.route.length ? '<div class="rts">' + b.route.slice(0, 4).map((r) => '<span class="rt"><span><b>' + (r.time ? esc(r.time) + ' ' : '') + esc(shortName(r.client)) + '</b>' + (r.kind === '예정' && picks ? ' <i class="rk">예정</i>' : '') + '</span>' +
+        '<span class="mu2">' + esc(r.why || '') + '</span></span>').join('') + '</div>'
+        : '<span class="mu2">등록된 방문 없음 — 꼭 갈 곳을 고르면 순서를 짜 드립니다</span>') +
+      '<button class="bt red" data-go="route">' + IC.nav + '동선 짜기</button>' +
+      (picks && b.routeBasis ? '<button class="lnk rb" id="rBasis" aria-expanded="false">' + esc(b.routeBasis) + ' ›</button><div class="rhelp" id="rHelp" hidden>' +
+        (b.routeAnchor ? '<span>오늘 기준: ' + esc(b.routeAnchor.by + ' · ' + b.routeAnchor.label) + '</span>' : '') + (b.routeHelp || []).map((x) => '<span>' + esc(x) + '</span>').join('') + '</div>' : '') + '</div>';
     if (b.alerts && b.alerts.length) {
       h += '<div class="cd">' + cardLabel('챙길 거래처 ' + b.alerts.length) + '<div class="list">' + b.alerts.map((a) => briefRow(a.client, esc(a.client) + '<br><span class="mu">' + esc(a.text) + (a.contact ? ' · ' + esc(a.contact) : '') + '</span>', tagHtml(a.tag))).join('') + '</div></div>';
     }
@@ -1027,6 +1038,7 @@ const GPT_URL = "";
       };
     });
     if ($('#pinLater')) $('#pinLater').onclick = () => { lsSet(PIN_ASK(), fmtDate_(now_())); $('#pinAsk').style.display = 'none'; };
+    if ($('#rBasis')) $('#rBasis').onclick = () => { const o = $('#rHelp').hidden; $('#rHelp').hidden = !o; $('#rBasis').setAttribute('aria-expanded', String(o)); };
     if ($('#pinNow')) $('#pinNow').addEventListener('click', () => lsSet(PIN_ASK(), fmtDate_(now_())));
     $$('[data-sch]', scr()).forEach((el) => {
       el.onclick = async () => {
@@ -1360,7 +1372,9 @@ const GPT_URL = "";
     if (b.__error) return screenShell(errCard(b.__error));
     const tags = {};
     (b.alerts || []).forEach((a) => { tags[a.client] = a.tag; });
-    S.must = lsGet(mustKey(), S.must && S.must.length ? S.must : []);
+    // 오늘 처음 열면(고른 적 없음) 홈의 예정·추천 곳을 꼭 갈 곳에 미리 넣어 둔다(이슈 #262). 빼거나 더하면 그때부터 고른 것을 기억
+    const saved = lsGet(mustKey(), null);
+    S.must = saved !== null ? saved : S.must && S.must.length ? S.must : (b.route || []).filter((r) => r.client && r.known !== false).map((r) => r.client).slice(0, 15);
     S.home = b.homeStart || null; // 기본 출발지(본사)
     // 고르기 목록: 자주 가는 곳(최근 30일 방문 횟수)이 먼저, 그다음 오늘 일정·챙길 곳
     const pool = [];
@@ -1387,7 +1401,7 @@ const GPT_URL = "";
       '<div class="sugg" id="mStartSug" hidden></div><span class="mu" id="mStartAddr"></span></div>' +
       '<label class="tgl" id="mBackWrap"><input type="checkbox" id="mBack"' + (lsGet('alphaBack', true) ? ' checked' : '') + '>출발지로 돌아오기</label>' +
       '<button class="bt red wide" id="mGo">' + IC.nav + '이 곳들로 동선 짜기</button></div><div id="mOut"></div>';
-    h += '<div class="cd">' + cardLabel('오늘 등록된 일정') + (b.route.length ? '<div class="list">' + b.route.map((r) => briefRow(r.client, (r.time ? '<b class="mono">' + esc(r.time) + '</b> ' : '<span class="tg">시간 미정</span> ') + esc(r.client) + '<br><span class="mu">' + esc(r.why) + '</span>', tagHtml(tags[r.client]), ' stop')).join('') + '</div>' : '<span class="mu">오늘 등록된 방문이 없습니다.</span>') +
+    h += '<div class="cd">' + cardLabel(b.routeTitle && b.routeTitle !== '오늘 동선' ? b.routeTitle : '오늘 등록된 일정') + (b.route.length ? '<div class="list">' + b.route.map((r) => briefRow(r.client, (r.time ? '<b class="mono">' + esc(r.time) + '</b> ' : '<span class="tg">' + (r.kind === '추천' ? '추천' : '시간 미정') + '</span> ') + esc(r.client) + '<br><span class="mu">' + esc(r.why) + '</span>', tagHtml(tags[r.client]), ' stop')).join('') + '</div>' : '<span class="mu">오늘 등록된 방문이 없습니다.</span>') +
       '<span class="mu">' + esc(b.routeNote || '') + '</span></div>';
     h += '<div class="cd">' + cardLabel('급한 일정 넣기') + '<input id="qClient" placeholder="거래처 이름"><div class="btns2"><input id="qTime" type="time" value="14:00"><button class="bt" id="qAdd">넣기</button></div><span class="mu" id="qOut"></span></div>';
     h += '<button class="bt bo wide" data-go="area">' + IC.pin + '지역 방문 리스트</button>';
