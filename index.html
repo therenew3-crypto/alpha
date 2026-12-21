@@ -538,7 +538,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = 'fb4a4b6'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '3a9e397'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -1942,7 +1942,7 @@ const GPT_URL = "";
   function clientHead(c) {
     const won = (t) => (t ? t : '');
     const l1 = [c.rep ? '담당 ' + c.rep : '', c.firstOrder ? '첫 주문 ' + c.firstOrder : '', c.lastOrder ? '최근 주문 ' + c.lastOrder : '', c.avgOrderGapDays ? '평소 ' + c.avgOrderGapDays + '일 간격' : ''].filter(Boolean).join(' · ');
-    const l2 = [c.thisYearText ? '올해 ' + won(c.thisYearText) : '', c.lastYearText ? '작년 ' + won(c.lastYearText) : '', c.receivableText && c.receivableText !== '없음' ? '미수 ' + c.receivableText : ''].filter(Boolean).join(' · ');
+    const l2 = [c.thisYearText ? '올해 ' + won(c.thisYearText) : '', c.lastYearText ? '작년 ' + won(c.lastYearText) : '', c.receivableText && c.receivableText !== '없음' ? '미수 ' + c.receivableText + (c.receivableBad ? ' · 별도 관리' : '') : ''].filter(Boolean).join(' · ');
     const tel = String(c.phone || '').replace(/[^0-9+]/g, '');
     const l3 = (c.address ? '<a class="lnk sm" target="_blank" rel="noopener" href="https://map.kakao.com/link/search/' + encodeURIComponent(c.address) + '">' + IC.nav + esc(c.address) + '</a>' : '') +
       (tel ? '<a class="lnk sm" href="tel:' + esc(tel) + '">' + esc(c.phone) + '</a>' : '');
