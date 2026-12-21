@@ -63,6 +63,9 @@ header .who{margin-left:auto;font-size:14px;font-weight:600;color:var(--mut);tex
 /* 머리줄은 언제나 한 줄(이슈 #34): 글자는 줄바꿈하지 않고, 폭이 좁으면 로고 글자를 숨긴다 */
 header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 @media (max-width:480px){#homeBtn .mt{display:none}}
+/* 보는 중 표시는 이 한 줄뿐(이슈 #242): 작은 회색 글씨, 누르면 바로 내 화면으로 */
+#vaLine{display:block;width:100%;border:0;background:none;padding:2px 16px 6px;text-align:left;font:inherit;font-size:13px;color:var(--mut);cursor:pointer}
+#vaLine[hidden]{display:none}#vaLine u{text-underline-offset:3px}
 #viewAs{border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-size:14px;font-weight:700;padding:0 10px;min-height:38px;border-radius:999px;max-width:42vw}
 .installBtn{border:0;background:var(--brand);color:#fff;font-size:13.5px;font-weight:700;padding:0 12px;min-height:38px;border-radius:999px}
 .install-wide{width:100%;margin-top:14px;min-height:52px;border-radius:16px;font-size:16px;background:var(--navy)}
@@ -535,6 +538,7 @@ details.cd>summary{list-style:none;cursor:pointer}
     <select id="viewAs" hidden aria-label="보는 사람"></select>
     <button class="installBtn" id="installBtn" type="button" hidden>앱 설치</button>
   </header>
+  <button id="vaLine" type="button" hidden></button>
   <section id="pane-screen"></section>
   <nav id="nav" role="tablist" aria-label="화면">
     <button data-tab="today" aria-selected="true"><span class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span>홈</button>
@@ -558,7 +562,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '2c3f764'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = 'dff8b58'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -735,11 +739,13 @@ const GPT_URL = "";
   // 기본 PIN(000000) 바꾸기 권유(이슈 #61): 한 번만 묻고, '나중에'를 누른 날을 기억한다(7일 뒤 더보기에 작은 안내 한 줄)
   const PIN_ASK = () => 'alphaPinAsk:' + ((S.rep && (S.rep.id || S.rep.name)) || '');
   const shortName = (n) => String(n || '').replace(/치과의원|치과병원/, '치과');
-  // 보는 중인 사람이 본부장·관리자면 그 사람의 본부장·관리자 화면 그대로(이슈 #130). ownMgr = 팀 현황 같은 관리자 화면을 그릴 때
+  // 보는 중인 사람이 본부장·관리자면 그 사람의 본부장·관리자 화면 그대로(이슈 #130). ownMgr = 팀 현황 같은 관리자 화면을 그릴 때.
+  // 메뉴·카드·줄은 모두 ownMgr(보는 사람 역할)로 고른다: 영업 화면을 보는 중이면 관리 메뉴도 영업과 똑같이 없다(이슈 #242).
+  // isMgr(로그인한 사람 역할)는 '보는 중이라 저장을 막는다'처럼 읽기 전용을 정할 때만 쓴다
   const viewedRole = () => { const r = ((S.rep && S.rep.reps) || []).find((x) => x.name === S.viewAs); return r ? r.role : ''; };
   const ownMgr = () => isMgr() && (!S.viewAs || ['본부장', '관리자'].indexOf(viewedRole()) >= 0);
   const isLogi = () => !!S.rep && S.rep.role === '물류'; // 물류 계정(이슈 #239): 발송 확인과 재고만
-  const viewingLine = () => (isMgr() && S.viewAs ? '<span class="mu" id="rWho">' + esc(S.viewAs + ' 님 화면을 보는 중 — 저장은 본인 계정에서') + '</span>' : '');
+  const viewing = () => !!(isMgr() && S.viewAs); // 보는 중(읽기 전용). 보는 중 표시는 맨 위 한 줄 하나뿐(바깥 코드, 이슈 #242)
 
   function screenShell(html) {
     S.painted = paintSeq;
@@ -1876,7 +1882,7 @@ const GPT_URL = "";
       const kt = (id, text) => '<div class="kt" id="' + id + 'b" hidden><div class="kb">' + esc(text).replace(/\n/g, '<br>') + '</div><button class="bt bo wide" id="' + id + 'c">안내문 복사</button></div>';
       h += '<div class="cd" id="sbCard">' + cardLabel('리뉴 정기배송');
       (c.subs || []).forEach((s) => {
-        h += '<span>' + esc(s.text) + (s.confirmed ? '' : ' <span class="mu sm">본부장 확인 전</span>') + (isMgr() && !s.confirmed ? ' <button class="lnk sm" data-sbc="' + esc(s.id) + '">확인</button>' : '') + '</span>';
+        h += '<span>' + esc(s.text) + (s.confirmed ? '' : ' <span class="mu sm">본부장 확인 전</span>') + (ownMgr() && !s.confirmed ? ' <button class="lnk sm" data-sbc="' + esc(s.id) + '">확인</button>' : '') + '</span>';
       });
       if (c.subShipText) h += '<button class="bt bo wide" id="sbOrder">이번 배송 주문 요청 넣기</button><button class="lnk" id="sbKt">배송 안내문</button>' + kt('sbKt', c.subShipText);
       const cs = c.subCandidates || [];
@@ -2155,14 +2161,14 @@ const GPT_URL = "";
   async function renderRecord() {
     const client = S.arg || '';
     let h = '<b class="hd">방문 기록</b><span class="mu">말하거나 적으면 알파가 정리합니다. 저장 전에 확인합니다.</span>';
-    h += viewingLine(); // 보는 중에는 읽기 전용(이슈 #130): 정리·저장 버튼을 막는다
     h += '<input id="rClient" placeholder="거래처 이름" value="' + esc(client) + '">';
     // 녹음 중 표시(이슈 #102): 빨간 버튼·고리·정지 아이콘·경과 시간·소리 크기 막대, 중간 결과는 회색 줄
     h += '<div class="rec"><div class="micw"><button class="mic" id="rMic" aria-label="말로 입력" ' + (S.dict ? '' : 'hidden') + '><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>' +
       '<span class="lvl" id="rLvl" hidden aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></div><span class="mono" id="rState">' + (S.dict ? '눌러서 말하기' : '아래에 적어 주세요') + '</span></div>';
     h += '<textarea id="rText" rows="4" placeholder="예: 원장님이 경쟁사 견본 써 봤는데 입자가 안 맞는대. 세트 가격이면 다시 쓰겠다고. 다음 주 화요일에 견적 드리기로."></textarea>';
     h += '<span class="mu itm" id="rInterim" aria-live="polite"></span><div id="rFix"></div>';
-    h += '<button class="bt" id="rOrg"' + (isMgr() && S.viewAs ? ' disabled' : '') + '>' + (S.sample ? '알파가 정리' : '확인하고 저장') + '</button><div id="rOut"></div>';
+    // 보는 중에는 읽기 전용(이슈 #130): 정리·저장 버튼을 막는다. 따로 안내 줄을 두지 않고 버튼 글자로(이슈 #242)
+    h += '<button class="bt" id="rOrg"' + (viewing() ? ' disabled' : '') + '>' + (viewing() ? '저장은 본인 화면에서' : S.sample ? '알파가 정리' : '확인하고 저장') + '</button><div id="rOut"></div>';
     screenShell(h);
     if (S.dict) {
       $('#rMic').onclick = () => {
@@ -2884,7 +2890,7 @@ const GPT_URL = "";
         b.hidden = true;
         out.hidden = false;
         const items = r.items;
-        out.innerHTML = viewingLine() +
+        out.innerHTML =
           items.map((it, j) => '<div class="kkc"><b>' + esc(it.client) + '</b>' + (it.text ? '<div class="kt"><div class="kb">' + esc(it.text).replace(/\n/g, '<br>') + '</div></div>' +
             '<div class="btns2"><button class="bt bo" data-cp="' + j + '">복사</button><button class="bt bo" data-sent="' + j + '"' + (isMgr() && S.viewAs ? ' disabled' : '') + '>보냄</button></div>' : '<span class="mu">' + esc(it.reason) + '</span>') + '</div>').join('') +
           '<span class="mu sm">' + esc(r.note + ' 보낸 뒤 \'보냄\'을 누르면 연락 기록으로 남고 2주 동안 제안 맨 뒤로 갑니다.') + '</span>';
@@ -2906,7 +2912,8 @@ const GPT_URL = "";
     return !!(S.rep && S.rep.defaultPin && d && now_().getTime() - new Date(d + 'T00:00:00').getTime() >= 7 * 86400000);
   }
   /* 더보기(이슈 #77): 영업사원 본인 것만 — 내 실적 카드(이 화면의 강조 하나) → 기록·배송·지역·알파 → 알파에게 바로 묻기 → PIN 바꾸기.
-     본부장·관리자는 그 아래 '관리' 묶음 하나(데이터 상태·카톡 붙여넣기·다녀온 곳·거래처 진단·기본 PIN·관리 버튼). 다른 사원 화면을 보는 중이면 접힌 한 줄. */
+     본부장·관리자는 그 아래 '관리' 묶음 하나(데이터 상태·카톡 붙여넣기·다녀온 곳·거래처 진단·관리 버튼).
+     '보는 중'이면 그 사람 더보기 그대로(이슈 #242): 영업을 보면 관리 묶음이 없고, 본부장·관리자를 보면 그 사람 것. 기본 PIN 명단은 데이터 상태 안으로 */
   function renderMore() {
     let h = '<b class="hd">더보기</b>';
     if (isLogi()) return renderMoreLogi();
@@ -2924,8 +2931,7 @@ const GPT_URL = "";
     ];
     h += '<span class="lb">알파에게 바로 묻기</span><div class="grid2">' + items.map((i) => '<button class="cd lk" data-ask="' + esc(i[1]) + '"><b>' + esc(i[0]) + '</b></button>').join('') + '</div>';
     h += '<div class="cd"><div class="list">' + row('data-go="pin"', IC.pen, 'PIN 바꾸기', pinLate() ? (S.rep.resetPin ? '아직 처음 받은 PIN입니다' : '아직 기본 PIN(000000)입니다') + ' — 기억하기 쉬운 번호로 바꿔 보세요' : '지금 PIN 확인 후 새 PIN으로') + '</div></div>';
-    if (isMgr()) {
-      const dp = S.rep.defaultPinReps || [];
+    if (ownMgr()) {
       const admin = moreAdmin();
       const body = '<div class="list">' + row('data-go="status"', IC.grid, '데이터 상태', '들어온 자료와 켜진 기능') +
         row('data-go="kakao"', IC.chat, '카톡 붙여넣기', '단톡방 대화를 복사해 붙이면 방문 기록·특판으로') +
@@ -2934,10 +2940,8 @@ const GPT_URL = "";
         row('data-go="split"', IC.grid, '방문 보고 나눠 보기', '현장 필요·알파 대체 가능 비율(카톡 보고 기준)') +
         row('data-go="shipcheck"', IC.truck, '발송 확인', '출고 뒤 송장 없는 거래처 · 물류팀 답') +
         row('id="repsReload"', IC.grid, '사원 정보 다시 읽기', '영업사원 시트(팀·역할·사용)를 고친 뒤 바로 반영') + '</div>' +
-        (dp.length ? '<p class="mu">' + esc('기본 PIN(000000) 사용 ' + dp.length + '명: ' + dp.slice(0, 8).join(', ') + (dp.length > 8 ? ' 외' : '')) + '</p>' : '') +
         (admin.length ? '<div class="btns2">' + admin.map((a) => '<button class="bt bo" data-go="' + esc(a[0]) + '">' + esc(a[1]) + '</button>').join('') + '</div>' : '');
-      h += S.viewAs ? '<details class="cd mgm" id="mgrMore"><summary class="row"><b>관리 메뉴</b>' + CHEV + '</summary>' + body + '</details>'
-        : '<div class="cd" id="mgrMore">' + cardLabel('관리(본부장·관리자)') + body + '</div>';
+      h += '<div class="cd" id="mgrMore">' + cardLabel('관리(본부장·관리자)') + body + '</div>';
     }
     // 알파 이용 안내(이슈 #149): 맨 아래 한 줄, 눌러서 언제든 다시 본다
     h += '<button class="lnk" data-go="notice">알파 이용 안내 ›</button>';
@@ -2949,6 +2953,7 @@ const GPT_URL = "";
     if (out) out.onclick = () => S.logout();
     const rr = $('#repsReload');
     if (rr) rr.onclick = async () => {
+      if (viewing()) { toast('보는 중에는 바꿀 수 없습니다. 내 화면으로 돌아와서 해 주세요.'); return; }
       const r = await runOp('reps_reload', {});
       if (r && !r.__error) toast(r.note || '사원 정보를 다시 읽었습니다.');
     };
@@ -2990,7 +2995,7 @@ const GPT_URL = "";
 
   /* ---------- 10-1. 카톡 붙여넣기(본부장·관리자): 단톡방 대화를 복사해 붙이면 방문 기록·특판 공지로 저장 ---------- */
   function renderKakao() {
-    if (!isMgr()) return go('more');
+    if (!ownMgr()) return go('more'); // 영업 화면을 보는 중이면 영업과 같이 없음(이슈 #242)
     let h = '<b class="hd">카톡 붙여넣기</b><span class="sub">단톡방 대화창에서 길게 눌러 복사한 글이나 \'대화 내보내기\' 글을 그대로 붙여 넣으세요. 같은 글을 여러 번 붙여도 한 번만 저장됩니다.</span>';
     h += '<textarea id="kText" rows="10" placeholder="[홍길동] [오후 12:15] ○○치과&#10;원장님 상담 …"></textarea>';
     h += '<label class="mu">날짜 줄이 없는 글의 날짜<input id="kDate" type="date" value="' + fmtDate_(now_(), 'yyyy-MM-dd') + '"></label>';
@@ -3388,6 +3393,9 @@ const GPT_URL = "";
         '<span class="mu">' + esc(ad.rules + '. ' + ad.note + (ad.contactSet ? '' : " 설정 '광고 연락처'를 넣어야 문구가 만들어집니다.")) + '</span>' +
         (ad.queue ? '<button class="bt bo sm" id="adQ">대기 목록·문구 보기</button><div id="adQL"></div>' : '') + '</div>';
     }
+    // 기본 PIN(000000) 사용 n명(이슈 #61 → #242): 더보기에서 옮겨 와 로그인한 본인 화면에서만. 이름은 눌러야 보인다
+    const dp = (!viewing() && S.rep && S.rep.defaultPinReps) || [];
+    if (dp.length) h += '<details class="cd mgm" id="pinReps"><summary class="row"><span>기본 PIN(000000) 사용 <b class="num">' + dp.length + '명</b></span>' + CHEV + '</summary><span class="mu">' + esc(dp.join(', ')) + '</span></details>';
     if (d.tmap) h += '<div class="cd">' + cardLabel('지도(TMAP) 사용') + '<span class="mu">' + esc(d.tmap.text) + '</span></div>';
     if (d.fast && d.fast.on) h += '<div class="cd">' + cardLabel('빠른 조회(D1 사본)') + '<span>' + esc(d.fast.syncedAt ? 'D1 기준 시각 ' + d.fast.syncedAt : '아직 보낸 사본 없음') + '</span>' + (d.fast.prewarm ? '<span class="mu">' + esc(d.fast.prewarm) + '</span>' : '') + (d.fast.dirty ? '<span class="mu">' + esc('마지막 바뀜 ' + d.fast.dirty) + '</span>' : '') + (d.fast.note ? '<span class="mu">' + esc(d.fast.note) + '</span>' : '') + '</div>';
     screenShell(h);
@@ -3435,7 +3443,7 @@ const GPT_URL = "";
 
   /* ---------- 10-2. 다녀온 곳(본부장·관리자): 날짜별 사원 한 줄 → 누르면 타임라인 → 동선 점검(누를 때만). 카톡 보고 시각 기준 ---------- */
   async function renderTrail() {
-    if (!isMgr()) return go('today');
+    if (!ownMgr()) return go('today');
     const [day0, who] = String(S.arg || '').split('|');
     const day = day0 || fmtDate_(now_(), 'yyyy-MM-dd');
     const shift = (n) => { const d = parseDate_(day); d.setDate(d.getDate() + n); return fmtDate_(d, 'yyyy-MM-dd'); };
@@ -3765,7 +3773,7 @@ const GPT_URL = "";
   function setupViewAs() {
     const sel = $('#viewAs');
     const reps = (S.rep && S.rep.reps) || [];
-    if (!isMgr() || !reps.length) { sel.hidden = true; S.viewAs = ''; return; }
+    if (!isMgr() || !reps.length) { sel.hidden = true; S.viewAs = ''; $('#vaLine').hidden = true; return; }
     // 관리자는 사용 중인 전원(대표·총괄·본부장 포함, 이슈 #130), 본부장은 지금처럼 자기 본부 영업사원만
     const admin = S.rep.role === '관리자';
     const list = reps.filter((r) => r.name !== S.rep.name && (admin || MGR_ROLES.indexOf(r.role) < 0));
@@ -3783,7 +3791,14 @@ const GPT_URL = "";
       (admin ? groups.map((x) => '<optgroup label="' + esc(x.g) + '">' + x.rs.map(opt).join('') + '</optgroup>').join('') : list.map(opt).join(''));
     sel.value = S.viewAs;
     sel.hidden = false;
-    const viewing = () => { $('#who').textContent = S.viewAs ? '보는 중: ' + S.viewAs : ''; };
+    // 보는 중 표시는 맨 위 작은 회색 한 줄 하나(이슈 #242): '○○ 님 화면으로 보는 중 · 내 화면으로', 누르면 바로 본인 화면
+    const line = $('#vaLine');
+    const viewing = () => {
+      $('#who').textContent = '';
+      line.hidden = !S.viewAs;
+      line.innerHTML = S.viewAs ? esc(S.viewAs + ' 님 화면으로 보는 중') + ' · <u>내 화면으로</u>' : '';
+    };
+    line.onclick = () => { sel.value = ''; sel.onchange(); };
     viewing();
     sel.onchange = () => {
       S.viewAs = sel.value;
@@ -3816,6 +3831,7 @@ const GPT_URL = "";
     try { Object.keys(localStorage).filter((k) => k.indexOf('alphaLast') === 0).forEach((k) => localStorage.removeItem(k)); } catch { /* 저장이 막힌 브라우저 */ }
     S.viewAs = '';
     S.prefetch = null;
+    $('#vaLine').hidden = true;
     $('#main').hidden = true;
     $('#login').hidden = false;
   }
