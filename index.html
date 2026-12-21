@@ -481,6 +481,11 @@ details.cd>summary{list-style:none;cursor:pointer}
 .mtw{display:flex;gap:6px;flex:none}
 .mtw input,.mtw select{font-size:15px;padding:6px 8px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
 .fxs{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+/* 미수 월별 수금 막대(이슈 #211) */
+.pbar{display:flex;gap:10px;align-items:flex-end;margin:6px 0}
+.pbi{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11.5px;color:var(--mut)}
+.pbi i{display:block;width:16px;background:var(--brand-lb);border-radius:3px 3px 0 0;border-bottom:1px solid var(--line)}
+.pbi i.na{background:none}
 
 </style>
 </head>
@@ -529,7 +534,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = 'b6d4afd'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '31187a8'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -1924,7 +1929,7 @@ const GPT_URL = "";
     if (b.memo) rows.push('<span>메모: ' + esc(b.memo) + '</span>');
     if (b.directorNote) rows.push('<span>원장 정보: ' + esc(b.directorNote) + '</span>');
     (b.tagged || []).forEach((t) => rows.push('<span><b class="mono">' + esc(t.date.slice(5)) + '</b> <span class="tg">' + esc(t.tags) + '</span> ' + esc(t.line) + '</span>'));
-    if (b.receivable) rows.push('<span' + (b.receivable.over90 ? ' class="redt"' : '') + '>미수 ' + esc(b.receivable.amountText) + (b.receivable.lastPaid ? ' · 마지막 입금 ' + esc(b.receivable.lastPaid) + (b.receivable.days !== null ? '(' + b.receivable.days + '일 전)' : '') : '') + '</span>');
+    if (b.receivable) rows.push('<span' + (b.receivable.overTerms ? ' class="redt"' : '') + '>미수 ' + esc(b.receivable.amountText) + (b.receivable.overTerms ? ' · 결제 조건(' + esc(b.receivable.terms) + ') 넘김' : '') + (b.receivable.bad ? ' · 별도 관리' : '') + (b.receivable.lastPaid ? ' · 마지막 입금 ' + esc(b.receivable.lastPaid) + (b.receivable.days !== null ? '(' + b.receivable.days + '일 전)' : '') : '') + '</span>');
     if (b.collect) rows.push('<span>회수 약속 ' + esc(b.collect.promiseDate) + ' · ' + esc(b.collect.promiseAmountText) + (b.collect.overdue ? ' <b class="redt">약속일 지남</b>' : '') + (b.collect.stopOpinion ? ' · 출고정지 ' + esc(b.collect.stopOpinion) : '') + '</span>');
     if (b.openOrders) rows.push('<span>처리 중 주문 요청 ' + b.openOrders.count + '건 · ' + esc(b.openOrders.line) + '</span>');
     if (b.subs) rows.push('<span>정기배송 ' + b.subs + '건 등록</span>');
@@ -3148,10 +3153,13 @@ const GPT_URL = "";
     if (!d.items.length) h += '<div class="cd"><span class="mu">미수 거래처가 없습니다.</span></div>';
     const one = (it, i) => {
       const p = it.plan;
-      const sub = [it.amountText, it.lastPaid ? '마지막 입금 ' + it.lastPaid.slice(5) + '(' + it.daysSincePaid + '일)' : '입금 기록 없음', it.memo].filter(Boolean).join(' · ');
+      // 잘못된 경보 막기(이슈 #211): 기준일 · 최근 입금일 · 이번 달 주문을 함께, 자료가 3일 넘게 지났으면 '자료 기준 MM-DD'
+      const sub = [it.amountText, '결제 ' + (it.terms || '월말'), it.memo].filter(Boolean).join(' · ');
+      const facts = [it.asOf ? '기준일 ' + it.asOf.slice(5) : '', it.lastPaid ? '최근 입금 ' + it.lastPaid.slice(5) + '(' + it.daysSincePaid + '일)' : '입금 기록 없음', it.monthOrder ? '이번 달 주문 ' + it.monthOrder.count + '건 ' + it.monthOrder.amountText : '이번 달 주문 없음'].filter(Boolean).join(' · ');
       const planLine = p ? '약속 ' + p.promiseAmountText + ' · ' + p.promiseDate.slice(5) + ' · 출고정지 ' + p.stopOpinion + (p.followUp ? ' · ' + p.followUp : '') : '계획 미입력';
       return '<details class="cd cpc" data-cpi="' + i + '"><summary class="row"><span><b>' + esc(it.client) + '</b>' + (it.priority ? ' <span class="tg">우선 점검</span>' : '') + (it.overdue ? ' <span class="tg">약속일 지남</span>' : '') +
-        '<br><span class="mu">' + esc(sub) + '</span><br><span class="' + (p ? '' : 'mu') + '">' + esc(planLine) + '</span></span>' + CHEV + '</summary>' +
+        (it.overTerms ? ' <span class="tg">결제 조건 넘김</span>' : '') + (it.noPay2m ? ' <span class="tg">최근 2개월 입금 없음</span>' : '') + (it.stale ? ' <span class="tg">자료 기준 ' + esc(it.asOf.slice(5)) + '</span>' : '') +
+        '<br><span class="mu">' + esc(sub) + '</span><br><span class="mu sm">' + esc(facts) + '</span>' + payBars(it.months) + '<span class="' + (p ? '' : 'mu') + '">' + esc(planLine) + '</span></span>' + CHEV + '</summary>' +
         '<div class="cpf"><label>약속 입금액(원)<input type="number" inputmode="numeric" min="0" data-cpa value="' + (p ? p.promiseAmount : '') + '" placeholder="' + won(it.amount) + '"></label>' +
         '<label>약속 입금일<input type="date" data-cpd value="' + esc(p ? p.promiseDate : '') + '"></label>' +
         '<label>출고정지 의견<select data-cpo>' + ['', ...d.opinions].map((o) => '<option value="' + esc(o) + '"' + (p && p.stopOpinion === o ? ' selected' : '') + '>' + esc(o || '고르기') + '</option>').join('') + '</select></label>' +
@@ -3162,7 +3170,7 @@ const GPT_URL = "";
     const rest = d.items.filter((x) => !x.priority);
     if (pri.length) h += cardLabel('우선 점검 ' + pri.length + '곳') + pri.map((it) => one(it, d.items.indexOf(it))).join('');
     if (rest.length) h += '<details class="cd"><summary class="row"><b>' + esc('나머지 미수 ' + rest.length + '곳') + '</b>' + CHEV + '</summary>' + rest.map((it) => one(it, d.items.indexOf(it))).join('') + '</details>';
-    h += '<p class="mu">우선 점검 = 비고 \'우선 점검\' 또는 1,000만 원 이상·마지막 입금 뒤 90일 이상. 같은 거래처를 다시 저장하면 최신 것으로 바뀝니다.</p>';
+    h += '<p class="mu">일상 미수만 보여 드립니다(악성·별도 관리는 본부장·관리자 화면). 우선 점검 = 비고 \'우선 점검\', 최근 2개월 입금 없음, 또는 1,000만 원 이상이면서 결제 조건(기본 월말)을 넘김. 같은 거래처를 다시 저장하면 최신 것으로 바뀝니다.</p>';
     screenShell(h);
     $$('[data-cps]').forEach((b) => {
       b.onclick = async () => {
@@ -3179,6 +3187,12 @@ const GPT_URL = "";
       };
     });
   }
+  // 월별 수금 막대(이슈 #211): 기준일 달까지 4칸, 자료 없는 달은 빈칸
+  function payBars(months) {
+    if (!months || !months.some((m) => m.amount !== null)) return '';
+    const max = Math.max(1, ...months.map((m) => m.amount || 0));
+    return '<span class="pbar" aria-label="월별 수금">' + months.map((m) => '<span class="pbi" title="' + esc(m.m + ' ' + (m.amount === null ? '자료 없음' : Number(m.amount).toLocaleString('ko-KR') + '원')) + '"><i style="height:' + (m.amount === null ? 0 : Math.max(m.amount ? 3 : 1, Math.round((m.amount / max) * 22))) + 'px"' + (m.amount === null ? ' class="na"' : '') + '></i><span>' + esc(m.m) + '</span></span>').join('') + '</span>';
+  }
   async function renderCollectBoard() {
     const d = await safe('collect_board', {});
     if (d.__error) return screenShell(errCard(d.__error));
@@ -3186,6 +3200,9 @@ const GPT_URL = "";
     h += '<div class="cd"><div class="list">' + (d.reps.length ? d.reps.map((r) => '<button class="row lk" data-go="collect" data-arg="' + esc(r.rep) + '"><span><b>' + esc(r.rep) + '</b><br><span class="mu">' + esc(r.line) + '</span></span><span class="mu">›</span></button>').join('')
       : '<span class="mu">우선 점검 미수가 없습니다.</span>') + '</div></div>';
     if (d.rows.length) h += '<button class="bt bo wide" id="cpCopy">표로 복사(엑셀에 붙여 넣기)</button>';
+    // 악성(별도 관리) 묶음 하나(이슈 #211): 영업 화면·홈에는 올리지 않는다
+    if (d.bad && d.bad.count) h += '<details class="cd" id="cpBad"><summary class="row"><b>' + esc('별도 관리(악성) ' + d.bad.count + '곳 · ' + d.bad.totalText) + '</b>' + CHEV + '</summary><div class="list">' +
+      d.bad.items.map((x) => '<div class="row"><span>' + esc(x.client) + '<br><span class="mu sm">' + esc([x.rep || '담당 없음', x.reason].filter(Boolean).join(' · ')) + '</span></span><span class="num">' + esc(x.amountText) + '</span></div>').join('') + '</div></details>';
     h += '<p class="mu">사원을 누르면 거래처별 계획을 보고 대신 입력할 수 있습니다.</p>';
     screenShell(h);
     if ($('#cpCopy')) $('#cpCopy').onclick = async () => {
