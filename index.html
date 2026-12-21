@@ -603,7 +603,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '97245af'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = 'dbc32b4'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -3825,6 +3825,8 @@ const GPT_URL = "";
   const monthShift = (m, n) => fmtDate_(new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1 + n, 1), 'yyyy-MM');
   const monthFull = (m) => m.slice(0, 4) + '년 ' + Number(m.slice(5, 7)) + '월';
   const monthName = (m) => (m.slice(0, 4) === ymd(now_()).slice(0, 4) ? '' : m.slice(0, 4) + '년 ') + Number(m.slice(5, 7)) + '월';
+  // 동선 점검(이슈 #271): 관리자 본인 화면에는 없다(버튼·링크·요청 모두). 보는 중이면 보는 사람(본부장 등) 기준
+  const trailCheckOk = () => !(S.rep && S.rep.role === '관리자' && !S.viewAs);
   const markDay = (day) => $$('.cald', scr()).forEach((x) => { x.classList.toggle('on', x.dataset.day === day); x.setAttribute('aria-pressed', String(x.dataset.day === day)); });
   async function renderTrail() {
     if (!ownMgr()) return go('today');
@@ -3938,7 +3940,7 @@ const GPT_URL = "";
       return '<button class="row lk trrow" data-tk="' + esc(k) + '" aria-expanded="' + open + '"><span><b>' + esc(r.rep) + '</b><br><span class="mu">' +
         esc([r.firstAt + '~' + r.lastAt, '방문 ' + r.visits + '곳', r.fromOffice ? '사무실 출발' : '', r.direct ? '직출' : '', r.field].filter(Boolean).join(' · ')) + '</span></span><span class="mu trchev" aria-hidden="true">⌄</span></button>' +
         '<div class="trbody"' + (open ? '' : ' hidden') + '>' + (r.items || []).map(line).join('') +
-        '<button class="sbt trlink" data-go="trail" data-arg="' + esc(k) + '">동선 점검 보기</button></div>';
+        (trailCheckOk() ? '<button class="sbt trlink" data-go="trail" data-arg="' + esc(k) + '">동선 점검 보기</button>' : '') + '</div>';
     }).join('') : '<span class="mu">이 날 올라온 보고가 없습니다.</span>') + '</div></div>';
     const nr = (t.noReport || []).filter((x) => !who || x === who);
     if (nr.length && !t.restDay) h += '<span class="mu sm">보고 없음: ' + esc(nr.join(', ')) + '</span>';
@@ -3966,9 +3968,9 @@ const GPT_URL = "";
   /* 사원 한 명의 타임라인(시각·종류·장소·동행) + 동선 점검 버튼 */
   function trailItems(t) {
     return '<div class="cd"><div class="list">' + (t.items.length ? t.items.map((x) => '<div class="row"><span><span class="mu">' + esc(x.time) + ' · ' + esc(x.kind) + '</span><br>' + esc(x.place || (x.kind === '사무실 도착' ? '사무실' : '')) +
-      (x.with || x.note ? '<br><span class="mu">' + esc([x.with ? x.with + ' 동행' : '', x.note].filter(Boolean).join(' · ')) + '</span>' : '') + '</span></div>').join('')
+      (x.memo || x.with || x.note ? '<br><span class="mu">' + esc([x.memo ? '“' + x.memo + '”' : '', x.with ? x.with + ' 동행' : '', x.note].filter(Boolean).join(' · ')) + '</span>' : '') + '</span></div>').join('')
       : '<span class="mu">이 날 올라온 보고가 없습니다.</span>') + '</div></div>' +
-      (t.visits >= 2 ? '<div class="trCheck"><button class="bt bo trGo">' + IC.nav + '동선 점검(다닌 순서 vs 추천 순서)</button></div>' : '');
+      (t.visits >= 2 && trailCheckOk() ? '<div class="trCheck"><button class="bt bo trGo">' + IC.nav + '동선 점검(다닌 순서 vs 추천 순서)</button></div>' : '');
   }
   function wireCheck(box, day, who, t) {
     const g = $('.trGo', box);
@@ -3984,8 +3986,13 @@ const GPT_URL = "";
   /* 사원 타임라인 화면(날짜 상세에서 사원을 눌렀을 때·담당자 상세의 '다녀온 곳'): 전날·다음 날, 달력으로 */
   async function trailRep(day, who) {
     const shift = (n) => { const d = parseDate_(day); d.setDate(d.getDate() + n); return ymd(d); };
-    const t = await safe('team', { trail: 'Y', date: day, target: who });
-    if (t.__error) return screenShell(errCard(t.__error));
+    // 이슈 #271: 그날 상세(빠른 서버 사본·휴대폰 보관)에서 그 사원 줄을 꺼내 쓴다. 사원을 따로 묻지 않는다(점검 계산도 누를 때만)
+    const my = paintSeq;
+    const dd = TRAIL.days[day] || await trailFetch(day);
+    if (my !== paintSeq) return;
+    if (dd.__error) return screenShell(errCard(dd.__error));
+    const row = (dd.reps || []).find((r) => r.rep === who);
+    const t = Object.assign({ label: dd.label, basis: dd.basis, visits: 0, items: [] }, row || {});
     const h = '<b class="hd">' + esc(who) + ' · 다녀온 곳</b>' +
       '<div class="btns2"><button class="bt sm bo" data-go="trail" data-arg="' + esc(shift(-1) + '|' + who) + '">‹ 전날</button><b class="num" style="text-align:center;align-self:center">' + esc(t.label) + '</b>' +
       '<button class="bt sm bo" data-go="trail" data-arg="' + esc(shift(1) + '|' + who) + '">다음 날 ›</button></div>' +
