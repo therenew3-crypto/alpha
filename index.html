@@ -283,6 +283,8 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .msg{display:inline-grid;justify-items:center}.msg>span{grid-area:1/1;display:inline-flex;align-items:center;gap:10px}
 .msg .m2{opacity:0;animation:msgin .3s 2s forwards}.msg .m1{animation:msgout .3s 2s forwards}
 .cswait{padding:10px 0}.cswait .sk-t{font-size:14px;font-weight:600}
+/* 거래처 화면 먼저 보여 주기(이슈 #234): 머리 아래 아직 안 온 칸 자리에만 작은 기다림 문구 */
+.vwait{gap:8px;margin-top:12px}.vwait .sk{height:56px}.vwait>.sk-n{order:1;margin-top:0}.vwait>.sk-t{order:0;justify-content:flex-start;font-size:13px;font-weight:600;color:var(--mut);padding-top:0}
 @keyframes msgin{to{opacity:1}}@keyframes msgout{to{opacity:0}}
 @keyframes shim{from{background-position:100% 0}to{background-position:0 0}}
 /* 동선 계산 중: 길 위를 점이 달린다 */
@@ -554,7 +556,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = 'f8ce33a'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '762e0cc'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -794,11 +796,13 @@ const GPT_URL = "";
   }
   const staleDone = () => { const el = $('#stale'); if (el) el.remove(); };
   // paint(data): 화면을 그린다(data.__error도 paint가 처리). fresh: 새 결과를 받는 함수(없으면 op를 부름)
-  async function lastFirst(op, input, paint, fresh) {
+  // early(): 기기에 저장한 결과가 없을 때 먼저 그릴 머리 부분(html, 없으면 '' — 이슈 #234). 그리면 전체 화면 자리 표시는 뜨지 않는다
+  async function lastFirst(op, input, paint, fresh, early) {
     const my = paintSeq;
     const old = lsGet(lastKey(op, input), null);
     const has = !!(old && old.at && old.data);
     if (has) { paint(old.data); staleNote(esc(agoText(old.at)) + ' 자료 · 새로 불러오는 중' + WAVE); }
+    else if (early) { const h = early(); if (h) screenShell(h); }
     let d = await (fresh ? fresh() : safe(op, has ? Object.assign({}, input, { _bg: 1 }) : input)); // 기기 사본이 보이면 뒤에서 받기(막대 없음, 이슈 #170)
     if (my !== paintSeq) return; // 그사이 다른 화면으로 옮김
     // 빠른 서버가 낡은 사본(계산 시각 __stale)을 주면 먼저 보이고, 앱스 스크립트에 새로 계산을 맡긴다(이슈 #157). 기기 저장본이 더 오래됐어도 서버 사본 시각으로 표시
@@ -1786,7 +1790,24 @@ const GPT_URL = "";
   function renderVisit() {
     const name = S.arg;
     if (!name) return go('route');
-    return lastFirst('client', { name: name }, paintVisit);
+    return lastFirst('client', { name: name }, paintVisit, null, () => visitHead(name));
+  }
+  /* 거래처 화면 먼저 보여 주기(이슈 #234): 서버 답을 기다리지 않고 휴대폰에 받아 둔 거래처 목록(#213 client_names·client_index)으로
+     이름·담당·지역·최근 주문·올해 매출을 바로 그린다. 나머지 칸 자리에만 작은 기다림 문구. 목록에 없으면 '' → 예전처럼 자리 표시 */
+  function visitHead(name) {
+    const k = normQ(name);
+    const names = clGet('client_names');
+    const idx = clGet('client_index');
+    const find = (d, c) => (d ? d.rows.find((r) => normQ(r[d.cols.indexOf(c)]) === k) : null);
+    const n = find(names, 'name');
+    const m = find(idx, 'name');
+    if (!n && !m) return '';
+    const v = (d, r, c) => (d && r ? r[d.cols.indexOf(c)] : '');
+    const rep = v(idx, m, 'rep') || v(names, n, 'rep');
+    const l1 = [rep ? '담당 ' + rep : '', v(names, n, 'region'), v(idx, m, 'lastOrder') ? '최근 주문 ' + v(idx, m, 'lastOrder') : ''].filter(Boolean).join(' · ');
+    const l2 = v(idx, m, 'thisYearText') ? '올해 ' + v(idx, m, 'thisYearText') : '';
+    return '<b class="hd">' + esc(v(names, n, 'name') || v(idx, m, 'name')) + '</b><div class="chd">' + (l1 ? '<span class="mu sm">' + esc(l1) + '</span>' : '') + (l2 ? '<span class="mu sm">' + esc(l2) + '</span>' : '') + '</div>' +
+      '<div class="sk-wrap vwait" role="status" aria-label="거래처 정보 모으는 중"><i class="sk"></i><i class="sk"></i>' + waitHtml('나머지 정보 받는 중') + '</div>';
   }
   function paintVisit(c) {
     if (c.__error) return screenShell(errCard(c.__error));
