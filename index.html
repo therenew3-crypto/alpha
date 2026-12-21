@@ -511,7 +511,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = 'f300d71'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '31ea94c'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -2538,6 +2538,7 @@ const GPT_URL = "";
     h += '<div class="sticky"><form class="search" id="sForm" role="search">' + IC.search + '<input id="sQ" placeholder="제품 이름 일부(예: 리뉴오스 1.0)" aria-label="제품 이름" enterkeyhint="search" autocomplete="off" value="' + esc(q) + '"><button class="bt red" id="sGo">찾기</button></form></div>';
     if (recent.length) h += '<div class="btns" id="sRecent">' + recent.map((r) => '<span class="rc"><button class="chip' + (r === q ? ' on' : '') + '" data-q="' + esc(r) + '">' + esc(r) + '</button><button class="rx" data-del="' + esc(r) + '" aria-label="' + esc(r) + ' 검색 기록 지우기">×</button></span>').join('') + '</div>';
     if (!q) h += '<div id="spList" class="cd" hidden></div>';
+    if (!q && ownMgr()) h += '<button class="lnk" data-go="special" data-arg="new">특판 올리기</button>'; // 본부장·관리자만(이슈 #197)
     h += '<div id="sOut" style="display:flex;flex-direction:column;gap:12px"></div>';
     if (!q) h += '<p id="spRank" class="rkl"></p>'; // 맨 아래 작게: 이번 달 특판 순위(이슈 #35)
     screenShell(h);
@@ -2605,9 +2606,47 @@ const GPT_URL = "";
   }
 
   /* ---------- 11-1. 특판 상세: 포스터·조건·파트너 공급가·재고 → 카톡 안내문 복사, 주문 요청, 권할 거래처 ---------- */
+  /* 특판 고치기·올리기(이슈 #197): 본부장·관리자만. 카드 하나로 끝낸다. x가 없으면 새로 올리기(품명은 제품표에서 골라 품목코드 채움) */
+  function specialForm(x) {
+    const v = (k) => (x && x[k] !== null && x[k] !== undefined ? x[k] : '');
+    const f = (id, label, val, type) => '<label>' + esc(label) + '<input id="' + id + '"' + (type ? ' type="' + type + '"' : '') + (type === 'number' ? ' inputmode="numeric" min="0"' : '') + ' value="' + esc(val) + '"></label>';
+    const sel = (id, label, opts, val) => '<label>' + esc(label) + '<select id="' + id + '">' + opts.map((o) => '<option' + (o === val ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select></label>';
+    let h = '<b class="hd">' + (x ? '특판 고치기' : '특판 올리기') + '</b><div class="cd cpf" id="spForm">';
+    if (!x) h += '<label>제품표에서 고르기<input id="seFind" placeholder="제품 이름 일부" autocomplete="off"></label><div id="seHits" class="list"></div>';
+    h += '<input type="hidden" id="seCode" value="' + esc(v('code')) + '">' + f('seName', '품명', v('name')) + f('seSpec', '규격', v('spec')) +
+      f('sePrice', '특가(원)', v('price'), 'number') + f('seList', '정상가(원)', v('listPrice'), 'number') + f('sePartner', '파트너 공급가(원)', v('partnerPrice'), 'number') +
+      f('seTiers', '수량 할인', v('tiers')) + f('seGift', '증정품', v('gift')) + f('seQty', '한정 수량', v('qty'), 'number') + f('seEnd', '종료일', v('endDate'), 'date') +
+      sel('seAud', '대상', ['치과', '업체', '둘 다'], v('audience') || '치과') + f('seNote', '조건 문구', v('note')) + sel('seStatus', '상태', ['진행', '마감'], '진행') +
+      '<div class="btns2"><button class="bt bo" id="seCancel">취소</button><button class="bt" id="seSave">저장</button></div></div>';
+    screenShell(h);
+    $('#seCancel').onclick = () => (x ? renderSpecial() : go('stock'));
+    if ($('#seFind')) {
+      plistRefresh();
+      $('#seFind').oninput = () => {
+        const list = plist();
+        const hits = list ? plistFind($('#seFind').value, list).slice(0, 5) : [];
+        $('#seHits').innerHTML = hits.map((it, i) => '<button class="row lk" data-seh="' + i + '"><span>' + esc((it.name + ' ' + (it.spec || '')).trim()) + '<br><span class="mu">' + esc(it.code || '') + '</span></span></button>').join('');
+        $$('[data-seh]').forEach((b) => { b.onclick = () => { const it = hits[+b.dataset.seh]; $('#seCode').value = it.code || ''; $('#seName').value = it.name || ''; $('#seSpec').value = it.spec || ''; $('#seHits').innerHTML = ''; $('#seFind').value = ''; }; });
+      };
+    }
+    $('#seSave').onclick = async () => {
+      const body = { code: $('#seCode').value, name: $('#seName').value, spec: $('#seSpec').value, price: $('#sePrice').value, listPrice: $('#seList').value, partnerPrice: $('#sePartner').value,
+        tiers: $('#seTiers').value, gift: $('#seGift').value, qty: $('#seQty').value, endDate: $('#seEnd').value, audience: $('#seAud').value, note: $('#seNote').value, status: $('#seStatus').value };
+      if (x) body.id = x.id;
+      if (!body.name.trim()) { toast('품명을 넣어 주세요.'); return; }
+      $('#seSave').disabled = true;
+      const r = await safe('special_save', body);
+      $('#seSave').disabled = false;
+      if (r.__error) { toast(r.__error); return; }
+      toast(r.note);
+      if (body.status === '마감') return go('stock');
+      go('special', r.id);
+    };
+  }
   async function renderSpecial() {
     const id = S.arg;
     if (!id) return go('stock');
+    if (id === 'new') return ownMgr() ? specialForm(null) : go('stock');
     const x = await safe('products', { special: id });
     if (x.__error) return screenShell(errCard(x.__error) + '<button class="bt bo wide" data-go="stock">특판 목록으로</button>');
     const kv = (k, v) => (v ? '<div class="row"><span class="mu">' + esc(k) + '</span><b class="r">' + esc(v) + '</b></div>' : '');
@@ -2629,7 +2668,9 @@ const GPT_URL = "";
       '<span class="mu">' + esc(x.orderName + (x.orderSpec ? ' ' + x.orderSpec : '')) + ' · 특가 ' + esc(x.priceText) + '로 사무실에 접수합니다. 출고·납기는 사무실 확인 뒤 정해집니다.</span><div id="spOut"></div></div>';
     h += '<div class="cd">' + cardLabel('권할 거래처') + (x.targets.length ? '<div class="list">' + x.targets.map((t) => '<div class="row lk"><span>' + esc(t.client) + '<br><span class="mu">' + esc(t.reason) + '</span></span><span class="rowr"><button class="bt sm bo" data-pick="' + esc(t.client) + '">주문에 넣기</button><button class="bt sm bo" data-go="visit" data-arg="' + esc(t.client) + '">브리핑</button></span></div>').join('') + '</div>' : '') +
       '<span class="mu">' + esc(x.targetNote) + '</span></div>';
+    if (ownMgr()) h += '<button class="lnk" id="spEdit">수정</button>'; // 본부장·관리자만, 맨 아래 작게(이슈 #197)
     screenShell(h);
+    if ($('#spEdit')) $('#spEdit').onclick = () => specialForm(x);
     loadPosters(scr());
     if ($('#spCopy')) {
       $('#spCopy').onclick = async () => {
