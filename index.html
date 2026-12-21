@@ -566,7 +566,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '5cebd84'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = 'ab689c8'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -748,7 +748,8 @@ const GPT_URL = "";
   // isMgr(로그인한 사람 역할)는 '보는 중이라 저장을 막는다'처럼 읽기 전용을 정할 때만 쓴다
   const viewedRole = () => { const r = ((S.rep && S.rep.reps) || []).find((x) => x.name === S.viewAs); return r ? r.role : ''; };
   const ownMgr = () => isMgr() && (!S.viewAs || ['본부장', '관리자'].indexOf(viewedRole()) >= 0);
-  const isLogi = () => !!S.rep && S.rep.role === '물류'; // 물류 계정(이슈 #239): 발송 확인과 재고만
+  // 물류 계정(이슈 #239): 발송 확인과 재고만. 관리자가 물류 계정을 보는 중이어도 그 사람 화면 그대로(이슈 #253)
+  const isLogi = () => !!S.rep && (S.rep.role === '물류' || (viewing() && viewedRole() === '물류'));
   const viewing = () => !!(isMgr() && S.viewAs); // 보는 중(읽기 전용). 보는 중 표시는 맨 위 한 줄 하나뿐(바깥 코드, 이슈 #242)
 
   function screenShell(html) {
@@ -759,8 +760,18 @@ const GPT_URL = "";
   }
   const wireGo = (box) => $$('[data-go]', box).forEach((b) => { b.onclick = () => go(b.dataset.go, b.dataset.arg); });
   function go(tab, arg) { S.arg = arg || ''; setTab(tab); window.scrollTo(0, 0); }
+  // 저장하는 기능(ROUTES에서 POST이면서 readOnly가 아닌 것). 시험(test/viewas253.test.js)이 ROUTES와 같은지 본다: 새 저장 기능을 빠뜨리면 CI 실패
+  const WRITE_OPS = ['journal_create', 'order_create', 'schedule_create', 'swap_create', 'lead_create', 'order_update', 'swap_update', 'journal_ack', 'pin_change', 'director_note', 'client_kind', 'notice_ack',
+    'contact_log', 'client_assign', 'client_triage', 'sub_save', 'sub_update', 'collect_save', 'recv_check_save', 'ship_check_save', 'special_save', 'suggest_act', 'client_address', 'client_pref', 'reps_reload'];
+  // 늦게 온 조회 버리기(이슈 #253): 부른 뒤 다른 화면으로 옮겼거나(탭·보는 사람·인자가 바뀌면 화면을 새로 그리므로 paintSeq가 바뀐다)
+  // 같은 화면을 다시 그렸으면, 늦게 온 조회 결과로는 아무것도 그리지 않는다(끝나지 않는 약속을 돌려줘 뒤 코드가 멈춘다).
+  // 모든 화면이 safe를 거치므로 화면마다 따로 막지 않아도 된다. 저장 결과는 화면을 옮겨도 그대로 돌려준다(저장 완료 알림)
   async function safe(op, input) {
-    try { return await runOp(op, input || {}); } catch (e) { return { __error: e.message.replace(/^[A-Z_]+: /, '') }; }
+    const my = paintSeq;
+    let r;
+    try { r = await runOp(op, input || {}); } catch (e) { r = { __error: e.message.replace(/^[A-Z_]+: /, '') }; }
+    if (my !== paintSeq && WRITE_OPS.indexOf(op) < 0) return new Promise(() => {});
+    return r;
   }
   /* 불러오는 동안 보이는 자리 표시(회색 상자가 반짝임). 화면을 여는 데 0.15초 넘게 걸리면 먼저 그린다. */
   let paintSeq = 0;
@@ -3712,6 +3723,7 @@ const GPT_URL = "";
      본부장·관리자는 사원별 진행 → 사원을 누르면 그 사원 거래처 목록(대신 입력 가능). 평가·점수·순위라는 말은 쓰지 않는다. */
   async function renderCollect() {
     if (ownMgr() && !S.arg && !S.viewAs) return renderCollectBoard();
+    if (!ownMgr()) S.arg = ''; // 영업(보는 중 포함)은 다른 사원 지정 없이 내 것만(이슈 #253)
     const d = await safe('collect_list', S.arg ? { target: S.arg } : {});
     if (d.__error) return screenShell(errCard(d.__error));
     const won = (n) => Number(n || 0).toLocaleString('ko-KR');
@@ -3784,7 +3796,13 @@ const GPT_URL = "";
   const SCREENS = {};
   // 본부장·관리자가 초기화 PIN 그대로면 어느 화면을 눌러도 PIN 바꾸기부터(이슈 #71). 다른 사원 화면 보기 중에도 같다
   function pinMust() { return !!(S.rep && S.rep.pinMustChange); }
-  Object.keys(SCREENS_RAW).forEach((k) => { SCREENS[k] = withLoading(function () { return pinMust() && k !== 'pin' ? renderPin() : noticeMust() && k !== 'notice' && k !== 'pin' ? renderNotice() : SCREENS_RAW[k].apply(this, arguments); }, SCREEN_WAIT[k]); });
+  // 화면 권한(이슈 #253·#254): 관리자 전용 화면은 보는 사람(본인 또는 보는 중인 사람)이 본부장·관리자일 때만, 물류는 물류 화면만.
+  // 화면마다 막지 않고 여기 한 곳에서 막는다. 없는 화면이면 그 사람 홈으로 간다(보는 사람을 바꿨을 때도 같다).
+  // 목록은 권한 표(apps-script/src/AccessMatrix.js SCREENS)와 같아야 한다(시험이 비교)
+  const MGR_SCREENS = ['status', 'diagnosis', 'kakao', 'trail', 'board', 'report', 'split'];
+  const LOGI_SCREENS = ['today', 'more', 'stock', 'special', 'pin', 'notice', 'shipcheck'];
+  const screenOk = (k) => (isLogi() ? LOGI_SCREENS.indexOf(k) >= 0 : MGR_SCREENS.indexOf(k) < 0 || ownMgr());
+  Object.keys(SCREENS_RAW).forEach((k) => { SCREENS[k] = withLoading(function () { if (!screenOk(k)) { S.arg = ''; return go('today'); } return pinMust() && k !== 'pin' ? renderPin() : noticeMust() && k !== 'notice' && k !== 'pin' ? renderNotice() : SCREENS_RAW[k].apply(this, arguments); }, SCREEN_WAIT[k]); });
 
 
   /* ---------- 탭·로그인 ---------- */
