@@ -461,6 +461,9 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .aiSoon{opacity:.55}
 .sbi{display:flex;gap:8px;align-items:center;margin-top:8px}.sbn{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.sbn .nin{width:64px}
 
+/* 미수 회수 계획(이슈 #196) */
+.cpf{display:grid;gap:10px;margin-top:10px}.cpf label{display:grid;gap:4px;font-size:14px;color:var(--mut)}.cpf input,.cpf select{height:44px;font-size:16px;border:1.5px solid var(--line);border-radius:12px;padding:0 12px;background:var(--card);width:100%;box-sizing:border-box}
+
 </style>
 </head>
 <body>
@@ -508,7 +511,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = 'd8fbd28'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '1efa09b'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -667,7 +670,7 @@ const GPT_URL = "";
   const TAG_LABEL = { OLD: '매출 감소', DORMANT: '끊긴 거래처', NEW: '새 거래처', GROWTH: '더 팔 제품 있음', CORE: '꾸준히 주문' };
   const tagHtml = (t) => (t ? '<span class="tg ' + (TAG_CLASS[t] || '') + '">' + esc(TAG_LABEL[t] || t) + '</span>' : '');
   const scr = () => $('#pane-screen');
-  const SUB = { visit: 'route', area: 'route', proposal: 'portfolio', status: 'more', diagnosis: 'more', ship: 'more', record: 'today', special: 'stock', kakao: 'more', trail: 'today', pin: 'more', board: 'today', report: 'today', notice: 'more', split: 'more' };
+  const SUB = { visit: 'route', area: 'route', proposal: 'portfolio', status: 'more', diagnosis: 'more', ship: 'more', record: 'today', special: 'stock', kakao: 'more', trail: 'today', pin: 'more', board: 'today', report: 'today', notice: 'more', split: 'more', collect: 'more' };
   const svg = (d) => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
   const IC = {
     search: svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),
@@ -711,7 +714,7 @@ const GPT_URL = "";
   // 거래처 줄: 줄 전체를 누르면 방문 브리핑, 끝에 ›(대표 12-17, 이슈 #62)
   const briefRow = (client, inner, tag, cls) => '<button class="row lk' + (cls || '') + '" data-go="visit" data-arg="' + esc(client) + '"><span>' + inner + '</span><span class="rowr">' + (tag || '') + '<span class="mu" aria-hidden="true">›</span></span></button>';
   const SCREEN_WAIT = { today: '오늘 일정 정리하는 중', route: '오늘 동선 준비하는 중', visit: '방문 브리핑 준비하는 중', record: '방문 기록 여는 중', proposal: '제안 자료 만드는 중', portfolio: '내 거래처 관리 상태 보는 중',
-    more: '메뉴 여는 중', area: '지역 거래처 고르는 중', status: '자료 상태 확인하는 중', diagnosis: '거래처 진단하는 중', stock: '재고 화면 여는 중', ship: '배송 조회 여는 중', special: '특판 자세히 여는 중', kakao: '카톡 붙여넣기 여는 중', trail: '다녀온 곳 정리하는 중', pin: 'PIN 바꾸기 여는 중', board: '담당자 실적 정리하는 중', report: '알파 업무 보고 정리하는 중', notice: '알파 이용 안내 여는 중', split: '방문 보고 나누는 중' };
+    more: '메뉴 여는 중', area: '지역 거래처 고르는 중', status: '자료 상태 확인하는 중', diagnosis: '거래처 진단하는 중', stock: '재고 화면 여는 중', ship: '배송 조회 여는 중', special: '특판 자세히 여는 중', kakao: '카톡 붙여넣기 여는 중', trail: '다녀온 곳 정리하는 중', pin: 'PIN 바꾸기 여는 중', board: '담당자 실적 정리하는 중', report: '알파 업무 보고 정리하는 중', notice: '알파 이용 안내 여는 중', split: '방문 보고 나누는 중', collect: '미수 회수 계획 여는 중' };
   const skel = (n, label) => '<div class="sk-wrap" role="status" aria-label="' + esc(label || '준비하는 중') + '"><i class="sk sk-h"></i>' + '<i class="sk sk-c"></i>'.repeat(n || 3) + waitHtml(label || '준비하는 중') + '</div>';
   function withLoading(fn, label) {
     return async function () {
@@ -2311,6 +2314,7 @@ const GPT_URL = "";
       row('data-go="record"', IC.pen, '방문 기록', '말하거나 적으면 정리해서 저장') +
       row('data-go="ship"', IC.truck, '배송·송장 조회', '거래처 이름이나 송장번호로') +
       row('data-go="area"', IC.pin, '지역 방문 리스트', '갈 지역의 우선순위 거래처') +
+      row('data-go="collect"', IC.grid, '미수 회수 계획', '거래처마다 약속 입금·출고정지 의견') +
       row('data-ask=""', IC.chat, '알파에게 묻기', 'AI 대화창 열기') + '</div></div>';
     const items = [
       ['말로 주문', '미소담치과에 리뉴오스 0.5g 3개 주문 넣어 줘'], ['줄어든 제품군', '올해 작년보다 줄어든 제품군 있어?'],
@@ -2897,7 +2901,67 @@ const GPT_URL = "";
     screenShell(h);
   }
 
-  const SCREENS_RAW = { today: renderToday, route: renderRoute, visit: renderVisit, record: renderRecord, proposal: renderProposal, portfolio: renderPortfolio, more: renderMore, area: renderArea, status: renderStatus, diagnosis: renderDiagnosis, stock: renderStock, ship: renderShip, special: renderSpecial, kakao: renderKakao, trail: renderTrail, pin: renderPin, board: renderBoardRep, report: renderReport, notice: renderNotice, split: renderSplit };
+  /* 미수 회수 계획(이슈 #196): 영업은 내 미수(우선 점검 먼저) + 거래처마다 계획 한 줄 입력.
+     본부장·관리자는 사원별 진행 → 사원을 누르면 그 사원 거래처 목록(대신 입력 가능). 평가·점수·순위라는 말은 쓰지 않는다. */
+  async function renderCollect() {
+    if (ownMgr() && !S.arg && !S.viewAs) return renderCollectBoard();
+    const d = await safe('collect_list', S.arg ? { target: S.arg } : {});
+    if (d.__error) return screenShell(errCard(d.__error));
+    const won = (n) => Number(n || 0).toLocaleString('ko-KR');
+    let h = '<b class="hd">' + (S.arg ? esc(S.arg) + ' · ' : '') + '미수 회수 계획</b>' +
+      '<span class="mu">' + esc('우선 ' + d.priorityCount + '곳 중 계획 입력 ' + d.plannedCount + '곳 · 약속 ' + d.promiseTotalText + ' · 마감 ' + d.deadline.slice(5) + '(' + d.daysLeft + '일 남음)' + (d.asOf ? ' · 미수 ' + d.asOf + ' 기준' : '')) + '</span>';
+    if (!d.items.length) h += '<div class="cd"><span class="mu">미수 거래처가 없습니다.</span></div>';
+    const one = (it, i) => {
+      const p = it.plan;
+      const sub = [it.amountText, it.lastPaid ? '마지막 입금 ' + it.lastPaid.slice(5) + '(' + it.daysSincePaid + '일)' : '입금 기록 없음', it.memo].filter(Boolean).join(' · ');
+      const planLine = p ? '약속 ' + p.promiseAmountText + ' · ' + p.promiseDate.slice(5) + ' · 출고정지 ' + p.stopOpinion + (p.followUp ? ' · ' + p.followUp : '') : '계획 미입력';
+      return '<details class="cd cpc" data-cpi="' + i + '"><summary class="row"><span><b>' + esc(it.client) + '</b>' + (it.priority ? ' <span class="tg">우선 점검</span>' : '') +
+        '<br><span class="mu">' + esc(sub) + '</span><br><span class="' + (p ? '' : 'mu') + '">' + esc(planLine) + '</span></span>' + CHEV + '</summary>' +
+        '<div class="cpf"><label>약속 입금액(원)<input type="number" inputmode="numeric" min="0" data-cpa value="' + (p ? p.promiseAmount : '') + '" placeholder="' + won(it.amount) + '"></label>' +
+        '<label>약속 입금일<input type="date" data-cpd value="' + esc(p ? p.promiseDate : '') + '"></label>' +
+        '<label>출고정지 의견<select data-cpo>' + ['', ...d.opinions].map((o) => '<option value="' + esc(o) + '"' + (p && p.stopOpinion === o ? ' selected' : '') + '>' + esc(o || '고르기') + '</option>').join('') + '</select></label>' +
+        '<label>후속조치<input type="text" maxlength="200" data-cpf value="' + esc(p ? p.followUp : '') + '" placeholder="예: 원장님 통화, 분할 입금 확인"></label>' +
+        '<button class="bt wide" data-cps="' + i + '">저장</button>' + (p ? '<span class="mu sm">' + esc(p.enteredBy + ' · ' + p.enteredAt) + '</span>' : '') + '</div></details>';
+    };
+    const pri = d.items.filter((x) => x.priority);
+    const rest = d.items.filter((x) => !x.priority);
+    if (pri.length) h += cardLabel('우선 점검 ' + pri.length + '곳') + pri.map((it) => one(it, d.items.indexOf(it))).join('');
+    if (rest.length) h += '<details class="cd"><summary class="row"><b>' + esc('나머지 미수 ' + rest.length + '곳') + '</b>' + CHEV + '</summary>' + rest.map((it) => one(it, d.items.indexOf(it))).join('') + '</details>';
+    h += '<p class="mu">우선 점검 = 비고 \'우선 점검\' 또는 1,000만 원 이상·마지막 입금 뒤 90일 이상. 같은 거래처를 다시 저장하면 최신 것으로 바뀝니다.</p>';
+    screenShell(h);
+    $$('[data-cps]').forEach((b) => {
+      b.onclick = async () => {
+        const box = b.closest('.cpf');
+        const it = d.items[+b.dataset.cps];
+        const v = { client: it.client, promiseAmount: box.querySelector('[data-cpa]').value, promiseDate: box.querySelector('[data-cpd]').value, stopOpinion: box.querySelector('[data-cpo]').value, followUp: box.querySelector('[data-cpf]').value };
+        if (v.promiseAmount === '' || !v.promiseDate || !v.stopOpinion) { toast('약속 입금액·약속 입금일·출고정지 의견을 넣어 주세요.'); return; }
+        b.disabled = true;
+        const r = await safe('collect_save', v);
+        b.disabled = false;
+        if (r.__error) { toast(r.__error); return; }
+        toast(r.note);
+        renderCollect();
+      };
+    });
+  }
+  async function renderCollectBoard() {
+    const d = await safe('collect_board', {});
+    if (d.__error) return screenShell(errCard(d.__error));
+    let h = '<b class="hd">미수 회수 계획</b><span class="mu">' + esc('마감 ' + d.deadline.slice(5) + '(' + d.daysLeft + '일 남음)' + (d.asOf ? ' · 미수 ' + d.asOf + ' 기준' : '')) + '</span>';
+    h += '<div class="cd"><div class="list">' + (d.reps.length ? d.reps.map((r) => '<button class="row lk" data-go="collect" data-arg="' + esc(r.rep) + '"><span><b>' + esc(r.rep) + '</b><br><span class="mu">' + esc(r.line) + '</span></span><span class="mu">›</span></button>').join('')
+      : '<span class="mu">우선 점검 미수가 없습니다.</span>') + '</div></div>';
+    if (d.rows.length) h += '<button class="bt bo wide" id="cpCopy">표로 복사(엑셀에 붙여 넣기)</button>';
+    h += '<p class="mu">사원을 누르면 거래처별 계획을 보고 대신 입력할 수 있습니다.</p>';
+    screenShell(h);
+    if ($('#cpCopy')) $('#cpCopy').onclick = async () => {
+      const head = ['거래처', '담당', '미수잔액', '우선 점검', '약속 입금액', '약속 입금일', '출고정지 의견', '후속조치', '입력자', '입력 시각'];
+      const tsv = [head].concat(d.rows.map((x) => [x.client, x.rep, x.amount, x.priority ? '예' : '', x.promiseAmount === undefined ? '' : x.promiseAmount, x.promiseDate || '', x.stopOpinion || '', x.followUp || '', x.enteredBy || '', x.enteredAt || '']))
+        .map((r) => r.map((c) => String(c).replace(/[\t\n]/g, ' ')).join('\t')).join('\n');
+      try { await navigator.clipboard.writeText(tsv); toast('복사했습니다. 엑셀에 붙여 넣으세요.'); } catch { toast('복사가 막혀 있습니다.'); }
+    };
+  }
+
+  const SCREENS_RAW = { today: renderToday, route: renderRoute, visit: renderVisit, record: renderRecord, proposal: renderProposal, portfolio: renderPortfolio, more: renderMore, area: renderArea, status: renderStatus, diagnosis: renderDiagnosis, stock: renderStock, ship: renderShip, special: renderSpecial, kakao: renderKakao, trail: renderTrail, pin: renderPin, board: renderBoardRep, report: renderReport, notice: renderNotice, split: renderSplit, collect: renderCollect };
   const SCREENS = {};
   // 본부장·관리자가 초기화 PIN 그대로면 어느 화면을 눌러도 PIN 바꾸기부터(이슈 #71). 다른 사원 화면 보기 중에도 같다
   function pinMust() { return !!(S.rep && S.rep.pinMustChange); }
