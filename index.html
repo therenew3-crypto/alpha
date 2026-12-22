@@ -603,7 +603,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '2463df2'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '37931ad'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -678,9 +678,11 @@ const GPT_URL = "";
   // 빠른 조회 서버(이슈 #24): 미리 계산해 둔 화면(로그인 첫 화면·홈·내 거래처·특판 목록)은 Cloudflare 사본에 먼저 묻는다.
   // 사본이 없거나(miss)·2.5초 안에 답이 없거나·오류면 지금처럼 앱스 스크립트에 묻는다.
   // 앱스 스크립트로 넘어갈 때는 어느 화면(web 바깥 주소·gas 구글 주소)에서·왜(login·boot)·빠른 서버를 왜 놓쳤는지를 _f로 함께 보내 감사로그 메모에 남긴다(이슈 #29).
-  const FAST_OPS = { me: 1, briefing: 1, portfolio: 1, products: 1, team: 1, product_list: 1, client_names: 1, client_index: 1, fresh: 1 }; // product_list: 검색용 제품 목록(이슈 #49), client_names·client_index: 거래처 검색용 목록(이슈 #213, 빠른 서버 사본이 이미 있음 #227), fresh: 자료 지문(이슈 #236)
+  const FAST_OPS = { me: 1, briefing: 1, portfolio: 1, products: 1, team: 1, product_list: 1, client_names: 1, client_index: 1, fresh: 1, client: 1 }; // product_list: 검색용 제품 목록(이슈 #49), client_names·client_index: 거래처 검색용 목록(이슈 #213, 빠른 서버 사본이 이미 있음 #227), fresh: 자료 지문(이슈 #236)
   function callServer(op, params, why) {
     if (!FAST_OPS[op] || (op === 'team' && ((params.board !== 'Y' && !(params.trail === 'Y' && (params.month || params.date))) || params.target || params.check))) return slowCall(op, params); // team은 관리자 홈 팀 현황(board=Y)·다녀온 곳 달력(trail=Y&month, 이슈 #259)·하루 상세(trail=Y&date, #269)만
+    // 거래처 화면(이슈 #280)은 이름만 준 것만 빠른 서버(DB 계산)로. 지난 일 더 보기·품목 등 조건이 붙으면 앱스 스크립트
+    if (op === 'client' && Object.keys(params).some((k) => ['token', 'viewAs', 'name', '_w', '_bg', '_fresh'].indexOf(k) < 0)) return slowCall(op, params);
     const tag = (typeof EXEC_URL === 'string' && EXEC_URL ? 'web' : 'gas') + (why ? ' ' + why : '');
     const slow = (miss) => slowCall(op, Object.assign({}, params, { _f: tag + ' ' + miss }));
     if (!(typeof API_URL === 'string' && API_URL)) return slow('서버주소 없음');
