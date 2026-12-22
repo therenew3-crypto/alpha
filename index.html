@@ -603,7 +603,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = 'dbc32b4'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '2463df2'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -3192,10 +3192,18 @@ const GPT_URL = "";
   /* 내 실적 카드(이슈 #77): 숫자는 sales(daily)·mileage(months) 값 그대로. 누르면 제품군별 늘고 준 것 */
   async function loadPerf() {
     const my = paintSeq;
-    const [s, m] = await Promise.all([safe('sales', { period: 'this_month', daily: 'Y' }), safe('mileage', { months: 'Y' })]);
+    // 마일리지는 매출 카드를 먼저 그린 뒤 채운다. 인센티브 규칙이 없다는 답(자료 없음)을 한 번 받으면 이 접속 동안 다시 묻지 않는다(이슈 #280: '규칙 없음'에 4초 대기)
+    const mp = S.noMileage ? Promise.resolve(null) : safe('mileage', { months: 'Y' });
+    const s = await safe('sales', { period: 'this_month', daily: 'Y' });
     const box = $('#perf');
     if (my !== paintSeq || !box || s.__error || !s.amountText) return; // 매출 자료가 없는 사람(판매하지 않는 관리자 등)은 카드 없음
-    box.innerHTML = perfHtml(s, m.__error ? null : m);
+    box.innerHTML = perfHtml(s, null);
+    const m = await mp;
+    if (m && m.__error && /인센티브 규칙/.test(String(m.__error))) S.noMileage = true;
+    if (!m || m.__error || my !== paintSeq || !$('#perf')) return;
+    const open = box.querySelector('details') && box.querySelector('details').open;
+    box.innerHTML = perfHtml(s, m);
+    if (open) box.querySelector('details').open = true;
   }
   function perfHtml(s, m) {
     const pct = s.achievementPct;
