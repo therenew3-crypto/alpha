@@ -603,7 +603,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '5d08ead'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '85ca73e'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -3779,7 +3779,8 @@ const GPT_URL = "";
     if (ck) {
       h += '<details class="cd mgm" id="ckBox"><summary class="row"><span>거래처 자료 점검 <b class="num">' + ck.total.toLocaleString('ko-KR') + '건</b><br><span class="mu">' + esc('판매처 ' + ck.sellers.toLocaleString('ko-KR') + '곳 · ' + ck.at + ' 기준') + '</span></span>' + CHEV + '</summary>' +
         ck.items.map((x) => '<div class="row"><span>' + esc(x.kind) + '</span><span class="num">' + x.count.toLocaleString('ko-KR') + (x.fewer ? '<span class="mu sm"> (지난번보다 ' + x.fewer + ' 줄)</span>' : '') + '</span></div>').join('') +
-        '<span class="mu sm">원본은 CS가 경영박사에서 고칩니다. 휴대폰 없음은 최근 3개월 거래처만 셉니다.</span>' +
+        '<span class="mu sm">원본은 CS가 경영박사에서 고칩니다. 휴대폰 없음은 최근 3개월 거래처만 셉니다.' +
+        (ck.consent ? esc(' 광고 수신 동의 ' + ck.consent.consented + '곳(휴대폰 있음 ' + ck.consent.consentedMobile + ') · 수신거부 ' + ck.consent.optedOut + '곳.') : '') + '</span>' +
         '<button class="bt bo" id="ckCsv">목록 내려받기(CSV)</button></details>';
     }
     // 휴면 거래처 광고 카톡(이슈 #145): 관리자 본인만. 건수·예상 비용 한 줄, 대기 목록은 눌러서. 실제 발송 없음
@@ -3803,7 +3804,7 @@ const GPT_URL = "";
       $('#ckCsv').disabled = false;
       if (r.__error) return toast(r.__error);
       const q = (v) => '"' + String(v).replace(/"/g, '""') + '"';
-      const csv = '\ufeff' + [r.columns].concat(r.items.map((x) => [x.kind, x.client, x.address, x.phone, x.suggest, x.rep, x.lastDate])).map((row) => row.map(q).join(',')).join('\n');
+      const csv = '\ufeff' + [r.columns].concat(r.items.map((x) => [x.kind, x.client, x.address, x.phone, x.suggest, x.rep, x.lastDate, x.consent || ''])).map((row) => row.map(q).join(',')).join('\n');
       const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
       const el = document.createElement('a');
       el.href = url;
