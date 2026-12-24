@@ -622,7 +622,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = 'd9e4db5'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '796d737'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -3739,6 +3739,7 @@ function pickClient_(query, rows, nameOf) {
   function stockCards(items, all) {
     const many = (all || items).length > 2;
     const max = Math.max(1, ...(all || items).map((it) => (typeof it.stock === 'number' ? it.stock : 0)));
+    const top = latestAsOf(all || items); // 맨 위 '재고 기준'과 같은 시각이면 카드마다 다시 적지 않는다(12-28 시연 점검: 같은 줄이 카드마다 되풀이)
     return items.map((it) => {
       const none = it.stock === null || it.stock === undefined;
       const zero = !none && it.stock <= 0;
@@ -3747,7 +3748,7 @@ function pickClient_(query, rows, nameOf) {
       const basis = asOfOf(it);
       return '<div class="cd stk ' + st[0] + (many ? ' many' : '') + (it.changed ? ' chg' : '') + '" data-code="' + esc(it.code || '') + '"><div class="row"><span class="nm">' + esc(it.name) + (it.spec ? '<br><span class="sp">' + esc(it.spec) + '</span>' : '') + '</span><span class="tg ' + st[2] + '">' + st[1] + '</span></div>' +
         '<div class="qty">' + (none ? '<b>재고 정보 없음</b>' : '<b>' + it.stock.toLocaleString('ko-KR') + '</b><span>개</span>') + '</div>' +
-        '<span class="asof">' + esc(none ? '이 제품은 재고 자료에 없습니다' : '기준 ' + (basis && basis !== '미상' ? basis : '시각 미상')) + '</span>' +
+        (!none && top && basis === top ? '' : '<span class="asof">' + esc(none ? '이 제품은 재고 자료에 없습니다' : '기준 ' + (basis && basis !== '미상' ? basis : '시각 미상')) + '</span>') +
         (none ? '' : '<div class="meter"><i style="width:' + pct + '%"></i></div>') +
         (it.byWarehouse && it.byWarehouse.length > 1 ? '<div class="wh">' + it.byWarehouse.map((w) => '<div class="row"><span>' + esc(w.warehouse) + '</span><b class="num">' + w.qty.toLocaleString('ko-KR') + '</b></div>').join('') + '</div>' : '') +
         (it.incomingText ? '<span class="inc">' + esc(it.incomingText) + '</span>' : (zero && !it.stockNote ? '<span class="mu">입고 예정 정보 없음 — 물류팀 확인 필요</span>' : '')) +
@@ -3756,8 +3757,9 @@ function pickClient_(query, rows, nameOf) {
         (it.specialSale ? '<span class="inc">특판 ' + esc(it.specialSale.priceText) + (it.specialSale.expiryText ? ' · 유효기간 ' + esc(it.specialSale.expiryText) : '') + ' · ' + esc(it.specialSale.endText) + '</span>' : it.spFlag ? '<span class="inc">특판 진행 중</span>' : '') + '</div>';
     }).join('');
   }
+  function latestAsOf(items) { return items.map(asOfOf).filter((x) => x && x !== '미상').sort().pop() || ''; }
   const stockBasis = (items) => {
-    const latest = items.map(asOfOf).filter((x) => x && x !== '미상').sort().pop();
+    const latest = latestAsOf(items);
     return latest ? '<span class="basis">재고 기준 ' + esc(latest) + '</span>' : '';
   };
   async function renderStock() {
