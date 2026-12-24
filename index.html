@@ -82,6 +82,7 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 #nav button[aria-selected=true] .pill{background:var(--brand-hi);color:var(--brand)}
 #nav button:focus-visible{outline:2.5px solid var(--acc);outline-offset:-2px}
 #pane-screen{padding-bottom:calc(96px + env(safe-area-inset-bottom))!important}
+body.mustOn #nav{display:none}
 .btns{display:flex;gap:6px;flex-wrap:wrap}
 #toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--card);padding:12px 18px;border-radius:14px;font-size:14.5px;font-weight:600;max-width:90%;z-index:20;box-shadow:0 8px 24px rgba(15,27,45,.25)}
 @media (prefers-reduced-motion:reduce){#nav button .pill{transition:none}#boot .mark i{animation:none}#busy .bar i{animation-duration:2.4s}}
@@ -605,7 +606,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '99fddb3'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = 'e5fb535'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -1780,8 +1781,8 @@ const GPT_URL = "";
       o += '<div class="st' + (x.notToday ? ' far' : '') + '"><span class="dot">' + x.order + '</span><div class="body">' + (x.arrive ? '<span class="t" data-at="' + si + '">' + esc(x.arrive) + '</span>' : '') +
         (x.fixed || x.notPlaced || x.passed ? '<span class="fxs" data-fx="' + si + '">' + fxHtml(x) + '</span>' : '') +
         (x.notToday ? '<span class="tg rd">오늘 동선에 추천 안함</span>' : '') + '<b>' + esc(x.client) + '</b>' +
-        '<span class="mu">' + esc(x.noAddress ? '주소 없음 · 주소 찾기' : x.unlocated ? '주소로 위치를 찾지 못해 순서에서 뺐습니다' : (x.address || x.region || '')) + '</span>' +
-        (x.legMin !== null && x.legMin !== undefined ? '<span class="leg">앞 지점에서 ' + esc(km(x.legKm)) + ' · ' + esc(x.legMin) + '분</span>' : '') +
+        '<span class="mu">' + esc(x.noAddress ? '주소 없음' : x.unlocated ? '주소로 위치를 찾지 못해 순서에서 뺐습니다' : (x.address || x.region || '')) + '</span>' +
+        (x.legMin !== null && x.legMin !== undefined ? '<span class="leg">앞 지점에서 ' + (km(x.legKm) ? esc(km(x.legKm)) + ' · ' : '') + esc(x.legMin) + '분</span>' : '') +
         (x.notToday ? '<span class="mu redt">' + esc(x.notTodayWhy) + '</span>' : '') +
         (x.pref ? '<span class="mu sm">원장 성향: ' + esc(x.pref) + '</span>' : '') + (x.contact ? '<span class="mu sm">연락: ' + esc(x.contact) + '</span>' : '') +
         '<div class="acts">' + (x.arrive && r.fixedApplied ? '<button class="bt sm bo" data-more="' + si + '">10분 더 있음</button>' : '') + '<button class="bt sm bo" data-go="visit" data-arg="' + esc(x.client) + '">브리핑</button>' +
@@ -3308,7 +3309,7 @@ const GPT_URL = "";
   async function renderArea() {
     const region = S.arg || '';
     let h = '<b class="hd">지역 방문 리스트</b><span class="mu">갈 지역(구·시)을 고르면 내 거래처 우선순위와 담당 없는 예전 거래처를 함께 보여 드립니다.</span>';
-    h += '<div class="btns2"><input id="aRegion" placeholder="예: 강남구, 수원 영통" value="' + esc(region) + '"><button class="bt" id="aGo">보기</button></div><div id="aChips" class="btns"></div><div id="aOut"></div>';
+    h += '<div class="btns2"><input id="aRegion" placeholder="예: 강남구, 수원 영통" value="' + esc(region) + '"><button class="bt" id="aGo" style="flex:0 0 auto">보기</button></div><div id="aChips" class="btns"></div><div id="aOut"></div>';
     screenShell(h);
     $('#aGo').onclick = () => go('area', $('#aRegion').value.trim());
     if (!region) {
@@ -4307,7 +4308,8 @@ const GPT_URL = "";
   const MGR_SCREENS = ['status', 'diagnosis', 'kakao', 'trail', 'board', 'report', 'split'];
   const LOGI_SCREENS = ['today', 'more', 'stock', 'special', 'pin', 'notice', 'shipcheck'];
   const screenOk = (k) => (isLogi() ? LOGI_SCREENS.indexOf(k) >= 0 : MGR_SCREENS.indexOf(k) < 0 || ownMgr());
-  Object.keys(SCREENS_RAW).forEach((k) => { SCREENS[k] = withLoading(function () { if (!screenOk(k)) { S.arg = ''; return go('today'); } return pinMust() && k !== 'pin' ? renderPin() : noticeMust() && k !== 'notice' && k !== 'pin' ? renderNotice() : SCREENS_RAW[k].apply(this, arguments); }, SCREEN_WAIT[k]); });
+  // PIN 바꾸기·이용 안내를 꼭 거쳐야 할 때는 어느 탭을 눌러도 그 화면이라 아래 탭 막대를 감춘다(이슈 #298 4번: 360×780에서 '확인했습니다'가 탭 막대 뒤에 가렸다)
+  Object.keys(SCREENS_RAW).forEach((k) => { SCREENS[k] = withLoading(function () { if (!screenOk(k)) { S.arg = ''; return go('today'); } document.body.classList.toggle('mustOn', pinMust() || noticeMust()); return pinMust() && k !== 'pin' ? renderPin() : noticeMust() && k !== 'notice' && k !== 'pin' ? renderNotice() : SCREENS_RAW[k].apply(this, arguments); }, SCREEN_WAIT[k]); });
 
 
   /* ---------- 탭·로그인 ---------- */
