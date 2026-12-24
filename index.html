@@ -372,7 +372,7 @@ body.mustOn #nav{display:none}
 /* 특판 순위(이슈 #35): 달 고르기는 작게 */
 .rkh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .rkh select,.rkl select{font-size:13px;padding:2px 6px;min-height:30px;border-radius:8px}
-.rkl{margin:6px 2px 0}
+.rkl{margin:6px 2px 0;display:flex;flex-wrap:wrap;align-items:center;gap:6px}.rkl select{width:auto;flex:none}
 
 /* 팀 현황 담당자 카드(이슈 #43): 이름·상태 한 줄, 숫자 3개, 주의 이유 */
 .bdc{display:flex;flex-direction:column;gap:0}
@@ -557,6 +557,11 @@ details.cd>summary{list-style:none;cursor:pointer}
 .rts{display:flex;flex-direction:column;gap:6px;margin:2px 0 4px}.rt{display:flex;flex-direction:column;line-height:1.35}.rt b{font-size:15.5px}.rt .mu2{font-size:13.5px}
 .rk{font-style:normal;font-size:12px;font-weight:600;color:#C6D0E0;border:1px solid #5A6B86;border-radius:6px;padding:0 5px;margin-left:4px;vertical-align:1px}
 .cd.dark .lnk.rb{color:#C6D0E0;font-size:13px;font-weight:400;text-align:left;margin-top:2px}.rhelp{display:flex;flex-direction:column;gap:4px;color:#C6D0E0;font-size:13px;line-height:1.45}
+/* 12-28 점검: 손가락으로 누르기 쉬운 작은 글자 버튼(최소 44px), 홈 새 문의 펼치기 */
+.lnk.tap{display:inline-flex;align-items:center;min-height:44px;margin-block:0;padding-block:0}
+.mycl>summary{display:flex;align-items:center;min-height:44px}
+.ld>summary{list-style:none;cursor:pointer}.ld>summary::-webkit-details-marker{display:none}.ld[open]>summary .chev2{transform:rotate(90deg)}
+.ld>.mu{display:block;padding-top:6px}
 
 </style>
 </head>
@@ -606,7 +611,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '9f07c51'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = 'f642f86'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -763,7 +768,7 @@ const GPT_URL = "";
   /* PIN을 바꾸면 서버가 준 새 토큰으로 이 기기 로그인을 이어 간다(다른 기기는 풀림) */
   function keepToken(t) { if (t) { S.token = t; store('alphaToken', t); } }
 
-  /* eslint no-unused-vars: ["error", { "varsIgnorePattern": "^(SUB|SCREENS|dropCopies)$" }] -- 화면 앞뒤 코드(검증판 app.js, 웹앱 host.js)와 같은 블록에 합쳐져 거기서 쓴다 */
+  /* eslint no-unused-vars: ["error", { "varsIgnorePattern": "^(SUB|SCREENS|dropCopies|navTabFor)$" }] -- 화면 앞뒤 코드(검증판 app.js, 웹앱 host.js)와 같은 블록에 합쳐져 거기서 쓴다 */
   /* 바깥(host)에서 받는 것: $ $$ esc S toast setTab runOp isMgr askAlpha(text) aiOn() moreAdmin() keepToken(token) fmtDate_ now_ parseDate_ */
   /* ==========================================================================
      기획서·디자인('영업사원 하루 화면') 그대로의 화면: 오늘 · 동선 · 방문 브리핑 · 기록 · 제안 · 거래처 정리 · 더보기
@@ -774,6 +779,15 @@ const GPT_URL = "";
   const TAG_LABEL = { OLD: '매출 감소', DORMANT: '끊긴 거래처', NEW: '새 거래처', GROWTH: '더 팔 제품 있음', CORE: '꾸준히 주문' };
   const tagHtml = (t) => (t ? '<span class="tg ' + (TAG_CLASS[t] || '') + '">' + esc(TAG_LABEL[t] || t) + '</span>' : '');
   const scr = () => $('#pane-screen');
+  // 하단 탭 밝히기: 여러 탭에서 여는 화면(FOLLOW: 브리핑·방문 기록·다녀온 곳·지역 리스트·제안)은 그 화면을 연 탭을 그대로 밝힌다
+  // (12-28 점검: 거래처 탭에서 연 브리핑이 동선, 브리핑에서 연 방문 기록이 홈, 더보기에서 연 다녀온 곳이 홈을 밝혔다).
+  // 그 밖의 화면과 주소로 바로 열어 연 탭을 모를 때는 SUB(기본 부모 탭). isTab(t) = 하단 탭에 있는 화면인지. S.nav = 지금 밝힌 탭(뒤로 가기 기록에도 남긴다)
+  const FOLLOW = { visit: 1, record: 1, trail: 1, area: 1, proposal: 1 };
+  function navTabFor(t, isTab) {
+    if (isTab(t)) S.nav = t;
+    else if (!FOLLOW[t] || !S.nav || !isTab(S.nav)) S.nav = isTab(SUB[t]) ? SUB[t] : 'today';
+    return S.nav;
+  }
   const SUB = { visit: 'route', area: 'route', proposal: 'portfolio', status: 'more', diagnosis: 'more', ship: 'more', record: 'today', special: 'stock', kakao: 'more', trail: 'today', pin: 'more', board: 'today', report: 'today', notice: 'more', split: 'more', collect: 'more', shipcheck: 'more', order: 'more' };
   const svg = (d) => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
   const IC = {
@@ -1034,7 +1048,10 @@ const GPT_URL = "";
       h += '<div class="cd" data-go="more" data-arg="perf" role="button" tabindex="0" style="cursor:pointer"><div class="row">' + cardLabel('이번 달 목표') + '<b class="num">' + (pf.achievementPct !== undefined ? esc(pf.achievementPct) + '% ' : '') + '<span class="mu" aria-hidden="true">›</span></b></div><div class="bar"><div style="width:' + pct + '%"></div></div><span class="mu">' +
         esc([pf.monthText ? '이번 달 ' + pf.monthText : '', pf.remainingText, pf.mileageMonthText ? '적립 예상 ' + pf.mileageMonthText : '', pf.ifTargetMetText ? '목표 채우면 +' + pf.ifTargetMetText : ''].filter(Boolean).join(' · ')) + '</span></div>';
     }
-    if (b.newLeads && b.newLeads.length) h += '<div class="cd">' + cardLabel('새 문의 ' + b.newLeads.length) + b.newLeads.map((l) => '<span>' + esc(l.client) + ' · ' + esc(l.source) + ' · ' + esc(l.memo) + '</span>').join('') + '</div>';
+    // 새 문의: 줄을 누르면 지역·받은 때·연락처(누르면 전화)가 펼쳐진다. 예전에는 눌러도 아무 일이 없었다
+    if (b.newLeads && b.newLeads.length) h += '<div class="cd" id="leadCard">' + cardLabel('새 문의 ' + b.newLeads.length) + '<div class="list">' + b.newLeads.map((l) => '<details class="ld"><summary class="row lk"><span>' + esc(l.client) + '<br><span class="mu">' + esc([l.source, l.memo].filter(Boolean).join(' · ')) + '</span></span><span class="mu chev2" aria-hidden="true">›</span></summary>' +
+      '<span class="mu sm">' + esc([l.region, l.createdAt ? l.createdAt + ' 받음' : ''].filter(Boolean).join(' · ')) + '</span>' +
+      (l.contact ? '<a class="lnk tap" href="tel:' + esc(String(l.contact).replace(/[^0-9+]/g, '')) + '">' + esc(l.contact) + ' 전화</a>' : '') + '</details>').join('') + '</div></div>';
     if (b.orderUpdates && b.orderUpdates.length) h += '<div class="cd">' + cardLabel('주문 처리 소식') + b.orderUpdates.map((o) => '<span>' + esc(o.client) + ' · ' + esc(o.product) + ' ' + esc(o.spec) + ' → ' + esc(o.status) + '</span>').join('') + '</div>';
     // 이번 주 매출을 가장 크게 올릴 일 3가지(이슈 #186): 예상 금액 큰 순, 수금은 따로 한 줄. 아래 작은 글씨로 알파 제안 효과
     if (b.weeklyFocus && b.weeklyFocus.length) h += '<div class="cd" id="wkCard">' + cardLabel('이번 주 매출을 가장 크게 올릴 일' + (b.weeklyTotalText ? ' · 예상 ' + b.weeklyTotalText : '')) + '<div class="wf">' + b.weeklyFocus.map(weeklyItem).join('') + '</div><span class="mu">항목을 누르면 할 일과 바로가기가 나옵니다.' + (b.alphaEffect ? ' ' + esc(b.alphaEffect) : '') + '</span></div>';
@@ -1107,6 +1124,8 @@ const GPT_URL = "";
   ];
   /* 기간 탭(이슈 #43, #132): 세 칩 모두 같은 구성 — 그 기간 매출(큰 숫자) → 작년 같은 기간·직전 같은 기간 비교 → 활동 한 줄 */
   const BOARD_TABS = [['today', '오늘'], ['week', '이번 주'], ['month', '이번 달']];
+  // '오늘' 칸이 실제로는 자료 기준일(매출이 아직 오늘 것까지 안 들어옴)이면 칩에도 그 날짜를 적는다: '오늘'이라 적고 어제 숫자를 보여 주지 않게
+  const boardTabLabel = (x, L) => { const m = x[0] === 'today' && /^(\d{2}-\d{2})\(자료 기준일\)$/.exec((L && L.today) || ''); return m ? '자료 기준 ' + m[1] : x[1]; };
   const ord = (o) => (o.count ? o.count + '건 ' + o.amountText : '0건');
   const salesOfTab = (x, tab) => (x && x.sales ? x.sales[tab] : null);
   const cmpText = (sp) => (sp ? '작년 같은 기간 ' + pctText(sp.lyPct) + ' · ' + sp.prevLabel + ' ' + pctText(sp.prevPct) : '');
@@ -1127,7 +1146,7 @@ const GPT_URL = "";
   function checksHtml(c) {
     if (!c) return '';
     const one = (x) => '<details class="ckm"><summary>' + esc(x.text) + (x.trend ? '<span class="mu sm">' + esc(x.trend) + '</span>' : '') + '</summary>' +
-      (x.targets.length ? '<span class="mu">' + x.targets.map(esc).join('<br>') + '</span>' : '') + (x.go ? '<button class="lnk" data-go="' + esc(x.go) + '">목록 보기 ›</button>' : '') + '</details>';
+      (x.targets.length ? '<span class="mu">' + x.targets.map(esc).join('<br>') + '</span>' : '') + (x.go ? '<button class="lnk tap" data-go="' + esc(x.go) + '">목록 보기 ›</button>' : '') + '</details>';
     const items = c.items || [];
     return '<div class="cd ckc">' + cardLabel('알파 점검' + (c.weekly ? ' · 월요일 주간 점검' : '')) +
       (items.length ? items.slice(0, 3).map(one).join('') + (items.length > 3 ? '<details class="ckmore"><summary class="lnk">점검 ' + (items.length - 3) + '건 더</summary>' + items.slice(3).map(one).join('') + '</details>' : '')
@@ -1157,7 +1176,7 @@ const GPT_URL = "";
     const L = (b.periods && b.periods.labels) || {};
     const sp = salesOfTab(t, tab);
     // 순서(대표 12-18): 기간 칩 → 본부 칩 → 팀 전체(진한 카드) → 본부별 → 알파 점검 → 담당자별
-    let h = b.periods ? '<div class="btns" id="bdTabs" role="tablist">' + BOARD_TABS.map((x) => '<button class="chip' + (x[0] === tab ? ' on' : '') + '" role="tab" data-tab2="' + x[0] + '">' + esc(x[1]) + '</button>').join('') + '</div>' : '';
+    let h = b.periods ? '<div class="btns" id="bdTabs" role="tablist">' + BOARD_TABS.map((x) => '<button class="chip' + (x[0] === tab ? ' on' : '') + '" role="tab" data-tab2="' + x[0] + '">' + esc(boardTabLabel(x, L)) + '</button>').join('') + '</div>' : '';
     if (multiDiv(b0)) h += '<div class="btns" id="bdDivs">' + ['전체'].concat(b0.divisions.map((d) => d.name)).map((n) => '<button class="chip' + ((S.boardDiv || '전체') === n ? ' on' : '') + '" data-div="' + esc(n) + '">' + esc(n) + '</button>').join('') + '</div>';
     const rec = '미수 ' + t.receivableText + (t.receivable90 === null || t.receivable90 === undefined ? '' : ' · 그중 90일 넘은 것 ' + t.receivable90Text);
     h += '<div class="cd dark">' + cardLabel((b.scope && b.scope !== '전체' ? b.scope : '팀 전체') + ' · ' + (L[tab] ? L[tab] + (L.asOfText && L[tab].indexOf('기준일') < 0 ? '(' + L.asOfText + ')' : '') : b.baseLabel)) +
@@ -1262,7 +1281,8 @@ const GPT_URL = "";
     const top = m.top || m.rows.slice(0, 3);
     const mine = m.mine !== undefined ? m.mine : null;
     const total = m.total !== undefined ? m.total : m.rows.length;
-    box.innerHTML = '<span class="mu">' + monthSel(rk.months, i, 'rkLine') + ' 특판 순위(' + esc(m.basisText) + ') ' +
+    // 달 고르기 옆에 글을 붙인다(글 앞 공백 없이, 사이는 CSS gap): 고르기 칸이 줄 전체를 차지해 다음 줄 글이 공백 한 칸으로 시작했다(12-28 점검)
+    box.innerHTML = monthSel(rk.months, i, 'rkLine') + '<span class="mu">특판 순위(' + esc(m.basisText) + ') ' +
       esc(top.length ? top.map((x) => x.rank + '위 ' + x.rep).join(' · ') : '아직 없음') + (mine ? esc(' · 내 순위 ' + mine.rank + '위/' + total + '명(' + mine.amountText + ')') : '') + '</span>';
     box.querySelector('#rkLine').onchange = (e) => paintRankLine(box, rk, Number(e.target.value));
   }
@@ -1419,19 +1439,19 @@ const GPT_URL = "";
     }
     h += '<div class="cd">' + cardLabel('오늘 꼭 갈 곳') + '<div class="picked" id="mPicked"></div>' +
       '<details class="mtd" id="mTimes"><summary class="mu sm">약속 시간·머무는 시간</summary><div id="mTimeList"></div><span class="mu sm">시간을 넣은 곳은 그 시각에 도착하게 고정합니다. 오늘 일정에 시간이 있으면 자동으로 고정합니다.</span></details>' +
-      '<div class="btns2"><input id="mQ" placeholder="거래처 이름으로 추가" autocomplete="off"><button class="bt" id="mAdd" style="flex:0 0 auto">' + IC.plus + '추가</button></div><div class="sugg" id="mSug" hidden></div>' +
+      '<div class="btns2"><input id="mQ" placeholder="거래처 이름으로 추가" autocomplete="off"><button class="bt bo" id="mAdd" style="flex:0 0 auto">' + IC.plus + '추가</button></div><div class="sugg" id="mSug" hidden></div>' +
       (pool.length ? '<span class="mu">' + (Object.keys(why).length ? '자주 가는 곳(최근 30일 방문 횟수)·오늘 일정·챙길 곳에서 고르기' : '오늘 일정·챙길 곳에서 고르기') + '</span><div class="btns" id="mPool">' +
         pool.slice(0, 12).map((c) => '<button class="chip" data-c="' + esc(c) + '"' + (why[c] ? ' title="자주 가는 곳 · ' + esc(why[c]) + '"' : '') + '>' + esc(shortName(c)) + (why[c] ? ' <span class="cnt">' + esc(why[c]) + '</span>' : '') + '</button>').join('') + '</div>' : '') +
       // 출발(이슈 #38): 기본은 본사. '다른 곳'을 눌렀을 때만 빈 입력칸·주소 검색·최근 출발지 목록. 화면을 다시 열면 본사로
       '<span class="mu">출발</span><div class="btns" id="mMode"><button class="chip" data-m="home">' + esc(S.home ? S.home.name : '본사') + '</button><button class="chip" data-m="other">다른 곳</button><button class="chip" data-m="site">현장에서 바로 출발</button></div>' +
       '<span class="mu" id="mHomeAddr">' + esc(S.home && S.home.address ? '주소: ' + S.home.address : '') + '</span>' +
-      '<div id="mStartWrap" hidden><div class="btns2"><input id="mStart" placeholder="출발지: 거래처·지사 이름이나 주소" autocomplete="off" value=""><button class="bt" id="mStartFind" style="flex:0 0 auto">' + IC.search + '주소 검색</button></div>' +
+      '<div id="mStartWrap" hidden><div class="btns2"><input id="mStart" placeholder="출발지: 거래처·지사 이름이나 주소" autocomplete="off" value=""><button class="bt bo" id="mStartFind" style="flex:0 0 auto">' + IC.search + '주소 검색</button></div>' +
       '<div class="sugg" id="mStartSug" hidden></div><span class="mu" id="mStartAddr"></span></div>' +
       '<label class="tgl" id="mBackWrap"><input type="checkbox" id="mBack"' + (lsGet('alphaBack', true) ? ' checked' : '') + '>출발지로 돌아오기</label>' +
       '<button class="bt red wide" id="mGo">' + IC.nav + '이 곳들로 동선 짜기</button></div><div id="mOut"></div>';
     h += '<div class="cd">' + cardLabel(b.routeTitle && b.routeTitle !== '오늘 동선' ? b.routeTitle : '오늘 등록된 일정') + (b.route.length ? '<div class="list">' + b.route.map((r) => briefRow(r.client, (r.time ? '<b class="mono">' + esc(r.time) + '</b> ' : '<span class="tg">' + (r.kind === '추천' ? '추천' : '시간 미정') + '</span> ') + esc(r.client) + '<br><span class="mu">' + esc(r.why) + '</span>', r.done ? '<span class="tg">기록함</span>' : tagHtml(tags[r.client]), ' stop')).join('') + '</div>' : '<span class="mu">오늘 등록된 방문이 없습니다.</span>') +
       '<span class="mu">' + esc(b.routeNote || '') + '</span></div>';
-    h += '<div class="cd">' + cardLabel('급한 일정 넣기') + '<input id="qClient" placeholder="거래처 이름"><div class="btns2"><input id="qTime" type="time" value="14:00"><button class="bt" id="qAdd">넣기</button></div><span class="mu" id="qOut"></span></div>';
+    h += '<div class="cd">' + cardLabel('급한 일정 넣기') + '<input id="qClient" placeholder="거래처 이름"><div class="btns2"><input id="qTime" type="time" value="14:00"><button class="bt bo" id="qAdd">넣기</button></div><span class="mu" id="qOut"></span></div>';
     h += '<button class="bt bo wide" data-go="area">' + IC.pin + '지역 방문 리스트</button>';
     screenShell(h);
     const paint = () => {
@@ -1794,7 +1814,7 @@ const GPT_URL = "";
         (x.notToday ? '<span class="mu redt">' + esc(x.notTodayWhy) + '</span>' : '') +
         (x.pref ? '<span class="mu sm">원장 성향: ' + esc(x.pref) + '</span>' : '') + (x.contact ? '<span class="mu sm">연락: ' + esc(x.contact) + '</span>' : '') +
         '<div class="acts">' + (x.arrive && r.fixedApplied ? '<button class="bt sm bo" data-more="' + si + '">10분 더 있음</button>' : '') + '<button class="bt sm bo" data-go="visit" data-arg="' + esc(x.client) + '">브리핑</button>' +
-        (x.unlocated || x.noAddress ? '<button class="bt sm red" data-addr="' + esc(x.input || x.client) + '">' + IC.search + '주소 찾기</button>'
+        (x.unlocated || x.noAddress ? '<button class="bt sm bo" data-addr="' + esc(x.input || x.client) + '">' + IC.search + '주소 찾기</button>'
           : '<a class="bt sm bo" target="_blank" rel="noopener" href="' + esc(x.mapUrl) + '">' + IC.nav + '길안내</a>' + (x.lat ? '<button class="bt sm bo" data-park="' + esc(x.client) + '" data-lat="' + x.lat + '" data-lon="' + x.lon + '">주차</button>' : '')) +
         '<button class="bt sm ' + (x.notToday ? 'red' : 'del') + '" data-drop="' + esc(x.input || x.client) + '" data-name="' + esc(x.client) + '">빼기</button></div><div class="parkbox" hidden></div></div></div>';
     });
@@ -1802,7 +1822,7 @@ const GPT_URL = "";
     o += '</div><span class="mu">' + esc(r.note || '') + '</span>';
     if (r.unknown && r.unknown.length) {
       o += '<div class="note warnbox"><b>거래처 목록에 없는 곳 ' + r.unknown.length + '곳</b><span>주소를 찾아 넣으면 동선에 들어갑니다.</span><div class="acts">' +
-        r.unknown.map((n) => '<button class="bt sm red" data-addr="' + esc(n) + '">' + IC.search + esc(n) + ' 주소 찾기</button>').join('') + '</div></div>';
+        r.unknown.map((n) => '<button class="bt sm bo" data-addr="' + esc(n) + '">' + IC.search + esc(n) + ' 주소 찾기</button>').join('') + '</div></div>';
     }
     o += '</div>';
     if (r.suggestions && r.suggestions.length) {
@@ -2492,9 +2512,11 @@ const GPT_URL = "";
       const body = { client: client, content: $('#dContent').value, nextAction: $('#dNext').value, nextDate: $('#dDate').value, tags: draft.tags || '' };
       const done = ['방문 기록 저장 — 본부장 화면에 올라감'];
       if (body.nextDate) done.push(fmtDate_(parseDate_(body.nextDate), 'M/d (E)') + ' 일정 등록');
+      // 강조 버튼은 하나만: 저장 뒤에는 위 '확인하고 저장'을 테두리 버튼으로 낮추고, 보내지 못했으면 '다시 보내기'만 강조
       const paint = (tag, name, extra) => {
+        if ($('#rOrg')) $('#rOrg').classList.add('bo');
         out.innerHTML = '<div class="cd">' + cardLabel('자동으로 한 일') + done.map((d) => '<div class="row"><span>' + esc(d) + '</span><span class="tg">' + esc(tag) + '</span></div>').join('') + (extra || '') +
-          '<div class="btns2"><button class="bt bo" data-go="visit" data-arg="' + esc(name) + '">브리핑으로</button><button class="bt" data-go="proposal" data-arg="' + esc(name) + '">견적·제안 만들기</button></div></div>';
+          '<div class="btns2"><button class="bt bo" data-go="visit" data-arg="' + esc(name) + '">브리핑으로</button><button class="bt' + (extra ? ' bo' : '') + '" data-go="proposal" data-arg="' + esc(name) + '">견적·제안 만들기</button></div></div>';
         $$('[data-go]', out).forEach((b) => { b.onclick = () => go(b.dataset.go, b.dataset.arg); });
       };
       const send = async () => {
@@ -3214,9 +3236,9 @@ const GPT_URL = "";
       row('data-go="collect"', IC.grid, '미수 회수 계획', '거래처마다 약속 입금·출고정지 의견') +
       row('data-ask=""', IC.chat, '알파에게 묻기', 'AI 대화창 열기') + '</div></div>';
     const items = [
-      ['말로 주문', '미소담치과에 리뉴오스 0.5g 3개 주문 넣어 줘'], ['줄어든 제품군', '올해 작년보다 줄어든 제품군 있어?'],
-      ['제품 소개 한 장', '리뉴 멤브레인 처음 소개하려는데 정리해 줘'], ['행사 일정', '다음 주까지 행사 일정 알려 줘'], ['새 문의', '나한테 들어온 새 문의 있어?'], ['부스 문의 등록', '부스에서 ○○치과 원장님 문의 받았어. '],
-    ];
+      ['말로 주문', '미소담치과에 리뉴오스 0.5g 3개 주문 넣어 줘', 'order_create'], ['줄어든 제품군', '올해 작년보다 줄어든 제품군 있어?'],
+      ['제품 소개 한 장', '리뉴 멤브레인 처음 소개하려는데 정리해 줘'], ['행사 일정', '다음 주까지 행사 일정 알려 줘'], ['새 문의', '나한테 들어온 새 문의 있어?'], ['부스 문의 등록', '부스에서 ○○치과 원장님 문의 받았어. ', 'lead_create'],
+    ].filter((i) => !(i[2] && offOp(i[2]))); // 준비 중인 기능(「설정」 '기능 상태')에 기대는 질문은 감춘다: 눌러도 알파가 '준비 중'만 답한다
     h += '<span class="lb">알파에게 바로 묻기</span><div class="grid2">' + items.map((i) => '<button class="cd lk" data-ask="' + esc(i[1]) + '"><b>' + esc(i[0]) + '</b></button>').join('') + '</div>';
     h += '<div class="cd"><div class="list">' + row('data-go="pin"', IC.pen, 'PIN 바꾸기', pinLate() ? (S.rep.resetPin ? '아직 처음 받은 PIN입니다' : '아직 기본 PIN(000000)입니다') + ' — 기억하기 쉬운 번호로 바꿔 보세요' : '지금 PIN 확인 후 새 PIN으로') + '</div></div>';
     if (ownMgr()) {
@@ -3453,6 +3475,7 @@ const GPT_URL = "";
     screenShell(h);
     // 주문 요청이 준비 중(이슈 #258)이면 재고 보기는 그대로 두고 메모·넣기 버튼만 회색 + 한 줄
     const off = offBox($('#odGoBox'), 'order_create');
+    if (off) $('#odForm').before($('#odGoBox .offl')); // 준비 중 안내는 맨 위(제목 바로 아래) 한 줄: 360px에서 아래 버튼까지 내려가야 보였다
     plistRefresh().then(() => paint()); // 휴대폰에 받아 둔 제품 목록이 없거나 30분 지났으면 뒤에서 받는다
     const box = $('#odLines');
     function basis() {
@@ -4338,7 +4361,7 @@ const GPT_URL = "";
   function setTab(t, fromBack) {
     if (t === 'alpha') { askAlpha(''); return; }
     S.tab = t;
-    const navTab = $('#nav button[data-tab="' + t + '"]') ? t : SUB[t] || t;
+    const navTab = navTabFor(t, (x) => !!x && !!$('#nav button[data-tab="' + x + '"]'));
     $$('#nav button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === navTab)));
     if (!fromBack) histPush();
     if (verWait && verReload(verWait, true)) return; // 새 버전이 있는데 입력 중이라 미뤘으면 화면을 옮길 때 새로 불러온다(이슈 #158)
@@ -4371,19 +4394,19 @@ const GPT_URL = "";
     if (!histOn) return;
     const st = history.state || {};
     if (st.alpha === 'tab' && st.tab === S.tab && (st.arg || '') === (S.arg || '')) return; // 같은 화면은 두 번 쌓지 않는다
-    try { history.pushState({ alpha: 'tab', tab: S.tab, arg: S.arg || '' }, '', hashOf(S.tab, S.arg)); } catch { /* 기록을 못 쓰는 환경 */ }
+    try { history.pushState({ alpha: 'tab', tab: S.tab, arg: S.arg || '', nav: S.nav || '' }, '', hashOf(S.tab, S.arg)); } catch { /* 기록을 못 쓰는 환경 */ }
   }
   function histStart() {
     if (histOn) return;
     try {
       history.replaceState({ alpha: 'root' }, '', rootUrl());
-      history.pushState({ alpha: 'tab', tab: S.tab, arg: S.arg || '' }, '', hashOf(S.tab, S.arg));
+      history.pushState({ alpha: 'tab', tab: S.tab, arg: S.arg || '', nav: S.nav || '' }, '', hashOf(S.tab, S.arg));
     } catch { return; }
     histOn = true;
     window.addEventListener('popstate', (e) => {
       const st = e.state || {};
       if ($('#main').hidden) return;
-      if (st.alpha === 'tab') { S.arg = st.arg || ''; setTab(st.tab, true); window.scrollTo(0, 0); return; }
+      if (st.alpha === 'tab') { S.arg = st.arg || ''; S.nav = st.nav || ''; setTab(st.tab, true); window.scrollTo(0, 0); return; }
       if (st.alpha === 'root') atRoot();
     });
   }
@@ -4427,6 +4450,7 @@ const GPT_URL = "";
     store('alphaHashFor', null);
     const at = hashScreen(location.hash) || (was[0] === S.rep.name ? hashScreen(was[1]) : null);
     S.arg = at ? at.arg : '';
+    S.nav = ''; // 다른 사람으로 다시 들어오면 앞 사람이 밝힌 탭을 쓰지 않는다
     setTab(at ? at.tab : 'today');
     histStart();
   }
