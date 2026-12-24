@@ -603,7 +603,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = 'b7a227e'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '0f14ff1'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -3585,6 +3585,12 @@ const GPT_URL = "";
     if (r.__error) {
       if (local.length) $('#sMore').outerHTML = '<span class="mu" id="sMore">서버 확인을 하지 못했습니다 — 휴대폰에 받아 둔 목록(위 재고 기준 시각) 그대로입니다.</span>';
       else out.innerHTML = errCard(r.__error);
+      // 못 찾았으면 대분류 고르기(이슈 #291): 엉뚱한 제품 대신 묶음으로 다시 찾는다. 목록은 검색용 제품 목록(cats)이 준다
+      const cats = list && list.cats ? list.cats : [];
+      if (!local.length && cats.length && /찾지 못했습니다/.test(r.__error)) {
+        out.insertAdjacentHTML('beforeend', '<div class="btns" id="sCats"><span class="mu">대분류로 찾기</span>' + cats.map((c) => '<button class="chip" data-cat="' + esc(c) + '">' + esc(c) + '</button>').join('') + '</div>');
+        $$('#sCats [data-cat]').forEach((b) => { b.onclick = () => go('stock', b.dataset.cat); });
+      }
       return;
     }
     const byCode = {};
@@ -3601,7 +3607,7 @@ const GPT_URL = "";
     o += stockCards(added, all);
     out.innerHTML = o || errCard('찾는 제품이 없습니다.');
     if (r.fuzzy && !local.length) out.insertAdjacentHTML('afterbegin', '<span class="note">' + esc(r.message) + '</span>');
-    if (r.byCategory && !local.length) out.insertAdjacentHTML('afterbegin', '<span class="mu" id="sCat">' + esc(r.message) + '</span>'); // 대분류로 찾음(이슈 #291)
+    if ((r.byCategory || r.byMatch) && !local.length) out.insertAdjacentHTML('afterbegin', '<span class="mu" id="sCat">' + esc(r.message) + '</span>'); // 대분류·품목 매칭표로 찾음(이슈 #291)
     if (r.specLine) out.insertAdjacentHTML('afterbegin', '<span class="mu" id="sSpec">사양 ' + esc(r.specLine) + '</span>'); // 제품사양(출처 표기, 이슈 #45)
   }
 
