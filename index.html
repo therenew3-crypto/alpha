@@ -498,8 +498,8 @@ body.mustOn #nav{display:none}
 .clamp2.open{display:block}
 details.cd>summary{list-style:none;cursor:pointer}
 /* 동선 약속 시간(이슈 #206) */
-.mtd summary{cursor:pointer;padding:6px 0}
-.mtr{gap:8px}
+.mtd summary{cursor:pointer;padding:6px 0}.mtd>summary.mu{display:list-item}
+.mtr{gap:8px}.mtr>span:first-child{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mtw{display:flex;gap:6px;flex:none}
 .mtw input,.mtw select{font-size:15px;padding:6px 8px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
 .fxs{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -606,7 +606,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '8521a45'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = 'e0fc39f'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -804,7 +804,11 @@ const GPT_URL = "";
   function screenShell(html) {
     S.painted = paintSeq;
     scr().innerHTML = '<div class="sc">' + html + '</div>';
-    $$('[data-go]', scr()).forEach((b) => { b.onclick = () => go(b.dataset.go, b.dataset.arg); });
+    $$('[data-go]', scr()).forEach((b) => {
+      b.onclick = () => go(b.dataset.go, b.dataset.arg);
+      // 버튼이 아닌 칸(role=button, 예: 홈 '이번 달 목표')도 키보드 Enter·Space로 연다
+      if (b.getAttribute('role') === 'button') b.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(b.dataset.go, b.dataset.arg); } };
+    });
     $$('[data-ask]', scr()).forEach((b) => { b.onclick = () => askAlpha(b.dataset.ask); b.classList.toggle('aiSoon', !aiOn()); }); // AI 대화 연결이 꺼져 있으면 살짝 흐리게(이슈 #187)
   }
   const wireGo = (box) => $$('[data-go]', box).forEach((b) => { b.onclick = () => go(b.dataset.go, b.dataset.arg); });
@@ -1004,7 +1008,7 @@ const GPT_URL = "";
     const picks = b.route.some((r) => r.kind === '추천');
     const isPlan = (b.routeTitle || '오늘 동선') === '오늘 동선';
     h += '<div class="cd dark">' + cardLabel(b.routeTitle || '오늘 동선', true) + '<b class="big">' + (isPlan ? '방문 ' : '추천 ') + b.route.length + '곳</b>' +
-      (b.route.length ? '<div class="rts">' + b.route.slice(0, 4).map((r) => '<span class="rt"><span><b>' + (r.time ? esc(r.time) + ' ' : '') + esc(shortName(r.client)) + '</b>' + (r.kind === '예정' && picks ? ' <i class="rk">예정</i>' : '') + '</span>' +
+      (b.route.length ? '<div class="rts">' + b.route.slice(0, 4).map((r) => '<span class="rt"><span><b>' + (r.time ? esc(r.time) + ' ' : '') + esc(shortName(r.client)) + '</b>' + (r.done ? ' <i class="rk">기록함</i>' : r.kind === '예정' && picks ? ' <i class="rk">예정</i>' : '') + '</span>' +
         '<span class="mu2">' + esc(r.why || '') + '</span></span>').join('') + '</div>'
         : '<span class="mu2">등록된 방문 없음 — 꼭 갈 곳을 고르면 순서를 짜 드립니다</span>') +
       '<button class="bt red" data-go="route">' + IC.nav + '동선 짜기</button>' +
@@ -1026,7 +1030,8 @@ const GPT_URL = "";
     if (b.receivableAlerts && b.receivableAlerts.length) h += '<div class="cd" id="recvCard">' + cardLabel('먼저 챙길 미수') + b.receivableAlerts.map((r) => '<button class="row lk" data-go="collect"><span>' + esc(r.client) + '<br><span class="mu">' + esc(r.daysSincePaid) + '일째</span></span><b class="num">' + esc(r.amountText) + '</b></button>').join('') + '<button class="lnk" data-go="collect">미수 회수 계획 ›</button></div>';
     if (pf.achievementPct !== undefined || pf.monthText) {
       const pct = Math.max(0, Math.min(100, Number(pf.achievementPct) || 0));
-      h += '<div class="cd"><div class="row">' + cardLabel('이번 달 목표') + '<b class="num">' + (pf.achievementPct !== undefined ? esc(pf.achievementPct) + '%' : '') + '</b></div><div class="bar"><div style="width:' + pct + '%"></div></div><span class="mu">' +
+      // 누르면 더보기 맨 위 '이번 달 실적'을 펼친 채로(제품군별 보기): 홈에서 실적 자세히 가는 길이 없었다
+      h += '<div class="cd" data-go="more" data-arg="perf" role="button" tabindex="0" style="cursor:pointer"><div class="row">' + cardLabel('이번 달 목표') + '<b class="num">' + (pf.achievementPct !== undefined ? esc(pf.achievementPct) + '% ' : '') + '<span class="mu" aria-hidden="true">›</span></b></div><div class="bar"><div style="width:' + pct + '%"></div></div><span class="mu">' +
         esc([pf.monthText ? '이번 달 ' + pf.monthText : '', pf.remainingText, pf.mileageMonthText ? '적립 예상 ' + pf.mileageMonthText : '', pf.ifTargetMetText ? '목표 채우면 +' + pf.ifTargetMetText : ''].filter(Boolean).join(' · ')) + '</span></div>';
     }
     if (b.newLeads && b.newLeads.length) h += '<div class="cd">' + cardLabel('새 문의 ' + b.newLeads.length) + b.newLeads.map((l) => '<span>' + esc(l.client) + ' · ' + esc(l.source) + ' · ' + esc(l.memo) + '</span>').join('') + '</div>';
@@ -1397,7 +1402,7 @@ const GPT_URL = "";
     (b.alerts || []).forEach((a) => { tags[a.client] = a.tag; });
     // 오늘 처음 열면(고른 적 없음) 홈의 예정·추천 곳을 꼭 갈 곳에 미리 넣어 둔다(이슈 #262). 빼거나 더하면 그때부터 고른 것을 기억
     const saved = lsGet(mustKey(), null);
-    S.must = saved !== null ? saved : S.must && S.must.length ? S.must : (b.route || []).filter((r) => r.client && r.known !== false).map((r) => r.client).slice(0, 15);
+    S.must = saved !== null ? saved : S.must && S.must.length ? S.must : (b.route || []).filter((r) => r.client && r.known !== false && !r.done).map((r) => r.client).slice(0, 15);
     S.home = b.homeStart || null; // 기본 출발지(본사)
     // 고르기 목록: 자주 가는 곳(최근 30일 방문 횟수)이 먼저, 그다음 오늘 일정·챙길 곳
     const pool = [];
@@ -1424,7 +1429,7 @@ const GPT_URL = "";
       '<div class="sugg" id="mStartSug" hidden></div><span class="mu" id="mStartAddr"></span></div>' +
       '<label class="tgl" id="mBackWrap"><input type="checkbox" id="mBack"' + (lsGet('alphaBack', true) ? ' checked' : '') + '>출발지로 돌아오기</label>' +
       '<button class="bt red wide" id="mGo">' + IC.nav + '이 곳들로 동선 짜기</button></div><div id="mOut"></div>';
-    h += '<div class="cd">' + cardLabel(b.routeTitle && b.routeTitle !== '오늘 동선' ? b.routeTitle : '오늘 등록된 일정') + (b.route.length ? '<div class="list">' + b.route.map((r) => briefRow(r.client, (r.time ? '<b class="mono">' + esc(r.time) + '</b> ' : '<span class="tg">' + (r.kind === '추천' ? '추천' : '시간 미정') + '</span> ') + esc(r.client) + '<br><span class="mu">' + esc(r.why) + '</span>', tagHtml(tags[r.client]), ' stop')).join('') + '</div>' : '<span class="mu">오늘 등록된 방문이 없습니다.</span>') +
+    h += '<div class="cd">' + cardLabel(b.routeTitle && b.routeTitle !== '오늘 동선' ? b.routeTitle : '오늘 등록된 일정') + (b.route.length ? '<div class="list">' + b.route.map((r) => briefRow(r.client, (r.time ? '<b class="mono">' + esc(r.time) + '</b> ' : '<span class="tg">' + (r.kind === '추천' ? '추천' : '시간 미정') + '</span> ') + esc(r.client) + '<br><span class="mu">' + esc(r.why) + '</span>', r.done ? '<span class="tg">기록함</span>' : tagHtml(tags[r.client]), ' stop')).join('') + '</div>' : '<span class="mu">오늘 등록된 방문이 없습니다.</span>') +
       '<span class="mu">' + esc(b.routeNote || '') + '</span></div>';
     h += '<div class="cd">' + cardLabel('급한 일정 넣기') + '<input id="qClient" placeholder="거래처 이름"><div class="btns2"><input id="qTime" type="time" value="14:00"><button class="bt" id="qAdd">넣기</button></div><span class="mu" id="qOut"></span></div>';
     h += '<button class="bt bo wide" data-go="area">' + IC.pin + '지역 방문 리스트</button>';
@@ -1548,6 +1553,9 @@ const GPT_URL = "";
         const r = await runOp('schedule_create', { date: 'today', time: time, client: client });
         if (r.needChoice) { $('#qClient').value = client; $('#qOut').textContent = '어느 거래처인지 골라 다시 넣어 주세요: ' + r.candidates.join(', '); return; }
         toast(r.message + (r.note ? ' ' + r.note : ''));
+        // 넣은 곳을 '오늘 꼭 갈 곳'에도 넣는다: 일정만 늘고 동선 짜기 목록에는 없던 것(직접 다시 골라야 했음)
+        const nm = r.saved && r.item && r.item.clientName;
+        if (nm && S.must.indexOf(nm) < 0 && S.must.length < 15) { S.must.push(nm); lsSet(mustKey(), S.must); }
         if (S.tab === 'route') renderRoute();
       } catch (e) { $('#qClient').value = client; $('#qOut').textContent = '일정을 넣지 못했습니다. 다시 눌러 주세요. ' + e.message.replace(/^[A-Z_]+: /, ''); }
     };
@@ -1981,7 +1989,7 @@ const GPT_URL = "";
           cs.map((x, i) => '<label class="sbi"><input type="checkbox" data-sbi="' + i + '"' + (i === 0 ? ' checked' : '') + '> ' + esc(x.label) + '</label>' +
             '<span class="sbn">수량 <input type="number" min="1" class="nin" data-sbq="' + i + '" value="' + Math.max(1, Math.round(x.qty)) + '"> 개 · 주기 <input type="number" min="7" max="365" class="nin" data-sbd="' + i + '" value="' + x.gapDays + '"> 일</span>').join('') +
           '<span class="sbn">첫 배송일 <input type="date" id="sbStart"></span><button class="bt wide" id="sbSave">저장</button></div>' +
-          '<button class="lnk" id="sbOf">제안 안내문 만들기</button></div>' + kt('sbOf', c.subOfferText || '');
+          '<span class="mu" id="sbSep"> · </span><button class="lnk" id="sbOf">제안 안내문 만들기</button></div>' + kt('sbOf', c.subOfferText || '');
       }
       h += '</div>';
     }
@@ -2031,7 +2039,7 @@ const GPT_URL = "";
       $('#' + id).onclick = () => { $('#' + id + 'b').hidden = !$('#' + id + 'b').hidden; };
       $('#' + id + 'c').onclick = () => { if (navigator.clipboard) navigator.clipboard.writeText(id === 'sbKt' ? c.subShipText : c.subOfferText); toast('안내문을 복사했습니다. 카톡에 붙여 넣으세요.'); };
     });
-    if ($('#sbNew')) $('#sbNew').onclick = () => { $('#sbForm').hidden = !$('#sbForm').hidden; };
+    if ($('#sbNew')) $('#sbNew').onclick = () => { $('#sbForm').hidden = !$('#sbForm').hidden; if ($('#sbSep')) $('#sbSep').hidden = !$('#sbForm').hidden; }; // 펼친 입력칸 아래에 ' · '가 떠 있지 않게
     if ($('#sbSave')) {
       $('#sbSave').onclick = async () => {
         const items = c.subCandidates.map((x, i) => ({ on: $('[data-sbi="' + i + '"]').checked, product: x.product, spec: x.spec, qty: Number($('[data-sbq="' + i + '"]').value), cycleDays: Number($('[data-sbd="' + i + '"]').value) })).filter((x) => x.on);
@@ -3108,6 +3116,7 @@ const GPT_URL = "";
     c.disabled = true;
     c.textContent = '기록하는 중';
     try {
+      // 방문 없는 연락 기록: 머리말은 CONTACT_ONLY_JOURNAL_PREFIXES(FeatWrite.js)와 같아야 '기록함'으로 치지 않는다
       await runOp('journal_create', { client: client, content: '알파 제안: 카톡 안내문 보냄(카톡 주문·택배 권유).' });
       c.textContent = '연락함 오늘';
     } catch (e) {
@@ -3236,10 +3245,10 @@ const GPT_URL = "";
       const r = await runOp('reps_reload', {});
       if (r && !r.__error) toast(r.note || '사원 정보를 다시 읽었습니다.');
     };
-    loadPerf();
+    loadPerf(S.arg === 'perf');
   }
   /* 내 실적 카드(이슈 #77): 숫자는 sales(daily)·mileage(months) 값 그대로. 누르면 제품군별 늘고 준 것 */
-  async function loadPerf() {
+  async function loadPerf(openFirst) {
     const my = paintSeq;
     // 마일리지는 매출 카드를 먼저 그린 뒤 채운다. 인센티브 규칙이 없다는 답(자료 없음)을 한 번 받으면 이 접속 동안 다시 묻지 않는다(이슈 #280: '규칙 없음'에 4초 대기)
     const mp = S.noMileage ? Promise.resolve(null) : safe('mileage', { months: 'Y' });
@@ -3247,6 +3256,7 @@ const GPT_URL = "";
     const box = $('#perf');
     if (my !== paintSeq || !box || s.__error || !s.amountText) return; // 매출 자료가 없는 사람(판매하지 않는 관리자 등)은 카드 없음
     box.innerHTML = perfHtml(s, null);
+    if (openFirst && box.querySelector('details')) box.querySelector('details').open = true; // 홈 '이번 달 목표'에서 왔으면 펼쳐 둔다
     const m = await mp;
     if (m && m.__error && /인센티브 규칙/.test(String(m.__error))) S.noMileage = true;
     if (!m || m.__error || my !== paintSeq || !$('#perf')) return;
