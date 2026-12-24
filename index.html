@@ -363,7 +363,7 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .mb.nd i{display:none}
 .mb.nd::before{content:'—';color:var(--mut);font-size:12px}
 .mb b{position:absolute;left:-2px;right:-2px;height:2px;background:var(--brand-lb)}
-.mb span{position:absolute;bottom:-18px;left:0;right:0;text-align:center;font-size:11px;color:var(--mut)}
+.mb span{position:absolute;bottom:-18px;left:-4px;right:-4px;text-align:center;font-size:11px;color:var(--mut);white-space:nowrap;letter-spacing:-.3px}
 #viewing{font-size:12px;color:var(--mut)}
 
 /* 특판 순위(이슈 #35): 달 고르기는 작게 */
@@ -603,7 +603,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '85ca73e'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '893f4b7'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -1280,7 +1280,7 @@ const GPT_URL = "";
         (m.prevYear !== null && !m.noData ? '<b style="bottom:' + Math.round((m.prevYear / max) * 100) + '%"></b>' : '') + '<span>' + esc(m.label) + '</span></div>';
     };
     let h = '<b class="hd">' + esc(d.rep) + ' 실적</b>' + (row.flag ? '<span class="flag">' + esc(row.flag) + '</span>' : '') +
-      '<div class="cd">' + cardLabel('월별 매출(최근 12개월' + (r.prevYear ? ', 빨간 선은 전년 같은 달' : '') + ')') + '<div class="mbars">' + d.months.map(bar).join('') + '</div>' +
+      '<div class="cd">' + cardLabel('월별 매출(최근 12개월' + (r.prevYear ? ', 가로선은 전년 같은 달' : '') + ')') + '<div class="mbars">' + d.months.map(bar).join('') + '</div>' +
       (d.months.some((m) => m.noData) ? '<span class="mu">— 는 매출 자료가 없는 달</span>' : '') +
       '<span class="mu">' + esc(r.baseLabel + ' ' + (row.monthText || '') + ' · 전월 ' + pctText(row.momPct) + ' · 전년 동월 ' + pctText(row.yoyPct)) + '</span></div>';
     h += '<div class="cd">' + cardLabel('매출이 크게 줄어든 거래처') + (d.drops.length ? '<div class="list">' + d.drops.map((x) => briefRow(x.client, esc(x.client) + '<br><span class="mu">' + esc(x.diffText + (x.pct === null ? '' : ' (' + pctText(x.pct) + ')')) + '</span>')).join('') + '</div>' : '') +
@@ -2480,15 +2480,20 @@ const GPT_URL = "";
         $$('[data-go]', out).forEach((b) => { b.onclick = () => go(b.dataset.go, b.dataset.arg); });
       };
       const send = async () => {
-        paint('저장됨(보내는 중)', client);
+        paint('저장됨(보내는 중)', body.client);
         try {
           const r = await runOp('journal_create', body);
-          if (r.needChoice) { out.innerHTML = '<div class="cd"><span class="mu">' + esc('어느 거래처인지 골라 다시 저장해 주세요: ' + r.candidates.join(', ')) + '</span></div>'; return; }
-          if (body.nextDate) await runOp('schedule_create', { date: body.nextDate, client: client, title: body.nextAction || '후속 연락' });
+          // 거래처 이름이 여럿에 맞으면(이슈 #298) 후보를 눌러 바로 다시 저장한다. 적은 내용·다음 할 일은 그대로 둔다
+          if (r.needChoice) {
+            out.innerHTML = '<div class="cd"><span class="mu">어느 거래처인가요? 누르면 적은 내용 그대로 저장합니다.</span><div class="btns">' + r.candidates.map((n) => '<button class="chip" data-jc="' + esc(n) + '">' + esc(n) + '</button>').join('') + '</div></div>';
+            $$('[data-jc]', out).forEach((b) => { b.onclick = () => { body.client = b.dataset.jc; if ($('#rClient')) $('#rClient').value = body.client; send(); }; });
+            return;
+          }
+          if (body.nextDate) await runOp('schedule_create', { date: body.nextDate, client: body.client, title: body.nextAction || '후속 연락' });
           paint('등록됨', r.journal.client);
         } catch (e) {
           if (!out.isConnected) { toast('방문 기록을 보내지 못했습니다. 방문 기록 화면에서 다시 저장해 주세요.'); return; }
-          paint('보내지 못함', client, '<span class="mu">' + esc(e.message.replace(/^[A-Z_]+: /, '')) + '</span><button class="bt" id="dRetry">다시 보내기</button>');
+          paint('보내지 못함', body.client, '<span class="mu">' + esc(e.message.replace(/^[A-Z_]+: /, '')) + '</span><button class="bt" id="dRetry">다시 보내기</button>');
           $('#dRetry').onclick = send;
         }
       };
@@ -2701,7 +2706,7 @@ const GPT_URL = "";
     // 매출장에 계정 열이 없어 출고를 못 만들면 '출고 자료 없음 · 마지막 출고 반영일'(빈 목록을 '모두 확인됨'으로 믿지 않게)
     if (d.outboundNote) h += '<p class="sm redt">' + esc(d.outboundNote + ' — 매출장에 계정 열이 있어야 출고를 봅니다') + '</p>';
     if (d.copyText) h += '<button class="bt wide" id="scCopy">물류팀에 보낼 글 복사</button><details class="rcl"><summary class="mu sm">복사할 글 보기</summary><div class="kb">' + esc(d.copyText).replace(/\n/g, '<br>') + '</div></details>';
-    h += '<div class="cd">' + (d.items.length ? '<div class="list">' + d.items.map((it, i) => one(it, i, can)).join('') + '</div>' : '<span class="mu">출고 뒤 송장이 모두 확인됐습니다.</span>') + '</div>';
+    h += '<div class="cd">' + (d.items.length ? '<div class="list">' + d.items.map((it, i) => one(it, i, can)).join('') + '</div>' : '<span class="mu">' + (d.outboundNote ? '출고 자료가 들어오면 여기에 확인할 곳이 나옵니다.' : '출고 뒤 송장이 모두 확인됐습니다.') + '</span>') + '</div>'; // 자료 없음과 '모두 확인됨'을 함께 말하지 않게(이슈 #298)
     if (d.unsent && d.unsent.length) h += '<details class="cd rcl"><summary class="mu sm">미발송(발송 예정일 전) ' + d.unsent.length + '곳</summary><div class="list">' + d.unsent.map((it, i) => one(it, 'u' + i, can)).join('') + '</div></details>';
     if (d.done && d.done.length) h += '<details class="rcl"><summary class="mu sm">최근 답 ' + d.done.length + '줄</summary>' + d.done.map(ansLine).join('<br>') + '</details>';
     h += '<p class="mu sm">' + esc(d.rule) + '.</p>';
@@ -3155,7 +3160,7 @@ const GPT_URL = "";
     h += '<div id="perf"></div>';
     h += '<div class="cd"><div class="list">' +
       row('data-go="record"', IC.pen, '방문 기록', '적거나 말하거나 카톡 캡처로 정리해서 저장') +
-      row('data-go="order"', IC.box, '주문 요청', '고르면 바로 지금 재고(추정)·입고 예정') +
+      row('data-go="order"', IC.box, '주문 요청', offOp('order_create') ? '준비 중 — 지금은 사무실에 직접 요청' : '고르면 바로 지금 재고(추정)·입고 예정') + // 준비 중인데 되는 것처럼 읽히지 않게(이슈 #298)
       row('data-go="ship"', IC.truck, '배송·송장 조회', '거래처 이름이나 송장번호로') +
       row('data-go="area"', IC.pin, '지역 방문 리스트', '갈 지역의 우선순위 거래처') +
       row('data-go="collect"', IC.grid, '미수 회수 계획', '거래처마다 약속 입금·출고정지 의견') +
