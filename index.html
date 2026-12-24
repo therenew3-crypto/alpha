@@ -605,7 +605,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '24c56b4'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = 'fc6c1bb'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -1382,6 +1382,7 @@ const GPT_URL = "";
   // 약속 표시(이슈 #206): 약속 시각, 늦으면 빨강(경고 전용), 일찍 도착하면 여유 분, 못 넣은 곳
   function fxHtml(x) {
     if (x.notPlaced) return '<span class="tg">오늘 동선에 넣지 못함</span>';
+    if (x.passed) return '<span class="tg">약속 ' + esc(x.passed) + ' 지남</span>'; // 이슈 #298 4번: 이미 지난 약속은 순서에서 뺌
     return '<span class="tg">약속 ' + esc(x.fixed) + '</span>' + (x.late ? ' <b class="redt">' + x.late + '분 늦음</b>' : x.wait ? ' <span class="mu sm">' + x.wait + '분 여유</span>' : '');
   }
   async function renderRoute() {
@@ -1776,7 +1777,7 @@ const GPT_URL = "";
     r.stops.forEach((x) => {
       const si = r.stops.indexOf(x);
       o += '<div class="st' + (x.notToday ? ' far' : '') + '"><span class="dot">' + x.order + '</span><div class="body">' + (x.arrive ? '<span class="t" data-at="' + si + '">' + esc(x.arrive) + '</span>' : '') +
-        (x.fixed || x.notPlaced ? '<span class="fxs" data-fx="' + si + '">' + fxHtml(x) + '</span>' : '') +
+        (x.fixed || x.notPlaced || x.passed ? '<span class="fxs" data-fx="' + si + '">' + fxHtml(x) + '</span>' : '') +
         (x.notToday ? '<span class="tg rd">오늘 동선에 추천 안함</span>' : '') + '<b>' + esc(x.client) + '</b>' +
         '<span class="mu">' + esc(x.noAddress ? '주소 없음 · 주소 찾기' : x.unlocated ? '주소로 위치를 찾지 못해 순서에서 뺐습니다' : (x.address || x.region || '')) + '</span>' +
         (x.legMin !== null && x.legMin !== undefined ? '<span class="leg">앞 지점에서 ' + esc(km(x.legKm)) + ' · ' + esc(x.legMin) + '분</span>' : '') +
