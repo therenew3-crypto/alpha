@@ -239,6 +239,7 @@ body.mustOn #nav{display:none}
 .tl .acts{display:flex;gap:6px;margin-top:4px}
 .tl .st.far .dot{background:var(--red);color:#fff}
 .tl .body .tg{align-self:flex-start}
+.tl .stn{align-self:flex-start;text-align:left;color:var(--ink);font-size:16px;font-weight:800;text-decoration:underline;text-underline-offset:3px;min-height:36px;margin-block:0;padding-block:6px}
 .warnbox{background:var(--redbg);display:flex;flex-direction:column;gap:6px}
 .way{display:flex;flex-direction:column;gap:10px}
 .way .it{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}
@@ -271,7 +272,7 @@ body.mustOn #nav{display:none}
 .poid{padding:12px;border-radius:var(--r-sm);background:var(--card);display:flex;flex-direction:column;gap:8px;font-size:14.5px}
 .poid .kv{display:grid;grid-template-columns:72px 1fr;gap:8px}.poid a{color:var(--acc)}
 .poid .bt{align-self:flex-start}
-.tl .st.gone{opacity:.45}.tl .st.gone b{text-decoration:line-through}
+.tl .st.gone{opacity:.45}.tl .st.gone b,.tl .st.gone .stn{text-decoration:line-through}
 @media (prefers-reduced-motion:reduce){.parkbox .chev{transition:none}}
 .warnbox .acts{display:flex;flex-wrap:wrap;gap:6px}
 .farbox{display:flex;flex-direction:column;gap:6px}.farbox .acts{display:flex;flex-wrap:wrap;gap:6px}
@@ -560,6 +561,13 @@ details.cd>summary{list-style:none;cursor:pointer}
 .mycl>summary{display:flex;align-items:center;min-height:44px}
 .ld>summary{list-style:none;cursor:pointer}.ld>summary::-webkit-details-marker{display:none}.ld[open]>summary .chev2{transform:rotate(90deg)}
 .ld>.mu{display:block;padding-top:6px}
+/* 동선(첫 사용 점검): 고르는 칸은 결과가 나오면 접는다. 곳마다 '거래처 화면' 하나 + 작은 '…' */
+.rset>summary{cursor:pointer;padding:8px 2px;display:list-item;font-weight:700}
+.rset[open]>summary{margin-bottom:8px}
+.stm>summary{list-style:none;cursor:pointer;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:10px;font-weight:800}
+.stm>summary::-webkit-details-marker{display:none}
+.stm[open]{flex:1 1 100%}
+.stm[open]>summary{margin-bottom:6px}
 /* 본부장 점검 12-24: 팀 현황 맨 위 매출 기준일 한 줄, 사원 상세 맨 위 이번 달 한 줄 */
 #bdAsOf{display:block;margin:-2px 2px 8px}
 .bdnow{display:block;margin:2px 0 10px;font-size:15px}
@@ -612,7 +620,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '702ee09'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = 'a3b3400'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -769,7 +777,79 @@ const GPT_URL = "";
   /* PIN을 바꾸면 서버가 준 새 토큰으로 이 기기 로그인을 이어 간다(다른 기기는 풀림) */
   function keepToken(t) { if (t) { S.token = t; store('alphaToken', t); } }
 
-  /* eslint no-unused-vars: ["error", { "varsIgnorePattern": "^(SUB|SCREENS|dropCopies|navTabFor)$" }] -- 화면 앞뒤 코드(검증판 app.js, 웹앱 host.js)와 같은 블록에 합쳐져 거기서 쓴다 */
+  /**
+ * 이름 맞추기(서버와 휴대폰 화면이 함께 쓰는 순수 함수). 시트·설정을 읽지 않는다.
+ * 휴대폰 화면 앱(deploy/apps-script/App.html·deploy/web)에도 이 파일이 그대로 들어간다(tools/build-gas.js appHtml):
+ * 방문 기록 확인 카드가 보여 주는 거래처와 서버가 저장하는 거래처가 같은 규칙으로 정해지게(PR #336 리뷰).
+ * 그래서 이 파일에는 다른 파일의 함수·상수를 쓰지 않는다.
+ */
+
+// 다듬은 이름 기억(이슈 #274): 같은 이름을 한 요청에서 수만 번 다듬는다(제품 9천여 개 × 특판·실사 맞추기). 순수 함수라 결과를 기억해 둔다.
+// var + 처음 쓸 때 만들기: 다른 파일이 읽히는 순서와 상관없이 쓸 수 있게
+var NORM_MEMO_;
+function normalizeName_(s) {
+  const raw = String(s === null || s === undefined ? '' : s);
+  const m = NORM_MEMO_ || (NORM_MEMO_ = new Map());
+  let v = m.get(raw);
+  if (v !== undefined) return v;
+  v = raw
+    .toLowerCase()
+    .replace(/주식회사|\(주\)|㈜|\(유\)|유한회사/g, '')
+    .replace(/[\s()[\]{}\-_.,·/]/g, '');
+  if (m.size > 200000) m.clear(); // 한 실행 안에서 너무 커지지 않게
+  m.set(raw, v);
+  return v;
+}
+
+/**
+ * 검색 점수. 0이면 불일치.
+ * 완전일치 100, 앞부분 일치 80, 포함 60, 단어별 모두 포함 40.
+ */
+function matchScore_(query, target) {
+  const q = normalizeName_(query);
+  const t = normalizeName_(target);
+  if (!q || !t) return 0;
+  if (q === t) return 100;
+  if (t.indexOf(q) === 0) return 80;
+  if (t.indexOf(q) > 0) return 60;
+  const words = String(query).toLowerCase().split(/\s+/).map(normalizeName_).filter(Boolean);
+  if (words.length > 1 && words.every((w) => t.indexOf(w) >= 0)) return 40;
+  return 0;
+}
+
+/** 목록에서 검색어와 맞는 항목을 점수순으로. */
+function search_(rows, query, fields, limit) {
+  const scored = [];
+  rows.forEach((r) => {
+    let best = 0;
+    fields.forEach((f) => {
+      best = Math.max(best, matchScore_(query, typeof f === 'function' ? f(r) : r[f]));
+    });
+    if (best > 0) scored.push({ r: r, s: best });
+  });
+  scored.sort((a, b) => b.s - a.s);
+  return scored.slice(0, limit || (typeof CONFIG !== 'undefined' ? CONFIG.SEARCH_LIMIT : 10)).map((x) => x.r);
+}
+
+/**
+ * 거래처 이름 하나 고르기 — Q.resolveClient와 휴대폰 방문 기록 확인 카드가 같은 규칙을 쓴다.
+ * rows: 거래처 목록(객체), nameOf: 이름 꺼내기(기본 r.name).
+ * 다듬은 이름이 그대로 같으면 그곳, 맞는 곳이 한 곳이면 그곳, 점수가 가장 높은 곳이 한 곳뿐이면 묻지 않고 그곳
+ * ('새봄' → 앞부분이 맞는 새봄치과병원이 가운데가 맞는 더새봄치과보다 먼저). 점수가 같은 곳이 여럿이면 후보(최대 5곳)를 준다.
+ */
+function pickClient_(query, rows, nameOf) {
+  const name = nameOf || ((r) => r.name);
+  const nq = normalizeName_(query);
+  if (!nq) return { match: null, candidates: [] };
+  const found = search_(rows, query, [name], 5);
+  if (!found.length) return { match: null, candidates: [] };
+  const exact = found.find((f) => normalizeName_(name(f)) === nq);
+  if (exact || found.length === 1) return { match: exact || found[0], candidates: [] };
+  if (matchScore_(query, name(found[0])) > matchScore_(query, name(found[1]))) return { match: found[0], candidates: [] };
+  return { match: null, candidates: found.map(name) };
+}
+
+/* eslint no-unused-vars: ["error", { "varsIgnorePattern": "^(SUB|SCREENS|dropCopies|navTabFor)$" }] -- 화면 앞뒤 코드(검증판 app.js, 웹앱 host.js)와 같은 블록에 합쳐져 거기서 쓴다 */
   /* 바깥(host)에서 받는 것: $ $$ esc S toast setTab runOp isMgr askAlpha(text) aiOn() moreAdmin() keepToken(token) fmtDate_ now_ parseDate_ */
   /* ==========================================================================
      기획서·디자인('영업사원 하루 화면') 그대로의 화면: 오늘 · 동선 · 방문 브리핑 · 기록 · 제안 · 거래처 정리 · 더보기
@@ -1035,7 +1115,7 @@ const GPT_URL = "";
       (b.route.length ? '<div class="rts">' + b.route.slice(0, 4).map((r) => '<span class="rt"><span><b>' + (r.time ? esc(r.time) + ' ' : '') + esc(shortName(r.client)) + '</b>' + (r.done ? ' <i class="rk">기록함</i>' : r.kind === '예정' && picks ? ' <i class="rk">예정</i>' : '') + '</span>' +
         '<span class="mu2">' + esc(r.why || '') + '</span></span>').join('') + '</div>'
         : '<span class="mu2">등록된 방문 없음 — 꼭 갈 곳을 고르면 순서를 짜 드립니다</span>') +
-      '<button class="bt red" data-go="route">' + IC.nav + '동선 짜기</button>' +
+      '<button class="bt red" data-go="route" data-arg="run">' + IC.nav + '동선 짜기</button>' +
       (picks && b.routeBasis ? '<button class="lnk rb" id="rBasis" aria-expanded="false">' + esc(b.routeBasis) + ' ›</button><div class="rhelp" id="rHelp" hidden>' +
         (b.routeAnchor ? '<span>오늘 기준: ' + esc(b.routeAnchor.by + ' · ' + b.routeAnchor.label) + '</span>' : '') + (b.routeHelp || []).map((x) => '<span>' + esc(x) + '</span>').join('') + '</div>' : '') + '</div>';
     if (b.alerts && b.alerts.length) {
@@ -1462,7 +1542,14 @@ const GPT_URL = "";
     (b.frequentClients || []).forEach((f) => { if (pool.indexOf(f.client) < 0) { pool.push(f.client); why[f.client] = f.count + '회'; } });
     b.route.concat(b.alerts || []).forEach((r) => { if (r.client && r.known !== false && pool.indexOf(r.client) < 0) pool.push(r.client); }); // 거래처로 맞춘 것만(이슈 #162)
     const recent = b.recentRoutes || [];
-    let h = '<b class="hd">오늘 동선</b>';
+    // 홈 '동선 짜기'(go('route', 'run'))로 열면 바로 오늘 동선을 계산한다(첫 사용 점검). 다시 그릴 때 또 계산하지 않게 한 번만 쓴다
+    const autoRun = S.arg === 'run';
+    S.arg = '';
+    // 화면 순서(첫 사용 점검): 결과 → 오늘 등록된 일정 → (접는 칸) 최근 다닌 동선·꼭 갈 곳·출발. 결과가 나오면 접는 칸을 닫는다
+    let h = '<b class="hd">오늘 동선</b><div id="mOut"></div>';
+    h += '<div class="cd">' + cardLabel(b.routeTitle && b.routeTitle !== '오늘 동선' ? b.routeTitle : '오늘 등록된 일정') + (b.route.length ? '<div class="list">' + b.route.map((r) => briefRow(r.client, (r.time ? '<b class="mono">' + esc(r.time) + '</b> ' : '<span class="tg">' + (r.kind === '추천' ? '추천' : '시간 미정') + '</span> ') + esc(r.client) + '<br><span class="mu">' + esc(r.why) + '</span>', r.done ? '<span class="tg">기록함</span>' : tagHtml(tags[r.client]), ' stop')).join('') + '</div>' : '<span class="mu">오늘 등록된 방문이 없습니다.</span>') +
+      '<span class="mu">' + esc(b.routeNote || '') + '</span></div>';
+    h += '<details class="rset" id="mSet" open><summary class="mu" id="mSetSum">꼭 갈 곳·출발지 고르기</summary>';
     // 최근 다닌 동선(방문 기록 순서): 누르면 그 곳들이 꼭 갈 곳에 순서대로 들어간다(계산은 동선 짜기를 눌러서)
     if (recent.length) {
       h += '<div class="cd">' + cardLabel('최근 다닌 동선') + '<div class="list">' + recent.map((r, i) => '<div class="row lk rr"><button class="rrb" data-rr="' + i + '"><b class="mono">' + esc(r.label) + '</b><br><span>' +
@@ -1480,13 +1567,12 @@ const GPT_URL = "";
       '<div id="mStartWrap" hidden><div class="btns2"><input id="mStart" placeholder="출발지: 거래처·지사 이름이나 주소" autocomplete="off" value=""><button class="bt bo" id="mStartFind" style="flex:0 0 auto">' + IC.search + '주소 검색</button></div>' +
       '<div class="sugg" id="mStartSug" hidden></div><span class="mu" id="mStartAddr"></span></div>' +
       '<label class="tgl" id="mBackWrap"><input type="checkbox" id="mBack"' + (lsGet('alphaBack', true) ? ' checked' : '') + '>출발지로 돌아오기</label>' +
-      '<button class="bt red wide" id="mGo">' + IC.nav + '이 곳들로 동선 짜기</button></div><div id="mOut"></div>';
-    h += '<div class="cd">' + cardLabel(b.routeTitle && b.routeTitle !== '오늘 동선' ? b.routeTitle : '오늘 등록된 일정') + (b.route.length ? '<div class="list">' + b.route.map((r) => briefRow(r.client, (r.time ? '<b class="mono">' + esc(r.time) + '</b> ' : '<span class="tg">' + (r.kind === '추천' ? '추천' : '시간 미정') + '</span> ') + esc(r.client) + '<br><span class="mu">' + esc(r.why) + '</span>', r.done ? '<span class="tg">기록함</span>' : tagHtml(tags[r.client]), ' stop')).join('') + '</div>' : '<span class="mu">오늘 등록된 방문이 없습니다.</span>') +
-      '<span class="mu">' + esc(b.routeNote || '') + '</span></div>';
+      '<button class="bt red wide" id="mGo">' + IC.nav + '이 곳들로 동선 짜기</button></div></details>';
     h += '<div class="cd">' + cardLabel('급한 일정 넣기') + '<input id="qClient" placeholder="거래처 이름"><div class="btns2"><input id="qTime" type="time" value="14:00"><button class="bt bo" id="qAdd">넣기</button></div><span class="mu" id="qOut"></span></div>';
     h += '<button class="bt bo wide" data-go="area">' + IC.pin + '지역 방문 리스트</button>';
     screenShell(h);
     const paint = () => {
+      $('#mSetSum').textContent = S.must.length ? '꼭 갈 곳 ' + S.must.length + '곳·출발지 바꾸기' : '꼭 갈 곳·출발지 고르기';
       $('#mPicked').innerHTML = S.must.length ? S.must.map((c, i) => '<button class="chip on" data-i="' + i + '" aria-label="' + esc(c) + ' 빼기">' + esc(shortName(c)) + '<span class="x">×</span></button>').join('') : '<span class="mu">아직 고른 곳이 없습니다.</span>';
       $$('#mPicked [data-i]').forEach((x) => { x.onclick = () => { S.must.splice(+x.dataset.i, 1); lsSet(mustKey(), S.must); paint(); routeStale(); }; });
       $$('#mPool [data-c]').forEach((x) => { x.hidden = S.must.indexOf(x.dataset.c) >= 0; });
@@ -1595,6 +1681,7 @@ const GPT_URL = "";
     });
     $('#mBack').onchange = () => routeStale();
     mode();
+    if (autoRun && S.must.length) planRoute();
     $('#qAdd').onclick = async () => {
       const client = $('#qClient').value.trim();
       if (!client) return;
@@ -1608,7 +1695,7 @@ const GPT_URL = "";
         // 넣은 곳을 '오늘 꼭 갈 곳'에도 넣는다: 일정만 늘고 동선 짜기 목록에는 없던 것(직접 다시 골라야 했음)
         const nm = r.saved && r.item && r.item.clientName;
         if (nm && S.must.indexOf(nm) < 0 && S.must.length < 15) { S.must.push(nm); lsSet(mustKey(), S.must); }
-        if (S.tab === 'route') renderRoute();
+        if (S.tab === 'route') { S.arg = $('#mOut .tl') ? 'run' : ''; renderRoute(); } // 결과가 있던 화면이면 다시 그린 뒤에도 결과를 보인다
       } catch (e) { $('#qClient').value = client; $('#qOut').textContent = '일정을 넣지 못했습니다. 다시 눌러 주세요. ' + e.message.replace(/^[A-Z_]+: /, ''); }
     };
   }
@@ -1622,6 +1709,7 @@ const GPT_URL = "";
   function routeStale() {
     const out = $('#mOut');
     if (!out || !$('.tl', out)) return;
+    if ($('#mSet')) $('#mSet').open = true; // 다시 짜기 버튼이 접힌 칸 안에 있으므로 연다
     $('#mGo').innerHTML = IC.nav + '바뀐 목록으로 다시 짜기';
     out.classList.add('old');
     if (!$('#mStale')) out.insertAdjacentHTML('afterbegin', '<span class="mu sm" id="mStale" role="status">바꾸기 전 결과</span>');
@@ -1840,15 +1928,18 @@ const GPT_URL = "";
       const si = r.stops.indexOf(x);
       o += '<div class="st' + (x.notToday ? ' far' : '') + '"><span class="dot">' + x.order + '</span><div class="body">' + (x.arrive ? '<span class="t" data-at="' + si + '">' + esc(x.arrive) + '</span>' : '') +
         (x.fixed || x.notPlaced || x.passed ? '<span class="fxs" data-fx="' + si + '">' + fxHtml(x) + '</span>' : '') +
-        (x.notToday ? '<span class="tg rd">오늘 동선에 추천 안함</span>' : '') + '<b>' + esc(x.client) + '</b>' +
+        (x.notToday ? '<span class="tg rd">오늘 동선에 추천 안함</span>' : '') + '<button class="lnk stn" data-go="visit" data-arg="' + esc(x.client) + '" aria-label="' + esc(x.client) + ' 거래처 화면">' + esc(x.client) + '</button>' +
         '<span class="mu">' + esc(x.noAddress ? '주소 없음' : x.unlocated ? '주소로 위치를 찾지 못해 순서에서 뺐습니다' : (x.address || x.region || '')) + '</span>' +
         (x.legMin !== null && x.legMin !== undefined ? '<span class="leg">앞 지점에서 ' + (km(x.legKm) ? esc(km(x.legKm)) + ' · ' : '') + esc(x.legMin) + '분</span>' : '') +
         (x.notToday ? '<span class="mu redt">' + esc(x.notTodayWhy) + '</span>' : '') +
         (x.pref ? '<span class="mu sm">원장 성향: ' + esc(x.pref) + '</span>' : '') + (x.contact ? '<span class="mu sm">연락: ' + esc(x.contact) + '</span>' : '') +
-        '<div class="acts">' + (x.arrive && r.fixedApplied ? '<button class="bt sm bo" data-more="' + si + '">10분 더 있음</button>' : '') + '<button class="bt sm bo" data-go="visit" data-arg="' + esc(x.client) + '">브리핑</button>' +
-        (x.unlocated || x.noAddress ? '<button class="bt sm bo" data-addr="' + esc(x.input || x.client) + '">' + IC.search + '주소 찾기</button>'
-          : '<a class="bt sm bo" target="_blank" rel="noopener" href="' + esc(x.mapUrl) + '">' + IC.nav + '길안내</a>' + (x.lat ? '<button class="bt sm bo" data-park="' + esc(x.client) + '" data-lat="' + x.lat + '" data-lon="' + x.lon + '">주차</button>' : '')) +
-        '<button class="bt sm ' + (x.notToday ? 'red' : 'del') + '" data-drop="' + esc(x.input || x.client) + '" data-name="' + esc(x.client) + '">빼기</button></div><div class="parkbox" hidden></div></div></div>';
+        // 곳마다 보이는 버튼은 '길안내' 하나(주소가 없거나 위치를 못 찾았으면 '주소 찾기'). 거래처 화면은 이름을 눌러서, 주차·10분 더 있음·빼기는 작은 '…' 안(PR #336 리뷰)
+        '<div class="acts">' + (x.unlocated || x.noAddress ? '<button class="bt sm bo" data-addr="' + esc(x.input || x.client) + '">' + IC.search + '주소 찾기</button>'
+          : '<a class="bt sm bo" target="_blank" rel="noopener" href="' + esc(x.mapUrl) + '">' + IC.nav + '길안내</a>') +
+        '<details class="stm"><summary aria-label="' + esc(x.client) + ' 다른 할 일">…</summary><div class="acts">' +
+        (x.lat && !(x.unlocated || x.noAddress) ? '<button class="bt sm bo" data-park="' + esc(x.client) + '" data-lat="' + x.lat + '" data-lon="' + x.lon + '">주차</button>' : '') +
+        (x.arrive && r.fixedApplied ? '<button class="bt sm bo" data-more="' + si + '">10분 더 있음</button>' : '') +
+        '<button class="bt sm ' + (x.notToday ? 'red' : 'del') + '" data-drop="' + esc(x.input || x.client) + '" data-name="' + esc(x.client) + '">빼기</button></div></details></div><div class="parkbox" hidden></div></div></div>';
     });
     if (r.back && r.returnAt) o += '<div class="st home"><span class="dot">' + IC.pin + '</span><div class="body"><span class="t" id="rRet">' + esc(r.returnAt) + '</span><b>' + esc(r.start) + ' 복귀</b>' + (r.returnKm ? '<span class="leg">' + esc(km(r.returnKm)) + '</span>' : '') + '</div></div>';
     o += '</div><span class="mu">' + esc(r.note || '') + '</span>';
@@ -1868,6 +1959,7 @@ const GPT_URL = "";
       o += '<div class="cd">' + cardLabel('카톡으로 챙길 곳') + r.kakaoInstead.map((g) => '<div class="row"><span>' + esc(g.client) + '<br><span class="mu sm">' + esc(g.why) + ' · 방문 싫어함</span></span><button class="lnk sm" data-go="visit" data-arg="' + esc(g.client) + '">안내문</button></div>').join('') + '</div>';
     }
     out.innerHTML = o;
+    if ($('#mSet')) $('#mSet').open = false; // 결과가 나오면 고르는 칸은 접는다(첫 사용 점검)
     if (out.getBoundingClientRect && out.getBoundingClientRect().top < 0) out.scrollIntoView({ block: 'start' }); // 결과 맨 위(출발·이동·총 소요)가 보이게
     $$('[data-go]', out).forEach((x) => { x.onclick = () => go(x.dataset.go, x.dataset.arg); });
     // 동선 빼기: 꼭 갈 곳에서 지우고 흐리게 표시(다시 짜기는 직접 누른다). quiet: 바로 다시 짜는 경우(안내·흐림 없이)
@@ -2326,7 +2418,7 @@ const GPT_URL = "";
       '<input type="file" id="rCapIn" accept="image/*" multiple hidden></div>';
     h += '<span class="mu itm" id="rInterim" aria-live="polite"></span><div id="rFix"></div><div id="rCapOut"></div>';
     // 보는 중에는 읽기 전용(이슈 #130): 정리·저장·캡처 버튼을 막는다. 따로 안내 줄을 두지 않고 버튼 글자로(이슈 #242)
-    h += '<button class="bt" id="rOrg"' + (viewing() ? ' disabled' : '') + '>' + (viewing() ? '저장은 본인 화면에서' : S.sample ? '알파가 정리' : '확인하고 저장') + '</button><div id="rOut"></div>';
+    h += '<button class="bt" id="rOrg"' + (viewing() ? ' disabled' : '') + '>' + (viewing() ? '저장은 본인 화면에서' : S.sample ? '알파가 정리' : '정리해 보기') + '</button><div id="rOut"></div>';
     screenShell(h);
     if (S.dict) {
       $('#rMic').onclick = () => {
@@ -2393,7 +2485,7 @@ const GPT_URL = "";
     h += r.drafts.map((d, i) => draftCard(d, i)).join('');
     if (!r.drafts.length) h += '<div class="cd"><span class="mu">내 보고가 없습니다.</span></div>';
     out.innerHTML = h;
-    // 한 화면에 강조는 하나(대표 12-15): 카드가 있는 동안 아래 '확인하고 저장'은 숨기고, 글 칸을 다시 누르면 보인다
+    // 한 화면에 강조는 하나(대표 12-15): 카드가 있는 동안 아래 '정리해 보기'는 숨기고, 글 칸을 다시 누르면 보인다
     if (r.drafts.some((d) => !d.duplicate) && $('#rOrg')) $('#rOrg').hidden = true;
     if ($('#capTeam')) $('#capTeam').onclick = () => captureRead(list, true, images);
     r.drafts.forEach((d, i) => wireDraft(out, d, i));
@@ -2531,24 +2623,46 @@ const GPT_URL = "";
     }
     draft = Object.assign({ content: '', nextAction: '', nextDate: '', tags: '', reason: '' }, draft && typeof draft === 'object' ? draft : {});
     if (!String(draft.content).trim()) draft.content = text;
+    // 어느 거래처로 저장되는지 먼저 보인다(첫 사용 점검): '새봄'처럼 일부만 적어도 맞는 곳을 그 이름으로 저장. 점수가 같은 곳이 여럿이면 저장할 때 고른다
+    // 고르는 규칙은 서버 Q.resolveClient와 같은 pickClient_(apps-script/src/NameMatch.js): 카드에 보인 거래처 = 서버가 저장할 거래처(PR #336 리뷰)
+    const names = clGet('client_names');
+    let found = [];
+    if (names) {
+      const ni = names.cols.indexOf('name');
+      const ri = names.cols.indexOf('rep');
+      found = names.rows.map((r) => ({ name: r[ni], rep: r[ri] }));
+    } else {
+      try { found = await routeClients(client); } catch { found = []; }
+    }
+    if (!out.isConnected) return;
+    const pick = pickClient_(client, found);
+    const matched = pick.match ? pick.match.name : '';
+    const saveAs = matched || client;
+    // 다른 사람이 담당하는 거래처에 맞으면 '(담당 ○○)'를 붙여 잘못 고른 것을 알아보게 한다
+    const me = String((S.rep && S.rep.name) || '').replace(/\s+/g, '');
+    const owner = pick.match && pick.match.rep ? String(pick.match.rep) : '';
+    const ownerNote = owner && owner.replace(/\s+/g, '') !== me ? ' <span class="mu sm">(담당 ' + esc(owner) + ')</span>' : '';
+    // 한 화면에 강조는 하나(대표 12-15): 확인 카드가 있는 동안 위 '정리해 보기'는 숨긴다(카톡 캡처 카드와 같다). '고치기'·글 칸을 누르면 다시 보인다
+    if ($('#rOrg')) $('#rOrg').hidden = true;
     out.innerHTML = '<div class="cd">' + cardLabel(S.sample ? '알파가 정리함' : '저장 전 확인') +
+      '<div class="row" id="dClient"><span>거래처: <b>' + esc(saveAs) + '</b>' + ownerNote + (pick.candidates.length < 2 ? '' : ' <span class="mu sm">· 비슷한 곳 ' + pick.candidates.length + '곳, 저장할 때 고릅니다</span>') + '</span></div>' +
       '<textarea id="dContent" rows="3">' + esc(draft.content) + '</textarea>' +
       '<label class="mu">다음 할 일(있으면)<input id="dNext" placeholder="예: 견적 보내기" value="' + esc(draft.nextAction) + '"></label>' +
       '<label class="mu">다음 연락일(넣으면 일정에도 들어갑니다)<input id="dDate" type="date" value="' + esc(draft.nextDate) + '"></label>' +
       (draft.reason ? '<span class="mu">감소 사유: ' + esc(draft.reason) + '</span>' : '') +
       '<div class="btns2"><button class="bt bo" id="dCancel">고치기</button><button class="bt" id="dSave">이대로 저장</button></div></div>';
     showOut(out); // 360px에서 '이대로 저장'이 화면 아래로 밀려 안 보였다(이슈 #298 첫 사용 점검)
-    $('#dCancel').onclick = () => { out.innerHTML = ''; $('#rText').focus(); };
+    $('#dCancel').onclick = () => { out.innerHTML = ''; if ($('#rOrg')) $('#rOrg').hidden = false; $('#rText').focus(); };
     // 저장은 화면이 먼저 끝나게(이슈 #34): 누르면 바로 '저장됨(보내는 중)'을 보이고 서버 답은 뒤에서 받는다. 실패하면 그 자리에 '다시 보내기'
     $('#dSave').onclick = () => {
-      const body = { client: client, content: $('#dContent').value, nextAction: $('#dNext').value, nextDate: $('#dDate').value, tags: draft.tags || '' };
+      const body = { client: saveAs, content: $('#dContent').value, nextAction: $('#dNext').value, nextDate: $('#dDate').value, tags: draft.tags || '' };
       const done = ['방문 기록 저장 — 본부장 화면에 올라감'];
       if (body.nextDate) done.push(fmtDate_(parseDate_(body.nextDate), 'M/d (E)') + ' 일정 등록');
-      // 강조 버튼은 하나만: 저장 뒤에는 위 '확인하고 저장'을 테두리 버튼으로 낮추고, 보내지 못했으면 '다시 보내기'만 강조
+      // 강조 버튼은 하나만: 저장 뒤에는 '거래처로 돌아가기'만 강조(위 '정리해 보기'는 테두리 버튼으로 낮춤), 보내지 못했으면 '다시 보내기'만 강조
       const paint = (tag, name, extra) => {
         if ($('#rOrg')) $('#rOrg').classList.add('bo');
-        out.innerHTML = '<div class="cd">' + cardLabel('자동으로 한 일') + done.map((d) => '<div class="row"><span>' + esc(d) + '</span><span class="tg">' + esc(tag) + '</span></div>').join('') + (extra || '') +
-          '<div class="btns2"><button class="bt bo" data-go="visit" data-arg="' + esc(name) + '">브리핑으로</button><button class="bt' + (extra ? ' bo' : '') + '" data-go="proposal" data-arg="' + esc(name) + '">견적·제안 만들기</button></div></div>';
+        out.innerHTML = '<div class="cd">' + cardLabel(extra ? '아직 저장되지 않았습니다' : '저장했습니다') + done.map((d) => '<div class="row"><span>' + esc(d) + '</span><span class="tg">' + esc(tag) + '</span></div>').join('') + (extra || '') +
+          '<div class="btns2"><button class="bt' + (extra ? ' bo' : '') + '" data-go="visit" data-arg="' + esc(name) + '">거래처로 돌아가기</button><button class="bt bo" data-go="proposal" data-arg="' + esc(name) + '">견적·제안 만들기</button></div></div>';
         $$('[data-go]', out).forEach((b) => { b.onclick = () => go(b.dataset.go, b.dataset.arg); });
       };
       const send = async () => {
@@ -2563,6 +2677,7 @@ const GPT_URL = "";
           }
           if (body.nextDate) await runOp('schedule_create', { date: body.nextDate, client: body.client, title: body.nextAction || '후속 연락' });
           paint('등록됨', r.journal.client);
+          if (out.isConnected && $('#rClient') && $('#rClient').value.trim() === client) $('#rClient').value = r.journal.client; // '새봄' → 저장된 거래처 이름으로
           // 저장한 글이 칸에 남아 있으면 저장됐는지 헷갈리고 같은 기록을 또 저장하게 된다(이슈 #298 첫 사용 점검). 거래처 이름은 둔다
           if (out.isConnected && $('#rText') && $('#rText').value.trim() === text) $('#rText').value = ''; // 보내는 동안 새로 적은 글·다른 화면의 칸은 지우지 않는다
         } catch (e) {
