@@ -482,11 +482,13 @@ body.mustOn #nav{display:none}
 .sbi{display:flex;gap:8px;align-items:center;margin-top:8px}.sbn{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.sbn .nin{width:64px}
 
 /* 미수 회수 계획(이슈 #196) */
+.req{color:var(--red);font-weight:800}.sef>summary{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:center;gap:6px;margin:0}.sef>summary::-webkit-details-marker{display:none}.sef .cpf{margin-top:4px}
 .cpf{display:grid;gap:10px;margin-top:10px}.cpf label{display:grid;gap:4px;font-size:14px;color:var(--mut)}.cpf input,.cpf select{height:44px;font-size:16px;border:1.5px solid var(--line);border-radius:12px;padding:0 12px;background:var(--card);width:100%;box-sizing:border-box}
 /* 거래처 한 화면(이슈 #205): 검색·머리·가기 전에 알 것·지난 일 */
 .csb{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
 .csb input{width:100%;font-size:16px;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
 .csr{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.vhd{align-items:flex-start}.vhd .hd{min-width:0;overflow-wrap:anywhere}.vhd .bt.sm{flex:none;margin-top:-2px}
 .chd{display:flex;flex-direction:column;gap:2px;margin:-4px 0 10px}
 .chl{display:flex;flex-wrap:wrap;gap:4px 14px}
 .cd.hi{border-color:var(--brand);border-width:1.5px}
@@ -620,7 +622,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = 'a3b3400'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = 'd9e4db5'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -2089,7 +2091,8 @@ function pickClient_(query, rows, nameOf) {
     if (c.needChoice) return screenShell('<b class="hd">어느 거래처인가요?</b>' + c.candidates.map((n) => '<button class="row lk" data-go="visit" data-arg="' + esc(n) + '"><span>' + esc(n) + '</span></button>').join(''));
     rememberClient(c.name);
     let h = '<div class="row">' + tagHtml(c.tag) + '<span class="mu">' + esc([c.since ? '거래 ' + c.since : '', c.lastVisit ? '마지막 방문 ' + c.lastVisit : '방문 기록 없음'].filter(Boolean).join(' · ')) + '</span></div>';
-    h += '<b class="hd">' + esc(c.name) + '</b>' + clientHead(c) + beforeGoHtml(c);
+    // 방문 기록은 화면 맨 아래(360px에서 1,600px 아래)까지 내려가야 했다 → 이름 줄 오른쪽에 작은 보조 버튼(강조는 아래 '제안서 열기' 하나)
+    h += '<div class="row vhd"><b class="hd">' + esc(c.name) + '</b><button class="bt sm bo" id="vRec" data-go="record" data-arg="' + esc(c.name) + '">방문 기록</button></div>' + clientHead(c) + beforeGoHtml(c);
     // 원장 카드(이슈 #120): 대표자명(사업자 등록 기준)이 있으면 첫 줄, 홈페이지 원장 이름과 같으면 '일치'. 둘 다 없을 때만 기록 안내
     // 거래처 유형(이슈 #126): 대리점·업체·기타는 '대표·회사' 카드(원장 정보 없이 제품군·월평균·미수 한 줄). 오른쪽 위 작은 '유형 바꾸기'
     const dp = c.directorProfile;
@@ -2104,7 +2107,10 @@ function pickClient_(query, rows, nameOf) {
     if (c.note) h += errCard(c.note);
     // 최근 주문이 있으면 '마지막 주문' 줄은 아래 '최근 주문' 목록이 대신한다
     const orders = c.recentOrders || [];
-    const changes = (c.changes || []).filter((x) => !(orders.length && x.indexOf('마지막 주문') === 0))
+    // 매출 비교는 한 가지만: 아래 '작년엔 샀는데 올해 빠진 품목' 카드가 작년 같은 기간 대비(공식 비교)를 보여 주면
+    // 1년치로 환산한 '올해 매출 추세 n%' 줄은 뺀다(두 계산의 %가 달라 보였다)
+    const lbShown = c.lessBuying && c.lessBuying.items && c.lessBuying.items.length;
+    const changes = (c.changes || []).filter((x) => !(orders.length && x.indexOf('마지막 주문') === 0) && !(lbShown && x.indexOf('올해 매출 추세') === 0))
       .concat((c.clientChanges || []).map((x) => '카톡 ' + x.at.slice(5, 10) + ' ' + x.reporter + ': ' + x.content)); // 사업자변경·폐업·원장 바뀜(이슈 #60)
     // 빨강은 경고(매출 감소·반품·다시 챙길 곳·카톡 변화)일 때만(이슈 #126·#83)
     if (changes.length) h += '<div class="cd">' + cardLabel('무엇이 바뀌었나') + changes.map((x) => '<span>' + esc(x) + '</span>').join('') + (c.lastNote ? '<span class="mu">지난 기록: ' + esc(c.lastNote) + '</span>' : '') + '</div>';
@@ -2137,7 +2143,7 @@ function pickClient_(query, rows, nameOf) {
       }
       h += '</div>';
     }
-    h += '<div class="btns2"><button class="bt bo" data-go="record" data-arg="' + esc(c.name) + '">방문 기록</button><button class="bt" data-go="proposal" data-arg="' + esc(c.name) + '">제안서 열기</button></div>';
+    h += '<button class="bt wide" data-go="proposal" data-arg="' + esc(c.name) + '">제안서 열기</button>'; // 방문 기록은 이름 줄 옆(#vRec) 하나만
     // 알파 제안 방문 묶음에서 연 주소 아는 거래처만(이슈 #179): 동선에 추가는 보조 버튼으로 여기에
     const offer = S.routeOffer && S.routeOffer === c.name && c.address;
     if (offer) h += '<button class="bt bo wide" id="vRoute">' + (lsGet(mustKey(), []).indexOf(c.name) >= 0 ? '동선에서 빼기' : IC.nav + '동선에 추가') + '</button>';
@@ -3839,16 +3845,38 @@ function pickClient_(query, rows, nameOf) {
   /* 특판 고치기·올리기(이슈 #197): 본부장·관리자만. 카드 하나로 끝낸다. x가 없으면 새로 올리기(품명은 제품표에서 골라 품목코드 채움) */
   function specialForm(x) {
     const v = (k) => (x && x[k] !== null && x[k] !== undefined ? x[k] : '');
-    const f = (id, label, val, type) => '<label>' + esc(label) + '<input id="' + id + '"' + (type ? ' type="' + type + '"' : '') + (type === 'number' ? ' inputmode="numeric" min="0"' : '') + ' value="' + esc(val) + '"></label>';
+    // 꼭 넣을 칸에는 *: 새로 올릴 때 품명 + 특가(대상이 '업체'면 파트너 공급가). 고칠 때는 품명만(카톡에서 들어온 특판은 종료일·특가가 빈 것이 있다).
+    // 종료일은 비워도 된다(수량 소진 시까지). 예시는 placeholder, 안내 한 줄은 칸 아래 작게
+    const f = (id, label, val, type, o) => '<label><span>' + esc(label) + (o && o.req ? ' <b class="req" aria-hidden="true">*</b>' : '') + '</span><input id="' + id + '"' + (type ? ' type="' + type + '"' : '') + (type === 'number' ? ' inputmode="numeric" min="0"' : '') +
+      (o && o.req ? ' aria-required="true"' : '') + (o && o.ph ? ' placeholder="' + esc(o.ph) + '"' : '') + ' value="' + esc(val) + '">' + (o && o.hint ? '<span class="mu sm">' + esc(o.hint) + '</span>' : '') + '</label>';
     const sel = (id, label, opts, val) => '<label>' + esc(label) + '<select id="' + id + '">' + opts.map((o) => '<option' + (o === val ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select></label>';
     let h = '<b class="hd">' + (x ? '특판 고치기' : '특판 올리기') + '</b><div class="cd cpf" id="spForm">';
     if (!x) h += '<label>제품표에서 고르기<input id="seFind" placeholder="제품 이름 일부" autocomplete="off"></label><div id="seHits" class="list"></div>';
-    h += '<input type="hidden" id="seCode" value="' + esc(v('code')) + '">' + f('seName', '품명', v('name')) + f('seSpec', '규격', v('spec')) +
-      f('sePrice', '특가(원)', v('price'), 'number') + f('seList', '정상가(원)', v('listPrice'), 'number') + f('sePartner', '파트너 공급가(원)', v('partnerPrice'), 'number') +
-      f('seTiers', '수량 할인', v('tiers')) + f('seGift', '증정품', v('gift')) + f('seQty', '한정 수량', v('qty'), 'number') + f('seEnd', '종료일', v('endDate'), 'date') +
-      sel('seAud', '대상', ['치과', '업체', '둘 다'], v('audience') || '치과') + f('seNote', '조건 문구', v('note')) + sel('seStatus', '상태', ['진행', '마감'], '진행') +
+    h += '<input type="hidden" id="seCode" value="' + esc(v('code')) + '">' + f('seName', '품명', v('name'), '', { req: 1 }) +
+      f('sePrice', '특가(원)', v('price'), 'number', { req: !x && v('audience') !== '업체', ph: '예: 40000' }) + f('seEnd', '종료일', v('endDate'), 'date', { hint: '비우면 수량 소진 시까지' }) +
+      // 나머지는 접어 둔다(한 화면에 꼭 넣을 것만). 고칠 때 접힌 칸에 값이 있으면 펼쳐서 보여 준다
+      '<details class="sef" id="seMore"' + (x && (['spec', 'listPrice', 'partnerPrice', 'tiers', 'gift', 'qty', 'note'].some((k) => String(v(k)).trim()) || v('audience') && v('audience') !== '치과') ? ' open' : '') + '><summary class="lnk">더 넣기 <span class="mu sm">규격·정상가·수량 할인·대상·상태 등</span></summary><div class="cpf">' +
+      f('seSpec', '규격', v('spec')) + f('seList', '정상가(원)', v('listPrice'), 'number') +
+      f('sePartner', '파트너 공급가(원)', v('partnerPrice'), 'number', { ph: '예: 36000', hint: '업체용 값입니다. 치과에는 말하지 않습니다.' }) +
+      f('seTiers', '수량 할인', v('tiers'), '', { ph: '예: 10개 이상 개당 33,000원' }) + f('seGift', '증정품', v('gift')) + f('seQty', '한정 수량', v('qty'), 'number') +
+      sel('seAud', '대상', ['치과', '업체', '둘 다'], v('audience') || '치과') + f('seNote', '조건 문구', v('note'), '', { ph: '예: 1곳당 2박스까지, 재고 소진 시 마감' }) + sel('seStatus', '상태', ['진행', '마감'], v('status') === '마감' ? '마감' : '진행') +
+      '</div></details><span class="mu sm" id="seSaveNote">저장하면 바로 영업 화면에 보입니다.</span>' +
       '<div class="btns2"><button class="bt bo" id="seCancel">취소</button><button class="bt" id="seSave">저장</button></div></div>';
     screenShell(h);
+    // 새로 올릴 때: 대상이 '업체'면 특가 대신 파트너 공급가가 꼭 넣을 칸(* 옮김)
+    const partnerOnly = () => $('#seAud').value === '업체';
+    const markReq = (id, on) => {
+      const span = $('#' + id).parentElement.querySelector('span');
+      const b = span.querySelector('.req');
+      if (on && !b) span.insertAdjacentHTML('beforeend', ' <b class="req" aria-hidden="true">*</b>');
+      if (!on && b) { span.textContent = span.textContent.replace(/\s*\*$/, ''); }
+      if (on) $('#' + id).setAttribute('aria-required', 'true'); else $('#' + id).removeAttribute('aria-required');
+    };
+    if (!x) {
+      const syncReq = () => { markReq('sePrice', !partnerOnly()); markReq('sePartner', partnerOnly()); };
+      $('#seAud').onchange = syncReq;
+      syncReq();
+    }
     $('#seCancel').onclick = () => (x ? renderSpecial() : go('stock'));
     if ($('#seFind')) {
       plistRefresh();
@@ -3864,7 +3892,15 @@ function pickClient_(query, rows, nameOf) {
         tiers: $('#seTiers').value, gift: $('#seGift').value, qty: $('#seQty').value, endDate: $('#seEnd').value, audience: $('#seAud').value, note: $('#seNote').value, status: $('#seStatus').value };
       if (x) body.id = x.id;
       if (x && body.listPrice === String(v('listPrice'))) delete body.listPrice; // 미리 채운 정상가(제품표 단가일 수 있음)는 바꾸지 않았으면 보내지 않는다
-      if (!body.name.trim()) { toast('품명을 넣어 주세요.'); return; }
+      // 빈 칸이면 그 칸으로 바로 옮겨 준다. 고칠 때·마감으로 바꿀 때는 품명만. 새로 올릴 때는 특가(대상 '업체'면 파트너 공급가)도
+      const price = partnerOnly() ? ['sePartner', body.partnerPrice, '파트너 공급가를'] : ['sePrice', body.price, '특가를'];
+      const need = [['seName', body.name, '품명을'], price].filter((n, i) => !String(n[1]).trim() && (i === 0 || !x && body.status !== '마감'));
+      if (need.length) {
+        toast(need[0][2] + ' 넣어 주세요.');
+        if (need[0][0] === 'sePartner') $('#seMore').open = true;
+        $('#' + need[0][0]).focus();
+        return;
+      }
       $('#seSave').disabled = true;
       const r = await safe('special_save', body);
       $('#seSave').disabled = false;
@@ -3900,9 +3936,11 @@ function pickClient_(query, rows, nameOf) {
     if (x.audience !== '업체' && x.targetClients && x.targetClients.length) {
       h += '<div class="btns2"><button class="bt red" id="spSendAll">' + IC.chat + '권할 곳 ' + x.targetClients.length + '곳에 안내문 보내기</button><button class="bt bo" id="spRoute">' + IC.nav + '오늘 동선에 추가</button></div><div id="spSend" class="kks" hidden></div>';
     }
-    h += '<div class="cd" id="spOrdBox">' + cardLabel('주문 요청 넣기') + '<input id="spClient" placeholder="거래처 이름" autocomplete="off"><div class="btns2"><input id="spQty" type="number" min="1" value="1" aria-label="수량"><button class="bt red" id="spOrder">주문 요청</button></div>' +
+    // 본부장·관리자 본인 화면은 주문을 넣지 않으므로 주문 요청 칸·'주문에 넣기'를 빼고 영업사원 화면에서만 보인다
+    const canOrder = !ownMgr();
+    if (canOrder) h += '<div class="cd" id="spOrdBox">' + cardLabel('주문 요청 넣기') + '<input id="spClient" placeholder="거래처 이름" autocomplete="off"><div class="btns2"><input id="spQty" type="number" min="1" value="1" aria-label="수량"><button class="bt red" id="spOrder">주문 요청</button></div>' +
       '<span class="mu" data-offhide>' + esc(x.orderName + (x.orderSpec ? ' ' + x.orderSpec : '')) + ' · 특가 ' + esc(x.priceText) + '로 사무실에 접수합니다. 출고·납기는 사무실 확인 뒤 정해집니다.</span><div id="spOut"></div></div>';
-    h += '<div class="cd">' + cardLabel('권할 거래처') + (x.targets.length ? '<div class="list">' + x.targets.map((t) => '<div class="row lk"><span>' + esc(t.client) + '<br><span class="mu">' + esc(t.reason) + '</span></span><span class="rowr"><button class="bt sm bo" data-pick="' + esc(t.client) + '">주문에 넣기</button><button class="bt sm bo" data-go="visit" data-arg="' + esc(t.client) + '">브리핑</button></span></div>').join('') + '</div>' : '') +
+    h += '<div class="cd">' + cardLabel('권할 거래처') + (x.targets.length ? '<div class="list">' + x.targets.map((t) => '<div class="row lk"><span>' + esc(t.client) + '<br><span class="mu">' + esc(t.reason) + '</span></span><span class="rowr">' + (canOrder ? '<button class="bt sm bo" data-pick="' + esc(t.client) + '">주문에 넣기</button>' : '') + '<button class="bt sm bo" data-go="visit" data-arg="' + esc(t.client) + '">브리핑</button></span></div>').join('') + '</div>' : '') +
       '<span class="mu">' + esc(x.targetNote) + '</span></div>';
     if (ownMgr()) h += '<button class="lnk" id="spEdit">수정</button>'; // 본부장·관리자만, 맨 아래 작게(이슈 #197)
     screenShell(h);
@@ -3941,6 +3979,7 @@ function pickClient_(query, rows, nameOf) {
       };
     }
     $$('[data-pick]').forEach((b) => { b.onclick = () => { $('#spClient').value = b.dataset.pick; $('#spClient').scrollIntoView({ block: 'center' }); }; });
+    if (!canOrder) return;
     // 주문 요청이 준비 중이면(이슈 #258) 입력칸·버튼과 '주문에 넣기'를 회색으로, 한 줄 안내
     if (offBox($('#spOrdBox'), 'order_create')) $$('[data-pick]').forEach((b) => { b.disabled = true; b.setAttribute('aria-disabled', 'true'); });
     $('#spOrder').onclick = async () => {
