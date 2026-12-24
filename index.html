@@ -606,7 +606,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = 'ab6c8ca'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '00db1d2'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -2707,7 +2707,8 @@ const GPT_URL = "";
       '<div class="rcd" data-scf="퀵·방문" hidden><div class="btns">' + d.exceptKinds.map((k, j) => '<button class="chip' + (j ? '' : ' on') + '" data-sce="' + esc(k) + '">' + esc(k) + '</button>').join('') + '</div><label class="sbi"><input type="checkbox" data-sck> 다음부터 이 거래처·품목은 빼기</label></div>' +
       '<div class="rcd" data-scf="미발송" hidden><label>사유<input data-scr maxlength="60" autocomplete="off"></label><label>발송 예정일<input type="date" data-scp></label></div>' +
       '<button class="bt wide" data-scok hidden>저장</button></div>';
-    const one = (it, i, ans) => '<div class="rcr" data-sci="' + i + '"><div class="row"><span><button class="lnk" data-go="visit" data-arg="' + esc(it.client) + '"><b>' + esc(it.client) + '</b></button>' +
+    const one = (it, i, ans) => '<div class="rcr" data-sci="' + i + '"><div class="row"><span>' +
+      (isLogi() ? '<b>' + esc(it.client) + '</b>' : '<button class="lnk" data-go="visit" data-arg="' + esc(it.client) + '"><b>' + esc(it.client) + '</b></button>') + // 물류는 거래처 브리핑을 못 연다
       (it.important ? ' <span class="tg sm">중요</span>' : '') + (it.source === '앱 주문' ? ' <span class="tg sm">앱 주문</span>' : '') +
       '<span class="mu sm">' + esc(facts(it)) + '</span>' +
       '<span class="sm rcw' + (it.red ? ' redt' : ' mu') + '">' + esc(it.status === '미발송' ? it.reason : it.status + (it.reason ? ' · ' + it.reason : '')) + '</span></span>' +
@@ -3213,7 +3214,7 @@ const GPT_URL = "";
       const admin = moreAdmin();
       const body = '<div class="list">' + row('data-go="status"', IC.grid, '데이터 상태', '들어온 자료와 켜진 기능') +
         row('data-go="kakao"', IC.chat, '카톡 붙여넣기', '단톡방 대화를 복사해 붙이면 방문 기록·특판으로') +
-        row('data-go="trail"', IC.pin, '다녀온 곳', '사원별 하루 보고 순서·동선 점검') +
+        row('data-go="trail"', IC.pin, '다녀온 곳', trailCheckOk() ? '사원별 하루 보고 순서·동선 점검' : '사원별 하루 보고 순서(카톡 보고 기준)') +
         row('data-go="diagnosis"', IC.grid, '거래처 진단', '사원별 관리 상태·담당 없는 거래처') +
         row('data-go="split"', IC.grid, '방문 보고 나눠 보기', '현장 필요·알파 대체 가능 비율(카톡 보고 기준)') +
         row('data-go="shipcheck"', IC.truck, '발송 확인', '출고 뒤 송장 없는 거래처 · 물류팀 답') +
@@ -3698,6 +3699,11 @@ const GPT_URL = "";
       kv('파트너(업체) 공급가', x.partnerPriceText) + kv('수량 할인', x.tiers) + kv('한정 수량', x.qty !== null ? x.qty + '개' : '') + kv('기간', x.endText) + kv('유효기간', x.expiryText) +
       kv('지금 재고', x.stockText) + (x.partnerPriceText ? '<span class="mu">파트너 공급가는 업체용입니다. 치과에는 알리지 않습니다.</span>' : '') + '</div>';
     if (x.note) h += '<div class="cd">' + cardLabel('조건 원문') + '<span class="note">' + esc(x.note) + '</span></div>';
+    // 물류 계정(이슈 #239): 서버가 영업 정보(권할 거래처·안내문)를 빼고 준다 → 조건·재고까지만
+    if (isLogi()) {
+      screenShell(h + '<button class="bt bo wide" data-go="stock">특판 목록으로</button>');
+      return loadPosters(scr());
+    }
     if (x.audience !== '업체') {
       h += '<div class="cd">' + cardLabel('치과에 보낼 카톡 안내문') + '<div class="kt"><div class="kb">' + esc(x.kakaoText).replace(/\n/g, '<br>') + '</div></div>' +
         '<button class="bt bo" id="spCopy">안내문 복사</button>' + (x.hasImage ? '<span class="mu">포스터는 그림을 길게 눌러 저장한 뒤 함께 보내 주세요.</span>' : '') + '</div>';
