@@ -605,7 +605,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '9b36615'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '24c56b4'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -809,7 +809,7 @@ const GPT_URL = "";
   function go(tab, arg) { S.arg = arg || ''; setTab(tab); window.scrollTo(0, 0); }
   // 저장하는 기능(ROUTES에서 POST이면서 readOnly가 아닌 것). 시험(test/viewas253.test.js)이 ROUTES와 같은지 본다: 새 저장 기능을 빠뜨리면 CI 실패
   const WRITE_OPS = ['journal_create', 'order_create', 'schedule_create', 'swap_create', 'lead_create', 'order_update', 'swap_update', 'journal_ack', 'pin_change', 'director_note', 'client_kind', 'notice_ack',
-    'contact_log', 'client_assign', 'client_triage', 'sub_save', 'sub_update', 'collect_save', 'recv_check_save', 'ship_check_save', 'special_save', 'suggest_act', 'client_address', 'client_pref', 'reps_reload'];
+    'contact_log', 'client_assign', 'client_triage', 'sub_save', 'sub_update', 'collect_save', 'recv_check_save', 'ship_check_save', 'special_save', 'suggest_act', 'client_address', 'client_pref', 'reps_reload', 'match_add'];
   // 준비 중인 기능(이슈 #258): 로그인(me)이 준 pending { 기능: 안내 문구 }. 이 기능을 부르는 자리는 숨기지 않고 회색으로 두고 한 줄 안내만(눌러도 저장되지 않음).
   // 되는 것처럼 말하는 안내 글(예: '사무실에 접수합니다')에는 data-offhide를 붙이면 준비 중일 때 감춘다.
   // 저장 기능을 부르는 새 자리를 만들 때는 그 버튼·입력칸을 상자 하나로 묶고 offBox(상자, 기능)를 부른다(#252 '주문 요청' 화면도 이 도우미로)
@@ -3825,6 +3825,8 @@ const GPT_URL = "";
         (ck.consent ? esc(' 광고 수신 동의 ' + ck.consent.consented + '곳(휴대폰 있음 ' + ck.consent.consentedMobile + ') · 수신거부 ' + ck.consent.optedOut + '곳.') : '') + '</span>' +
         '<button class="bt bo" id="ckCsv">목록 내려받기(CSV)</button></details>';
     }
+    // 못 찾은 제품 검색어(이슈 #291 5번, 관리자·총괄): 접어 두고, 펼칠 때 목록을 부른다. 말을 누르면 제품을 골라 매칭표에 한 번에 넣는다
+    if (cc && cc.searchMiss && !viewing()) h += '<details class="cd mgm" id="smBox"><summary class="row"><span>못 찾은 제품 검색어<br><span class="mu">최근 30일 · 제품을 골라 품목 매칭표에 넣기</span></span>' + CHEV + '</summary><div id="smL"></div></details>';
     // 휴면 거래처 광고 카톡(이슈 #145): 관리자 본인만. 건수·예상 비용 한 줄, 대기 목록은 눌러서. 실제 발송 없음
     const ad = cc && cc.adKakao;
     if (ad && S.rep && S.rep.role === '관리자' && !S.viewAs) {
@@ -3855,6 +3857,7 @@ const GPT_URL = "";
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       toast(r.count.toLocaleString('ko-KR') + '건을 내려받았습니다.');
     };
+    if ($('#smBox')) $('#smBox').ontoggle = () => { if ($('#smBox').open && !$('#smL').dataset.done) searchMissList($('#smL')); };
     if ($('#adQ')) {
       $('#adQ').onclick = async () => {
         $('#adQ').disabled = true;
@@ -3864,6 +3867,49 @@ const GPT_URL = "";
         $('#adQ').remove();
       };
     }
+  }
+
+  /* 못 찾은 제품 검색어 목록(이슈 #291): 말 → 제품 고르기(휴대폰 검색용 목록에서 찾음, 여럿 고를 수 있음) → 매칭표에 넣기 */
+  async function searchMissList(box) {
+    box.dataset.done = '1';
+    box.innerHTML = '<span class="mu">불러오는 중…</span>';
+    const r = await safe('search_misses', {});
+    if (r.__error) { box.innerHTML = errCard(r.__error); return; }
+    if (!r.items.length) { box.innerHTML = '<span class="mu">최근 30일 못 찾은 검색어가 없습니다.</span>'; return; }
+    plistRefresh();
+    box.innerHTML = '<span class="mu sm">' + esc(r.note) + '</span>' + r.items.map((x, i) => '<div class="smi"><button class="row lk" data-smq="' + i + '"><span>' + esc(x.query) + '<br><span class="mu">' + esc(x.kind + ' · 마지막 ' + String(x.lastDay).slice(5)) + '</span></span><span class="num">' + x.count + '회</span></button><div class="smp" hidden></div></div>').join('');
+    box.querySelectorAll('[data-smq]').forEach((b) => {
+      b.onclick = () => {
+        const x = r.items[+b.dataset.smq];
+        const item = b.parentNode;
+        const pane = item.querySelector('.smp');
+        if (!pane.hidden) { pane.hidden = true; return; }
+        pane.hidden = false;
+        const picked = {};
+        pane.innerHTML = '<label>이을 제품 찾기<input class="smf" placeholder="제품 이름 일부" autocomplete="off"></label><div class="list smh"></div><button class="bt sm smgo" disabled>매칭표에 넣기</button>';
+        const paint = () => {
+          const list = plist();
+          const hits = list ? plistFind(pane.querySelector('.smf').value, list).slice(0, 8) : [];
+          const keep = Object.keys(picked).map((c) => picked[c]);
+          const rows = keep.concat(hits.filter((it) => !picked[it.code]));
+          pane.querySelector('.smh').innerHTML = rows.map((it) => '<button class="row lk' + (picked[it.code] ? ' on' : '') + '" data-smc="' + esc(it.code) + '" aria-pressed="' + (picked[it.code] ? 'true' : 'false') + '"><span>' + esc((it.name + ' ' + (it.spec || '')).trim()) + '<br><span class="mu">' + esc(it.code || '') + '</span></span><span>' + (picked[it.code] ? '✓' : '') + '</span></button>').join('');
+          pane.querySelectorAll('[data-smc]').forEach((c) => {
+            c.onclick = () => { const it = rows.find((y) => y.code === c.dataset.smc); if (picked[it.code]) delete picked[it.code]; else picked[it.code] = it; paint(); };
+          });
+          pane.querySelector('.smgo').disabled = !Object.keys(picked).length;
+        };
+        pane.querySelector('.smf').oninput = paint;
+        pane.querySelector('.smgo').onclick = async () => {
+          const btn = pane.querySelector('.smgo');
+          btn.disabled = true;
+          const s2 = await safe('match_add', { q: x.query, codes: Object.keys(picked).join(',') });
+          if (s2.__error) { btn.disabled = false; toast(s2.__error); return; }
+          toast(s2.message);
+          item.hidden = true; // 넣은 말은 목록에서 감춘다(다음에 열면 서버가 빼고 준다)
+        };
+        pane.querySelector('.smf').focus();
+      };
+    });
   }
 
   /* ---------- 10. 거래처 진단(본부장: 사원별 관리 상태·담당 없는 거래처 A~D) ---------- */
