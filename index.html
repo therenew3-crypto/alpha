@@ -408,14 +408,11 @@ body.mustOn #nav{display:none}
 .trm{min-height:40px;width:100%;border:1.5px solid var(--line);border-radius:var(--r-sm);padding:12px 14px;background:var(--card);font-size:16px;color:var(--ink);font-family:inherit}.trm:focus{outline:none;border-color:var(--ink)}
 /* 제안서 가격 칸: 금액이 숫자 중간에서 줄바뀌지 않게(이슈 #228) */
 .row>.mu.r{flex:none;white-space:nowrap}
-/* 홈 인사(이슈 #79): 인사 줄 전체가 버튼, 그다음 두 줄은 작은 링크 */
-.fcm{border:0;background:none;padding:0;text-align:left;font:inherit;color:inherit;display:flex;flex-direction:column;gap:4px;cursor:pointer}
+/* 홈 인사(이슈 #79 → 첫 사용자 점검): 인사는 중립 문구, 오늘 챙길 일은 작은 링크 */
 .fcn{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-top:6px}.fcn .lnk{min-height:32px;text-align:left;padding:0;margin:0}
 #fcList[hidden]{display:none}#fcList{margin-top:10px}
-/* 금주의 프로모션(이슈 #88): 줄 왼쪽 품명·혜택·재고, 오른쪽 숫자 두 개(마감 D-n·권할 곳) */
+/* 홈 진행 중 특판(이슈 #88): 품명·혜택, 마감·권할 곳·재고는 보통 글자 한 줄 */
 .prr{align-items:center}.prm{display:flex;flex-direction:column;gap:2px;min-width:0}.prm b{font-size:16.5px}
-.prn{display:flex;gap:14px;flex:none}.prk{display:flex;flex-direction:column;align-items:center;min-width:46px}.prk b{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}.prk em{font-style:normal;font-size:12px;color:var(--mut)}
-.prk.redt b{color:var(--redt)}
 .kks{display:flex;flex-direction:column;gap:14px}.kkc{display:flex;flex-direction:column;gap:6px}
 .tg.sm{font-size:11px;padding:3px 6px;vertical-align:1px}
 /* 최근 공지(이슈 #60): 홈 맨 아래 한 줄 */
@@ -615,7 +612,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '044e193'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '702ee09'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -639,7 +636,7 @@ const GPT_URL = "";
     el.textContent = t;
     el.hidden = false;
     clearTimeout(toastT);
-    toastT = setTimeout(() => { el.hidden = true; }, ms || 3500);
+    toastT = setTimeout(() => { el.hidden = true; }, ms || 2000); // 기본 2초(첫 사용자 점검: 3.5초는 길어 버튼을 가렸다)
   }
 
   /* ---------- 서버 호출 ---------- */
@@ -825,11 +822,16 @@ const GPT_URL = "";
     $$('[data-go]', scr()).forEach((b) => {
       b.onclick = () => go(b.dataset.go, b.dataset.arg);
       // 버튼이 아닌 칸(role=button, 예: 홈 '이번 달 목표')도 키보드 Enter·Space로 연다
-      if (b.getAttribute('role') === 'button') b.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(b.dataset.go, b.dataset.arg); } };
+      if (b.getAttribute('role') === 'button') b.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toastOff(); go(b.dataset.go, b.dataset.arg); } };
     });
     $$('[data-ask]', scr()).forEach((b) => { b.onclick = () => askAlpha(b.dataset.ask); b.classList.toggle('aiSoon', !aiOn()); }); // AI 대화 연결이 꺼져 있으면 살짝 흐리게(이슈 #187)
   }
   const wireGo = (box) => $$('[data-go]', box).forEach((b) => { b.onclick = () => go(b.dataset.go, b.dataset.arg); });
+  // 알림 한 줄(#toast)이 남아 버튼을 가리지 않게: 버튼·탭을 누르는 순간 바로 닫는다(첫 사용자 점검).
+  // go()에서는 닫지 않는다: 저장 뒤 '특판을 올렸습니다'·PIN 변경 안내처럼 알림을 띄우고 바로 화면을 옮기는 곳이 있다(리뷰 보완).
+  // 입력칸(input·select·textarea)을 누를 때는 닫지 않는다: 방금 뜬 안내를 읽으며 고쳐 쓰는 경우가 있다.
+  function toastOff() { const el = document.getElementById('toast'); if (el) el.hidden = true; }
+  document.addEventListener('pointerdown', (e) => { if (e.target && e.target.closest && e.target.closest('button, a, summary, [role="button"]')) toastOff(); }, true);
   function go(tab, arg) { S.arg = arg || ''; setTab(tab); window.scrollTo(0, 0); }
   // 저장하는 기능(ROUTES에서 POST이면서 readOnly가 아닌 것). 시험(test/viewas253.test.js)이 ROUTES와 같은지 본다: 새 저장 기능을 빠뜨리면 CI 실패
   const WRITE_OPS = ['journal_create', 'order_create', 'schedule_create', 'swap_create', 'lead_create', 'order_update', 'swap_update', 'journal_ack', 'pin_change', 'director_note', 'client_kind', 'notice_ack',
@@ -971,7 +973,9 @@ const GPT_URL = "";
     el.textContent = n > 9 ? '9+' : String(n || '');
     el.hidden = !n;
   }
-  const spDday = (x) => (x.endDays !== null && x.endDays !== undefined ? (x.endDays ? '마감 D-' + x.endDays : '오늘 마감') : x.expiryDays !== null && x.expiryDays !== undefined ? '유효기간 D-' + x.expiryDays : '소진 시까지');
+  // 남은 날 표기(홈·특판·재고 탭 같은 규칙): 0이면 '오늘', 100일 이상은 'D-99+'
+  const dTxt = (n) => (n > 99 ? 'D-99+' : n ? 'D-' + n : '오늘');
+  const spDday = (x) => (x.endDays !== null && x.endDays !== undefined ? (x.endDays ? '마감 ' + dTxt(x.endDays) : '오늘 마감') : x.expiryDays !== null && x.expiryDays !== undefined ? '유효기간 ' + dTxt(x.expiryDays) : '소진 시까지');
   const spTitle = (x) => (x.name + (x.spec && String(x.name).indexOf(x.spec) < 0 ? ' ' + x.spec : '')).trim();
   // 포스터: 드라이브 파일을 서버가 읽어 준다(상세 화면에서만 보인다). 한 번 받은 그림은 이 화면을 여는 동안 기억
   const posterCache = {};
@@ -989,10 +993,11 @@ const GPT_URL = "";
   // 홈·특판·재고 탭의 특판 목록(이슈 #14): 한 줄에 품명·특가·마감만, 누르면 상세(포스터·조건·카톡 안내문·주문·권할 거래처)
   const spHead = (n, more) => '<div class="row">' + cardLabel('진행 중 특판 ' + n) + (more ? '<button class="lnk" data-go="stock">전체 보기 ›</button>' : '') + '</div>';
   const spRows = (list) => '<div class="list">' + list.map((x) => '<button class="row lk spl" data-sp="' + esc(x.id) + '"><span class="nm">' + esc(spTitle(x)) + '</span><span class="rowr"><b class="num">' + esc(x.priceText) + '</b><span class="mu">' + esc(spDday(x)) + '</span></span></button>').join('') + '</div>';
-  const promoHtml = (p) => '<div class="cd pro"><div class="row">' + cardLabel('금주의 프로모션') + (p.count > p.items.length ? '<button class="lnk" data-go="stock">전체 ' + p.count + '건 ›</button>' : '') + '</div><div class="list">' +
-    p.items.map((x) => '<button class="row lk prr" data-sp="' + esc(x.id) + '"><span class="prm"><b>' + esc(x.title) + '</b><span class="mu">' + esc(x.benefit) + '</span><span class="mu sm">' + esc(x.stockText) + '</span></span>' +
-      '<span class="prn"><span class="prk' + (x.dday !== null && x.dday <= 3 ? ' redt' : '') + '"><b>' + (x.dday === null ? '—' : x.dday > 99 ? 'D-99+' : x.dday ? 'D-' + x.dday : '오늘') + '</b><em>' + (x.dday === null ? '소진 시' : '마감') + '</em></span>' +
-      '<span class="prk"><b>' + x.targetCount + '</b><em>권할 곳</em></span></span></button>').join('') + '</div>' +
+  // 홈 특판 줄(이슈 #88 → 첫 사용자 점검): 이름은 탭과 같은 '진행 중 특판', 마감·권할 곳은 보통 글자 한 줄(빨간색은 마감 3일 이내 주의만)
+  const promoHtml = (p) => '<div class="cd pro"><div class="row">' + cardLabel('진행 중 특판 ' + (p.count || p.items.length)) + (p.count > p.items.length ? '<button class="lnk" data-go="stock">전체 보기 ›</button>' : '') + '</div><div class="list">' +
+    p.items.map((x) => '<button class="row lk prr" data-sp="' + esc(x.id) + '"><span class="prm"><b>' + esc(x.title) + '</b><span class="mu">' + esc(x.benefit) + '</span><span class="mu sm">' +
+      '<span' + (x.dday !== null && x.dday <= 3 ? ' class="redt"' : '') + '>' + (x.dday === null ? '소진 시까지' : x.dday ? '마감 ' + dTxt(x.dday) : '오늘 마감') + '</span> · 권할 곳 ' + x.targetCount + '곳 · ' + esc(x.stockText) + '</span></span>' +
+      '<span class="mu chev2" aria-hidden="true">›</span></button>').join('') + '</div>' +
     (p.rankLine ? '<span class="mu sm">' + esc(p.rankLine) + '</span>' : '') + '</div>';
   const spWire = (root) => { $$('[data-sp]', root).forEach((b) => { b.onclick = () => go('special', b.dataset.sp); }); loadPosters(root); };
 
@@ -1009,13 +1014,14 @@ const GPT_URL = "";
   function paintToday(b) {
     if (b.__error) return screenShell(errCard(b.__error));
     const pf = b.performance || {};
-    // 홈 인사(이슈 #79): 오늘 가장 챙길 일 하나(이 화면의 강조) + 작은 이유 한 줄, 아래 '그다음' 둘. 누르면 해당 거래처 목록
+    // 홈 인사(이슈 #79 → 첫 사용자 점검): 인사는 중립 문구, 이 화면의 강조는 아래 '오늘 동선' 하나.
+    // 오늘 챙길 일(focus)은 인사 아래 작은 줄로(누르면 해당 거래처 목록). 미수 회수 계획 마감은 '먼저 챙길 미수' 카드 안 한 줄로 옮긴다
     const fc = b.focus || {};
-    const fcItems = [fc.main].concat(fc.next || []).filter(Boolean);
-    let h = '<div class="hello"><span class="mu">' + esc(b.date) + '</span>' + (fc.main
-      ? '<button class="fcm" data-fc="0"><b class="hd">' + esc((isMgr() && S.viewAs) || S.rep.name) + ' 님,<br>' + esc(fc.main.title) + '</b><span class="mu">' + esc([fc.main.why, fc.main.progress].filter(Boolean).join(' · ')) + ' ›</span></button>'
-      : '<b class="hd">' + esc((isMgr() && S.viewAs) || S.rep.name) + ' 님,<br>오늘 일정을 정리했습니다</b>') +
-      (fcItems.length > 1 ? '<div class="fcn">' + fcItems.slice(1).map((x, i) => '<button class="lnk" data-fc="' + (i + 1) + '">그다음 · ' + esc(x.title) + ' ›</button>').join('') + '</div>' : '') + '<div id="fcList" hidden></div></div>';
+    const fcAll = [fc.main].concat(fc.next || []).filter(Boolean);
+    const fcCollect = fcAll.filter((x) => x.key === 'collect')[0];
+    const fcItems = fcAll.filter((x) => x.key !== 'collect');
+    let h = '<div class="hello"><span class="mu">' + esc(b.date) + '</span><b class="hd">' + esc((isMgr() && S.viewAs) || S.rep.name) + ' 님,<br>오늘 할 일을 정리했습니다</b>' +
+      (fcItems.length ? '<div class="fcn">' + fcItems.map((x, i) => '<button class="lnk" data-fc="' + i + '">' + esc(x.title) + ' ›</button>').join('') + '</div>' : '') + '<div id="fcList" hidden></div></div>';
     spBadge(b.specialCount || 0);
     if (S.rep && S.rep.defaultPin && !S.viewAs && !lsGet(PIN_ASK(), '')) {
       h += '<div class="cd" id="pinAsk"><span>PIN을 기억하기 쉬운 번호로 바꾸시겠어요?</span><span class="mu">' + (S.rep.resetPin ? '처음 받은 PIN을 쓰고 계십니다.' : '지금은 기본 PIN(000000)입니다.') + '</span>' +
@@ -1037,7 +1043,7 @@ const GPT_URL = "";
     }
     // 본부장·관리자 본인 홈: 오늘 다녀온 곳(팀 카드). 다른 사원 화면을 보는 중이면 영업사원 화면과 똑같이 두지 않는다(이슈 #100)
     if (ownMgr()) h += '<div id="trailHome"></div>';
-    // 금주의 프로모션(이슈 #88): 진행 특판 자리에서 그 목록을 대신. 품명 굵게, 마감 D-n·권할 곳 수는 숫자로 크게(색은 D-3 이하만)
+    // 진행 중 특판(이슈 #88): 품명 굵게, 마감·권할 곳 수는 보통 글자 한 줄(색은 D-3 이하만)
     if (b.promo && b.promo.items.length) h += promoHtml(b.promo);
     else if (b.specials && b.specials.length && b.promo === undefined) h += '<div class="cd">' + spHead(b.specialCount || b.specials.length, true) + spRows(b.specials.slice(0, 3)) + '</div>'; // 예전 사본
     h += '<div class="quick"><button data-go="record"><span class="qi">' + IC.pen + '</span>방문 기록</button><button data-go="ship"><span class="qi">' + IC.truck + '</span>배송 조회</button>' +
@@ -1045,12 +1051,16 @@ const GPT_URL = "";
     const carry = (b.carry || []).filter((c) => c.from !== '특판'); // 예전 서버 응답에 섞여 올 수 있는 특판 줄은 뺀다
     if (carry.length) h += '<div class="cd">' + cardLabel('차에 꼭 실을 것') + carry.map((c) => '<span>' + (c.client ? esc(shortName(c.client)) + ' · ' : '') + esc(c.item) + '</span>').join('') + '</div>';
     // 먼저 챙길 미수(이슈 #196): 카드를 하나 더 붙이지 않고, 줄을 누르면 미수 회수 계획 화면으로
-    if (b.receivableAlerts && b.receivableAlerts.length) h += '<div class="cd" id="recvCard">' + cardLabel('먼저 챙길 미수') + b.receivableAlerts.map((r) => '<button class="row lk" data-go="collect"><span>' + esc(r.client) + '<br><span class="mu">' + esc(r.daysSincePaid) + '일째</span></span><b class="num">' + esc(r.amountText) + '</b></button>').join('') + '<button class="lnk" data-go="collect">미수 회수 계획 ›</button></div>';
+    // 미수 회수 계획 마감(홈 인사에서 옮김): 카드 안 보통 글자 한 줄
+    const recvA = b.receivableAlerts || [];
+    const collectLine = fcCollect ? (fcCollect.deadline ? '회수 계획 입력 ' + fcCollect.left + '곳 남음 · ' + fcCollect.deadline.slice(5) + '까지(' + fcCollect.daysLeft + '일)' : fcCollect.title) : '';
+    if (recvA.length || collectLine) h += '<div class="cd" id="recvCard">' + cardLabel('먼저 챙길 미수') + recvA.map((r) => '<button class="row lk" data-go="collect"><span>' + esc(r.client) + '<br><span class="mu">' + esc(r.daysSincePaid) + '일째</span></span><b class="num">' + esc(r.amountText) + '</b></button>').join('') +
+      (collectLine ? '<span class="mu" id="recvPlan">' + esc(collectLine) + '</span>' : '') + '<button class="lnk" data-go="collect">미수 회수 계획 ›</button></div>';
     if (pf.achievementPct !== undefined || pf.monthText) {
       const pct = Math.max(0, Math.min(100, Number(pf.achievementPct) || 0));
       // 누르면 더보기 맨 위 '이번 달 실적'을 펼친 채로(제품군별 보기): 홈에서 실적 자세히 가는 길이 없었다
       h += '<div class="cd" data-go="more" data-arg="perf" role="button" tabindex="0" style="cursor:pointer"><div class="row">' + cardLabel('이번 달 목표') + '<b class="num">' + (pf.achievementPct !== undefined ? esc(pf.achievementPct) + '% ' : '') + '<span class="mu" aria-hidden="true">›</span></b></div><div class="bar"><div style="width:' + pct + '%"></div></div><span class="mu">' +
-        esc([pf.monthText ? '이번 달 ' + pf.monthText : '', pf.remainingText, pf.mileageMonthText ? '적립 예상 ' + pf.mileageMonthText : '', pf.ifTargetMetText ? '목표 채우면 +' + pf.ifTargetMetText : ''].filter(Boolean).join(' · ')) + '</span></div>';
+        esc([pf.monthText ? '이번 달 ' + pf.monthText : '', pf.remainingText, pf.mileageMonthText ? '마일리지 예상 ' + pf.mileageMonthText : '', pf.ifTargetMetText ? '목표 채우면 +' + pf.ifTargetMetText : ''].filter(Boolean).join(' · ')) + '</span></div>';
     }
     // 새 문의: 줄을 누르면 지역·받은 때·연락처(누르면 전화)가 펼쳐진다. 예전에는 눌러도 아무 일이 없었다
     if (b.newLeads && b.newLeads.length) h += '<div class="cd" id="leadCard">' + cardLabel('새 문의 ' + b.newLeads.length) + '<div class="list">' + b.newLeads.map((l) => '<details class="ld"><summary class="row lk"><span>' + esc(l.client) + '<br><span class="mu">' + esc([l.source, l.memo].filter(Boolean).join(' · ')) + '</span></span><span class="mu chev2" aria-hidden="true">›</span></summary>' +
@@ -4283,7 +4293,6 @@ const GPT_URL = "";
       if (a.__error) { $('#ntOk').disabled = false; $('#ntOk').textContent = '확인했습니다'; return toast(a.__error); }
       lsSet(NOTICE_KEY(), r.version);
       if (S.rep) S.rep.noticeVersion = '';
-      toast('이용 안내 확인을 남겼습니다.');
       go(must ? 'today' : 'more');
     };
     if ($('#ntCsv')) $('#ntCsv').onclick = () => {
