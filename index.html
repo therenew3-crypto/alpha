@@ -382,7 +382,7 @@ body.mustOn #nav{display:none}
 .bdv span{display:flex;flex-direction:column;min-width:0}
 .bdv i{font-style:normal;font-size:12px;color:var(--mut)}.bdv i.redt{color:var(--redt)}
 .bdv b{font-size:14.5px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bdr .flag{max-width:none}
+.bdr .flag,.hd+.flag{max-width:none}
 .flag.gy{color:var(--mut)}
 .mu.sm{font-size:13px;display:block}
 /* 알파 제안 묶음(이슈 #52): 지역 줄을 누르면 펼침 */
@@ -606,7 +606,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = 'e0fc39f'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '9f07c51'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -1160,7 +1160,7 @@ const GPT_URL = "";
     let h = b.periods ? '<div class="btns" id="bdTabs" role="tablist">' + BOARD_TABS.map((x) => '<button class="chip' + (x[0] === tab ? ' on' : '') + '" role="tab" data-tab2="' + x[0] + '">' + esc(x[1]) + '</button>').join('') + '</div>' : '';
     if (multiDiv(b0)) h += '<div class="btns" id="bdDivs">' + ['전체'].concat(b0.divisions.map((d) => d.name)).map((n) => '<button class="chip' + ((S.boardDiv || '전체') === n ? ' on' : '') + '" data-div="' + esc(n) + '">' + esc(n) + '</button>').join('') + '</div>';
     const rec = '미수 ' + t.receivableText + (t.receivable90 === null || t.receivable90 === undefined ? '' : ' · 그중 90일 넘은 것 ' + t.receivable90Text);
-    h += '<div class="cd dark">' + cardLabel((b.scope && b.scope !== '전체' ? b.scope : '팀 전체') + ' · ' + (L[tab] ? L[tab] + (L.asOfText ? '(' + L.asOfText + ')' : '') : b.baseLabel)) +
+    h += '<div class="cd dark">' + cardLabel((b.scope && b.scope !== '전체' ? b.scope : '팀 전체') + ' · ' + (L[tab] ? L[tab] + (L.asOfText && L[tab].indexOf('기준일') < 0 ? '(' + L.asOfText + ')' : '') : b.baseLabel)) +
       '<b class="big">' + esc(sp ? sp.amountText : t.monthText) + '</b>' +
       (sp ? '<span class="mu2">' + esc(cmpText(sp)) + '</span>' : '<span class="mu2">' + esc('일별 매출 자료가 없어 ' + b.baseLabel + ' 숫자입니다') + '</span>') +
       (b.periods ? '<span class="mu2">' + esc(actText(b.periods[tab])) + '</span>' : '') +
@@ -2650,7 +2650,7 @@ const GPT_URL = "";
       (d.reps && d.reps.length > 1 ? '<select id="rcOwner" aria-label="담당"><option value="">담당 전체</option>' + d.reps.map((r) => '<option value="' + esc(r.rep) + '"' + (r.rep === rc.owner ? ' selected' : '') + '>' + esc(r.rep + ' ' + r.count) + '</option>').join('') + '</select>' : '') + '</div>';
     const one = (it, i) => {
       const facts = [it.amountText, it.daysText, it.monthText, it.termsText].filter(Boolean).join(' · ');
-      const who = mgr ? [it.rep ? '담당 ' + it.rep : '', it.last ? '처리 ' + it.last : ''].filter(Boolean).join(' · ') : '';
+      const who = mgr ? [it.rep ? '담당 ' + it.rep : '', it.last && it.status !== 'badRequest' ? '처리 ' + it.last : ''].filter(Boolean).join(' · ') : '';
       const acts = it.status === 'badRequest' ? [['악성', '악성으로 옮기기'], ['확인함', '문제없음']]
         : [['확인함', '문제없음(확인함)'], ['약속', '입금 약속 있음'], ['악성', mgr ? '악성으로 올리기' : '악성으로 올려 달라고 요청']];
       return '<div class="rcr" data-rci="' + i + '"><div class="row"><span><button class="lnk" data-go="visit" data-arg="' + esc(it.client) + '"><b>' + esc(it.client) + '</b></button>' + (it.tag ? ' <span class="tg sm">' + esc(it.tag) + '</span>' : '') +
@@ -2916,7 +2916,7 @@ const GPT_URL = "";
     h += '<div class="btns2"><select id="acRep" aria-label="담당"><option value="">담당 전체</option>' + uniq(1).map((x) => '<option' + (x === f.rep ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '<option value="-"' + (f.rep === '-' ? ' selected' : '') + '>(담당 없음)</option></select>' +
       '<select id="acRegion" aria-label="지역"><option value="">지역 전체</option>' + uniq(2).map((x) => '<option' + (x === f.region ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select></div>';
     const list = d.clients.filter((c) => (!f.st || c[3].indexOf(f.st) >= 0) && (!f.rep || (f.rep === '-' ? c[3].indexOf('U') >= 0 : c[1] === f.rep)) && (!f.region || c[2] === f.region));
-    h += '<div class="cd">' + cardLabel((f.st || f.rep || f.region ? '고른 조건 ' : '') + list.length + '곳 · 전체 매출 큰 순') + '<div class="list">' +
+    h += '<div class="cd">' + cardLabel((f.st || f.rep || f.region ? '고른 조건 ' : '') + list.length + '곳 · 누적 매출 큰 순') + '<div class="list">' +
       list.slice(0, f.n).map((c) => '<button class="row lk" data-go="visit" data-arg="' + esc(c[0]) + '"><span>' + esc(c[0]) + '<br><span class="mu">' + esc([c[1] ? c[1] + (c[8] ? '(' + c[8] + ')' : '') : '담당 없음', c[2], c[4] ? '마지막 ' + c[4] : '', '올해 ' + c[5], c[7] && c[7] !== '치과·병원' ? c[7] : '', c[9] ? '정리: ' + c[9] : ''].filter(Boolean).join(' · ')) + '</span></span>' +
         (c[3].indexOf('C') >= 0 ? '<span class="tg rd">이탈 위험</span>' : c[3].indexOf('N') >= 0 ? '<span class="tg">신규</span>' : '') + '</button>').join('') + '</div>' +
       (list.length > f.n ? '<button class="bt bo sm" id="acMore">더 보기(' + (list.length - f.n) + '곳)</button>' : '') + '</div>';
@@ -3678,13 +3678,14 @@ const GPT_URL = "";
         const list = plist();
         const hits = list ? plistFind($('#seFind').value, list).slice(0, 5) : [];
         $('#seHits').innerHTML = hits.map((it, i) => '<button class="row lk" data-seh="' + i + '"><span>' + esc((it.name + ' ' + (it.spec || '')).trim()) + '<br><span class="mu">' + esc(it.code || '') + '</span></span></button>').join('');
-        $$('[data-seh]').forEach((b) => { b.onclick = () => { const it = hits[+b.dataset.seh]; $('#seCode').value = it.code || ''; $('#seName').value = it.name || ''; $('#seSpec').value = it.spec || ''; $('#seHits').innerHTML = ''; $('#seFind').value = ''; }; });
+        $$('[data-seh]').forEach((b) => { b.onclick = () => { const it = hits[+b.dataset.seh]; $('#seCode').value = it.code || ''; $('#seName').value = it.name || ''; $('#seSpec').value = it.spec || ''; $('#seList').placeholder = it.priceText ? '제품표 단가 ' + it.priceText : ''; $('#seHits').innerHTML = ''; $('#seFind').value = ''; }; });
       };
     }
     $('#seSave').onclick = async () => {
       const body = { code: $('#seCode').value, name: $('#seName').value, spec: $('#seSpec').value, price: $('#sePrice').value, listPrice: $('#seList').value, partnerPrice: $('#sePartner').value,
         tiers: $('#seTiers').value, gift: $('#seGift').value, qty: $('#seQty').value, endDate: $('#seEnd').value, audience: $('#seAud').value, note: $('#seNote').value, status: $('#seStatus').value };
       if (x) body.id = x.id;
+      if (x && body.listPrice === String(v('listPrice'))) delete body.listPrice; // 미리 채운 정상가(제품표 단가일 수 있음)는 바꾸지 않았으면 보내지 않는다
       if (!body.name.trim()) { toast('품명을 넣어 주세요.'); return; }
       $('#seSave').disabled = true;
       const r = await safe('special_save', body);
@@ -4089,9 +4090,9 @@ const GPT_URL = "";
       const k = day + '|' + r.rep;
       const open = k in TRAIL.open ? !!TRAIL.open[k] : !!who; // 사원을 골랐으면 처음엔 펼침
       return '<button class="row lk trrow" data-tk="' + esc(k) + '" aria-expanded="' + open + '"><span><b>' + esc(r.rep) + '</b><br><span class="mu">' +
-        esc([r.firstAt + '~' + r.lastAt, '방문 ' + r.visits + '곳', r.fromOffice ? '사무실 출발' : '', r.direct ? '직출' : '', r.field].filter(Boolean).join(' · ')) + '</span></span><span class="mu trchev" aria-hidden="true">⌄</span></button>' +
+        esc([r.firstAt === r.lastAt ? r.firstAt : r.firstAt + '~' + r.lastAt, '방문 ' + r.visits + '곳', r.fromOffice ? '사무실 출발' : '', r.direct ? '직출' : '', r.field].filter(Boolean).join(' · ')) + '</span></span><span class="mu trchev" aria-hidden="true">⌄</span></button>' +
         '<div class="trbody"' + (open ? '' : ' hidden') + '>' + (r.items || []).map(line).join('') +
-        (trailCheckOk() ? '<button class="sbt trlink" data-go="trail" data-arg="' + esc(k) + '">동선 점검 보기</button>' : '') + '</div>';
+        (r.visits >= 2 && trailCheckOk() ? '<button class="sbt trlink" data-go="trail" data-arg="' + esc(k) + '">동선 점검 보기</button>' : '') + '</div>';
     }).join('') : '<span class="mu">이 날 올라온 보고가 없습니다.</span>') + '</div></div>';
     const nr = (t.noReport || []).filter((x) => !who || x === who);
     if (nr.length && !t.restDay) h += '<span class="mu sm">보고 없음: ' + esc(nr.join(', ')) + '</span>';
@@ -4263,7 +4264,7 @@ const GPT_URL = "";
     const rest = d.items.filter((x) => !x.priority);
     if (pri.length) h += cardLabel('우선 점검 ' + pri.length + '곳') + pri.map((it) => one(it, d.items.indexOf(it))).join('');
     if (rest.length) h += '<details class="cd"><summary class="row"><b>' + esc('나머지 미수 ' + rest.length + '곳') + '</b>' + CHEV + '</summary>' + rest.map((it) => one(it, d.items.indexOf(it))).join('') + '</details>';
-    h += '<p class="mu">일상 미수만 보여 드립니다(악성·별도 관리는 본부장·관리자 화면). 우선 점검 = 비고 \'우선 점검\', 최근 2개월 입금 없음, 또는 1,000만 원 이상이면서 결제 조건(기본 월말)을 넘김. 차트 숫자는 만 원 단위 반올림(1만 원이 안 되면 \'1 미만\', 자료 없는 달 \'–\'). 같은 거래처를 다시 저장하면 최신 것으로 바뀝니다.</p>';
+    h += '<p class="mu">일상 미수만 보여 드립니다(' + (ownMgr() ? '악성·별도 관리는 미수 회수 계획 첫 화면 아래에 따로 모았습니다' : '악성·별도 관리는 본부장·관리자 화면') + '). 우선 점검 = 비고 \'우선 점검\', 최근 2개월 입금 없음, 또는 1,000만 원 이상이면서 결제 조건(기본 월말)을 넘김. 차트 숫자는 만 원 단위 반올림(1만 원이 안 되면 \'1 미만\', 자료 없는 달 \'–\'). 같은 거래처를 다시 저장하면 최신 것으로 바뀝니다.</p>';
     screenShell(h);
     $$('[data-cps]').forEach((b) => {
       b.onclick = async () => {
