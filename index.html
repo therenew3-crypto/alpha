@@ -365,6 +365,8 @@ header>*{white-space:nowrap;flex:none}header .who{flex:0 1 auto}
 .mb b{position:absolute;left:-2px;right:-2px;height:2px;background:var(--brand-lb)}
 .mb span{position:absolute;bottom:-18px;left:-4px;right:-4px;text-align:center;font-size:11px;color:var(--mut);white-space:nowrap;letter-spacing:-.3px}
 #viewing{font-size:12px;color:var(--mut)}
+/* 내 거래처 목록(이슈 #298): 접힌 작은 글자 한 줄, 펼치면 목록 */
+.mycl{margin:2px 0 10px}.mycl>summary{list-style:none;cursor:pointer;padding:6px 0;min-height:32px}.mycl>summary::-webkit-details-marker{display:none}.mycl .o2,.mycl[open] .o1{display:none}.mycl[open] .o2{display:inline}
 
 /* 특판 순위(이슈 #35): 달 고르기는 작게 */
 .rkh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -603,7 +605,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '0f14ff1'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '9b36615'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -2919,6 +2921,8 @@ const GPT_URL = "";
     const w = (n) => (p.total ? Math.round((n / p.total) * 100) : 0);
     let h = clientSearchHtml() + '<b class="hd">내 거래처 ' + p.total + '곳</b><div class="stack"><div style="width:' + w(p.good) + '%;background:var(--ink)"></div><div style="width:' + w(p.caution) + '%;background:#8A8790"></div><div style="width:' + w(p.neglected) + '%;background:var(--red)"></div></div>';
     h += '<div class="row sm"><span><b>' + p.good + '</b> 잘 관리</span><span><b>' + p.caution + '</b> 주의</span><span class="redt"><b>' + p.neglected + '</b> 다시 챙길 곳</span></div>';
+    // 내 거래처 목록(이슈 #298): 예전에는 이름을 쳐야만 거래처를 열 수 있었다. 접어 두고 누를 때만 검색용 목록(client_index)으로 그린다(서버 계산 추가 없음)
+    if (p.total) h += '<details class="mycl" id="myCl"><summary class="mu sm"><span class="o1">목록 보기 ›</span><span class="o2">목록 접기</span></summary><div id="myClOut"></div></details>';
     h += '<div class="cd">' + cardLabel('관리 상태') + '<span class="mu">' + esc(p.rule) + '</span><div class="row"><span>원장 정보 없는 곳</span><b>' + p.noDirectorInfo + '곳</b></div>' + (p.notVisited90 === null ? '<span class="mu">방문 기록 쌓는 중' + (p.recordSince ? '(' + esc(p.recordSince) + '부터)' : '') + ' — 30일이 지나면 3개월 넘게 안 간 곳을 셉니다</span>' : '<div class="row"><span>3개월 넘게 안 간 곳(기록 기준)</span><b>' + p.notVisited90 + '곳</b></div>') + '</div>';
     if (p.suggestions.length) h += suggestHtml(p);
     if (p.nextWeek.length) h += '<div class="cd">' + cardLabel('다음 주 동선') + '<span>' + esc(p.nextWeek.join(' · ')) + '</span></div>';
@@ -2926,7 +2930,31 @@ const GPT_URL = "";
     screenShell(h);
     wireClientSearch();
     wireRcChip();
+    wireMyClients();
     if (p.suggestions.length) wireSuggest(p);
+  }
+  function wireMyClients() {
+    const box = $('#myCl');
+    if (!box) return;
+    let n = 50;
+    const paint = (idx) => {
+      const out = $('#myClOut');
+      if (!out) return;
+      if (!idx || !idx.rows.length) { out.innerHTML = '<span class="mu sm">목록을 받지 못했습니다. 위 검색 칸에 이름을 넣어 찾아 주세요.</span>'; return; }
+      const c = (k) => idx.cols.indexOf(k);
+      out.innerHTML = '<div class="list">' + idx.rows.slice(0, n).map((m) => '<button class="row lk" data-go="visit" data-arg="' + esc(m[c('name')]) + '"><span>' + esc(m[c('name')]) + '<br><span class="mu sm">' +
+        esc([m[c('lastOrder')] ? '최근 주문 ' + m[c('lastOrder')] : '주문 없음', m[c('orderCount')] ? '주문 ' + m[c('orderCount')] + '번' : '', m[c('thisYearText')] ? '올해 ' + m[c('thisYearText')] : ''].filter(Boolean).join(' · ')) + '</span></span></button>').join('') + '</div>' +
+        (idx.rows.length > n ? '<button class="bt bo sm" id="myClMore">더 보기(' + (idx.rows.length - n) + '곳)</button>' : '');
+      wireGo(out);
+      if ($('#myClMore')) $('#myClMore').onclick = () => { n += 100; paint(idx); };
+    };
+    box.addEventListener('toggle', async () => {
+      if (!box.open) return;
+      const have = clGet('client_index');
+      if (have) return paint(have);
+      $('#myClOut').innerHTML = waitHtml('거래처 목록 받는 중');
+      paint(await clRefresh('client_index'));
+    });
   }
   /* 알파 제안 · 다시 챙길 곳(이슈 #172 다시 설계): 화면 원칙대로 강조 하나·버튼 반복 없음.
      묶음 줄 = 이름·곳 수(굵게) + 작은 회색 한 줄 + 얇은 선 펼침 아이콘. 펼치면 거래처 두 줄(이름 ··· n일 전 / 작년 → 올해 · 주로 품목),
