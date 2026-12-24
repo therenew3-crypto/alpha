@@ -606,7 +606,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = 'e5fb535'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '21881f0'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -682,7 +682,7 @@ const GPT_URL = "";
   // 사본이 없거나(miss)·2.5초 안에 답이 없거나·오류면 지금처럼 앱스 스크립트에 묻는다.
   // 앱스 스크립트로 넘어갈 때는 어느 화면(web 바깥 주소·gas 구글 주소)에서·왜(login·boot)·빠른 서버를 왜 놓쳤는지를 _f로 함께 보내 감사로그 메모에 남긴다(이슈 #29).
   const FAST_OPS = { me: 1, briefing: 1, portfolio: 1, products: 1, team: 1, product_list: 1, client_names: 1, client_index: 1, fresh: 1, client: 1, sales: 1, recv_check: 1, daily_report: 1, ship_check: 1, data_status: 1, collect_list: 1 }; // product_list: 검색용 제품 목록(이슈 #49), client_names·client_index: 거래처 검색용 목록(이슈 #213, 빠른 서버 사본이 이미 있음 #227), fresh: 자료 지문(이슈 #236), ship_check·data_status·collect_list: 빠른 서버가 직접 계산(이슈 #280·#286)
-  const CALC_OPS = { ship_check: 1, data_status: 1, team: 1, portfolio: 1, product_list: 1, recv_check: 1, collect_list: 1, client: 1, products: 1, sales: 1 }; // 빠른 서버가 직접 계산할 수 있는 화면(이슈 #280·#286, api-worker CALC와 같게)
+  const CALC_OPS = { ship_check: 1, data_status: 1, team: 1, portfolio: 1, product_list: 1, recv_check: 1, collect_list: 1, client: 1, products: 1, sales: 1, briefing: 1 }; // 빠른 서버가 직접 계산할 수 있는 화면(이슈 #280·#286, api-worker CALC와 같게. briefing: 홈 '새로 계산'도 빠른 서버가 먼저)
   function callServer(op, params, why) {
     if (!FAST_OPS[op] || (op === 'team' && params.check)) return slowCall(op, params); // team: 사본(board=Y·다녀온 곳 달력·하루 상세)이나 빠른 서버 계산(사원 고르기 target 등, 이슈 #280). 동선 점검(check=Y)은 지도 계산이라 앱스 스크립트
     // 거래처 화면(이슈 #280)은 이름만 준 것만 빠른 서버(DB 계산)로. 지난 일 더 보기·품목 등 조건이 붙으면 앱스 스크립트
