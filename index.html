@@ -208,10 +208,11 @@ body.mustOn #nav{display:none}
 .stk .asof{font-size:12.5px;font-weight:600;color:var(--mut);margin-top:-4px}
 .basis{font-size:12.5px;font-weight:600;color:var(--mut);display:flex;align-items:center;gap:6px}
 .basis::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--ok)}
-.stk.ok .qty b{color:var(--ok)}.stk.no .qty b{color:var(--redt)}.stk.chk .qty b{color:var(--warn)}.stk.na .qty b{font-size:26px;color:var(--mut)}
+.basis.old::before{display:none}
+.stk.ok .qty b{color:var(--ok)}.stk.ok.old .qty b{color:inherit}.stk.no .qty b{color:var(--redt)}.stk.chk .qty b{color:var(--warn)}.stk.na .qty b{font-size:26px;color:var(--mut)}
 .stk .meter{height:6px;border-radius:3px;background:var(--bg2);overflow:hidden}
 .stk .meter i{display:block;height:6px;border-radius:3px}
-.stk.ok .meter i{background:var(--ok)}.stk.no .meter i{background:var(--red)}.stk.chk .meter i{background:var(--warn)}
+.stk.ok .meter i{background:var(--ok)}.stk.ok.old .meter i{background:var(--mut)}.stk.no .meter i{background:var(--red)}.stk.chk .meter i{background:var(--warn)}
 .wh{display:flex;flex-direction:column;border-top:1px solid var(--line);padding-top:8px}
 .wh .row{font-size:15px;padding:4px 0}
 .note{font-size:14.5px;line-height:1.5;padding:10px 12px;border-radius:var(--r-sm);background:var(--warnbg);color:var(--ink)}
@@ -622,7 +623,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '2c5273f'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '0bef3e2'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -873,6 +874,159 @@ function pickClient_(query, rows, nameOf) {
   if (matchScore_(query, name(found[0])) > matchScore_(query, name(found[1]))) return { match: found[0], candidates: [] };
   return { match: null, candidates: found.map(name) };
 }
+
+/**
+ * 발음으로 제품 찾기(이슈 #372): 'bontan' → '본탄', '스터링크' → 'Sterlink'처럼 한글·로마자를 소리대로 친 말을 같은 '소리 열쇠'로 바꿔 비교한다.
+ * 외부 호출·AI 없음. 서버(Features.products·productList, 빠른 서버도 같은 코드)와 휴대폰 화면(검색용 제품 목록, tools/build-gas.js appHtml)이 함께 쓰는 순수 함수라
+ * 이 파일에는 다른 파일의 함수·상수를 쓰지 않는다(NameMatch.js와 같은 방식).
+ *
+ * 열쇠 만들기
+ *  - 한글은 국어 로마자 표기(초성·중성·종성)를 따라 소리 묶음으로 바로 바꾼다. 로마자는 소리 묶음 규칙을 그대로 적용한다.
+ *  - 자음 묶음: ㄱ·ㄲ·ㅋ·c·k·g·q → k, ㄷ·ㄸ·ㅌ·d·t → t, ㅂ·ㅃ·ㅍ·b·p·f·v → p, ㄹ·l·r → l, ㅅ·ㅆ·ㅈ·ㅉ·ㅊ·s·z·j·ch·sh → s, x → ks, ㅁ·m → m, ㄴ·ㅇ받침·n·ng → n.
+ *    ce·ci·cy의 c는 s(시멘트·세라 등). ph → p, th → t, ck·qu → k.
+ *  - 'eu'(ㅡ)와 h·w는 뺀다. y는 i. 모음은 ㅏ(a) / ㅐ·ㅔ(e) / ㅗ·ㅓ·ㅜ(o, eo·u도 o) / ㅣ(i) 넷으로 묶는다.
+ *  - 같은 글자가 이어지면 하나로(ll → l, 받침 ㄹ + 초성 ㄹ 등).
+ * 맞추기
+ *  - 자음 뼈대(열쇠에서 모음을 뺀 것)가 같은 것만 후보. 모음까지 넣은 글자 차이 비율(편집 거리 ÷ 긴 쪽 길이)이 0.4 이하만.
+ *  - 한글로 친 말은 로마자 이름과, 로마자로 친 말은 한글 이름과만 발음으로 맞춘다(같은 글자끼리는 비슷한 이름 단계).
+ *  - 짧은 열쇠(자음 2개 이하)는 제품 이름 첫 낱말과 모음까지 같을 때만(사과·김치 같은 말에 엉뚱한 제품이 나오지 않게). 자음 1개 이하는 찾지 않는다.
+ *  - 제품 이름은 앞쪽 낱말 4개까지를 1~3개씩 이어 열쇠를 만든다(제조사 이름 뒤의 제품명도 찾도록).
+ */
+var Phonetic = {
+  MAX_RATIO: 0.4,
+  VERSION: 1, // 열쇠 규칙을 바꾸면 올린다(앱스 스크립트 캐시의 발음 색인 PhoneticIndex를 새로 만들게)
+  WORDS: 4, // 제품 이름 앞 낱말 몇 개로 열쇠를 만드는지
+  SPAN: 3, // 이어 붙이는 낱말 수(1~3)
+  _memo: null, // 낱말 → 열쇠(순수 함수라 기억해 둔다)
+  _skel: null, // 열쇠 → 자음 뼈대
+  // 초성 19자: ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ
+  CHO: ['k', 'k', 'n', 't', 't', 'l', 'm', 'p', 'p', 's', 's', '', 's', 's', 's', 'k', 't', 'p', ''],
+  // 중성 21자: ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ (로마자 a ae ya yae eo e yeo ye o wa wae oe yo u wo we wi yu eu ui i를 같은 규칙으로 묶은 것)
+  JUNG: ['a', 'e', 'ia', 'ie', 'o', 'e', 'io', 'ie', 'o', 'a', 'e', 'e', 'io', 'o', 'o', 'e', 'i', 'io', '', 'i', 'i'],
+  // 종성 28자(없음 포함): - ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ
+  JONG: ['', 'k', 'k', 'k', 'n', 'n', 'n', 't', 'l', 'k', 'm', 'l', 'l', 'l', 'p', 'l', 'm', 'p', 'p', 't', 't', 'n', 't', 't', 'k', 't', 'p', 't'],
+  LATIN: { a: 'a', e: 'e', i: 'i', o: 'o', u: 'o', b: 'p', p: 'p', f: 'p', v: 'p', c: 'k', k: 'k', g: 'k', q: 'k', d: 't', t: 't', l: 'l', r: 'l', s: 's', z: 's', j: 's', m: 'm', n: 'n' },
+
+  /** 로마자 한 덩어리(소문자 a~z만) → 소리 묶음 글자 */
+  latin_(s) {
+    const t = s.replace(/ph/g, 'p').replace(/[cs]h/g, 's').replace(/th/g, 't').replace(/ck/g, 'k').replace(/qu/g, 'k')
+      .replace(/c(?=[eiy])/g, 's').replace(/x/g, 'ks').replace(/ng/g, 'n').replace(/eu/g, '').replace(/eo/g, 'o').replace(/ae/g, 'e')
+      .replace(/y/g, 'i').replace(/[hw]/g, '');
+    let out = '';
+    for (let i = 0; i < t.length; i++) out += this.LATIN[t[i]] || '';
+    return out;
+  },
+
+  /** 글자 → 소리 열쇠(한글·로마자만 본다. 숫자·기호·띄어쓰기는 뺀다). 예: '본탄' → 'pontan', 'bontan' → 'pontan' */
+  key(text) {
+    const s = String(text === null || text === undefined ? '' : text).toLowerCase();
+    let out = '';
+    let run = '';
+    const flush = () => { if (run) { out += this.latin_(run); run = ''; } };
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      const c = s.charCodeAt(i);
+      if (c >= 0xac00 && c <= 0xd7a3) {
+        flush();
+        const n = c - 0xac00;
+        out += this.CHO[Math.floor(n / 588)] + this.JUNG[Math.floor((n % 588) / 28)] + this.JONG[n % 28];
+      } else if (ch >= 'a' && ch <= 'z') run += ch;
+      else flush();
+    }
+    flush();
+    return out.replace(/(.)\1+/g, '$1');
+  },
+
+  /** 자음 뼈대(모음을 뺀 것) */
+  skel(k) {
+    const m = this._skel || (this._skel = new Map());
+    let v = m.get(k);
+    if (v === undefined) {
+      v = String(k || '').replace(/[aeio]/g, '');
+      if (m.size > 100000) m.clear();
+      m.set(k, v);
+    }
+    return v;
+  },
+
+  /** 편집 거리(글자 넣기·빼기·바꾸기 1씩) */
+  dist(a, b) {
+    if (a === b) return 0;
+    let prev = [];
+    for (let j = 0; j <= b.length; j++) prev[j] = j;
+    for (let i = 1; i <= a.length; i++) {
+      const cur = [i];
+      for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = cur;
+    }
+    return prev[b.length];
+  },
+
+  /**
+   * 제품 이름 → 소리 열쇠들. 맨 앞은 첫 낱말 열쇠(자음 1개 이하면 빈 글자), 이어서 앞 낱말(한글·로마자 덩어리) WORDS개까지를 1~SPAN개씩 이어 만든다.
+   * 자음 1개 이하인 열쇠는 뺀다.
+   * 열쇠 앞에는 글자 종류 표시(K 한글, L 로마자, M 섞임)를 붙인다.
+   * 예: '본탄(Bonix-Tan) 0.5g' → 낱말 본탄·bonix·tan(g는 뺌) → Kpontan, Mpontanponiks, …, Lponiks, Lponikstan, Ltan
+   */
+  keysOf(name) {
+    // 로마자 두 글자 이하(g·mm·cc·ea 같은 단위, S-OSS의 s)는 낱말로 보지 않는다
+    const words = (String(name === null || name === undefined ? '' : name).toLowerCase().match(/[가-힣]+|[a-z]+/g) || []).filter((x) => !/^[a-z]{1,2}$/.test(x));
+    const memo = this._memo || (this._memo = new Map()); // 같은 낱말(제조사 이름 등)은 한 번만 바꾼다
+    if (memo.size > 50000) memo.clear();
+    const ws = words.slice(0, this.WORDS);
+    const w = ws.map((x) => { let k = memo.get(x); if (k === undefined) { k = this.key(x); memo.set(x, k); } return k; });
+    const sc = ws.map((x) => (/[가-힣]/.test(x) ? 'K' : 'L'));
+    // 맨 앞은 늘 첫 낱말 열쇠(짧으면 빈 글자): 짧은 검색어는 이것과만 맞춘다
+    const out = [w.length && this.skel(w[0]).length >= 2 ? sc[0] + w[0] : ''];
+    for (let i = 0; i < w.length; i++) {
+      let k = '';
+      let t = '';
+      for (let j = i; j < Math.min(w.length, i + this.SPAN); j++) {
+        k = (k + w[j]).replace(/(.)\1+/g, '$1');
+        t = !t || t === sc[j] ? sc[j] : 'M';
+        if (this.skel(k).length >= 2 && out.indexOf(t + k) < 0) out.push(t + k);
+      }
+    }
+    return out;
+  },
+
+  /** 검색어 → 글자 종류 표시 + 소리 열쇠(K 한글만, L 로마자만, M 섞임). 한글·로마자가 없으면 '' */
+  query(text) {
+    const s = String(text === null || text === undefined ? '' : text).toLowerCase();
+    const k = this.key(s);
+    if (!k) return '';
+    const ko = /[가-힣]/.test(s);
+    const la = /[a-z]/.test(s);
+    return (ko && la ? 'M' : ko ? 'K' : 'L') + k;
+  },
+
+  /**
+   * 검색어(query()) → 제품 열쇠들(keysOf()) 중 가장 가까운 것의 차이 비율(0 = 같음). 맞지 않으면 -1.
+   * 발음 맞춤은 한글로 친 말 ↔ 로마자 이름, 로마자로 친 말 ↔ 한글 이름처럼 글자가 다를 때만(섞인 것은 어느 쪽과도).
+   * 같은 글자끼리의 표기 차이(블레이드 ↔ 빌드 플레이트 등)는 비슷한 이름 단계(점수 기준이 있음)에 맡긴다.
+   * 자음 뼈대가 같아야 하고, 비율 MAX_RATIO 이하. 뼈대가 자음 2개 이하이면 첫 낱말 열쇠(keys[0])와 똑같을 때만
+   * (가상 6,541개 시험에서 '사과'가 'BIOGEN 자가'의 둘째 낱말에 맞았다).
+   */
+  score(q, keys) {
+    const qt = String(q || '').charAt(0);
+    const qk = String(q || '').slice(1);
+    const qs = this.skel(qk);
+    if (qs.length < 2) return -1;
+    const short = qs.length <= 2;
+    let best = -1;
+    (keys || []).forEach((x, i) => {
+      if (!x) return;
+      const t = x.charAt(0);
+      if (t === qt && t !== 'M') return; // 같은 글자끼리(한글↔한글·로마자↔로마자)는 비슷한 이름 단계가 맡는다
+      const k = x.slice(1);
+      if (this.skel(k) !== qs || (short && i > 0)) return;
+      const r = this.dist(qk, k) / Math.max(qk.length, k.length);
+      if (qs.length <= 2 && r > 0) return;
+      if (r <= this.MAX_RATIO && (best < 0 || r < best)) best = r;
+    });
+    return best;
+  },
+};
 
 /* eslint no-unused-vars: ["error", { "varsIgnorePattern": "^(SUB|SCREENS|dropCopies|navTabFor)$" }] -- 화면 앞뒤 코드(검증판 app.js, 웹앱 host.js)와 같은 블록에 합쳐져 거기서 쓴다 */
   /* 바깥(host)에서 받는 것: $ $$ esc S toast setTab runOp isMgr askAlpha(text) aiOn() moreAdmin() keepToken(token) fmtDate_ now_ parseDate_ */
@@ -3696,14 +3850,27 @@ function pickClient_(query, rows, nameOf) {
       if (!s && words.length > 1 && words.every((w) => all.indexOf(w) >= 0)) s = 40;
       if (s) hits.push({ s: s, i: i, r: r });
     });
-    return hits.sort((a, b) => b.s - a.s || a.i - b.i).slice(0, 10).map((h) => {
+    // 발음으로 찾기(이슈 #372, 서버와 같은 Phonetic): 글자로 못 찾았을 때만, 가까운 순 최대 5개. 목록에 발음 열쇠(ph)가 없거나(예전 목록·「설정」 끔) 짧은 말이면 하지 않는다
+    const P = list.cols.indexOf('ph');
+    const qk = !hits.length && P >= 0 && typeof Phonetic !== 'undefined' ? Phonetic.query(q) : '';
+    if (qk && Phonetic.skel(qk.slice(1)).length >= 2) {
+      list.rows.forEach((r, i) => {
+        const sc = r[P] ? Phonetic.score(qk, String(r[P]).split('|')) : -1;
+        if (sc >= 0) hits.push({ s: -sc, i: i, r: r });
+      });
+      hits.ph = hits.length > 0;
+    }
+    const out = hits.sort((a, b) => b.s - a.s || a.i - b.i).slice(0, hits.ph ? 5 : 10).map((h) => {
       const o = {};
       list.cols.forEach((k, j) => { o[k] = h.r[j]; });
       const flags = String(o.flags || '');
       return { code: o.code, name: o.name, spec: o.spec, price: o.priceText ? 1 : null, priceText: o.priceText, stock: o.qty, stockAsOf: o.asOf, incomingText: o.incoming, avail: o.avail,
         stockNote: flags.indexOf('C') >= 0 ? '실사 때 수량이 달랐던 품목입니다. 주문 전 물류팀 확인을 권장합니다.' : '', spFlag: flags.indexOf('S') >= 0 };
     });
+    out.ph = !!hits.ph; // 발음으로 찾은 목록(화면이 '발음이 비슷한 이름입니다' 한 줄을 둔다)
+    return out;
   }
+  const PH_LINE = '<span class="mu" id="sPh">발음이 비슷한 이름입니다</span>';
 
   /* ---------- 주문 요청(이슈 #252, 대표 12-21): 품목을 고르는 즉시 규격별 '지금 재고(추정)·입고 예정'. 모자라거나 0이면 그 줄만 빨간 경고 +
      '입고 대기로 넣기 / 다른 규격 보기'. 경고가 있어도 넣을 수 있다(사무실이 판단). 숫자는 휴대폰에 받아 둔 제품 목록(product_list)의
@@ -3855,12 +4022,14 @@ function pickClient_(query, rows, nameOf) {
     return items.map((it) => {
       const none = it.stock === null || it.stock === undefined;
       const zero = !none && it.stock <= 0;
-      const st = none ? ['na', '자료 없음', ''] : zero ? ['no', '재고 없음', 'rd'] : it.stockNote ? ['chk', '확인 필요', 'am'] : ['ok', '재고 있음', 'gn'];
-      const pct = none ? 0 : Math.max(zero ? 0 : 4, Math.round((it.stock / max) * 100));
       const basis = asOfOf(it);
+      const age = stockAge(basis || top);
+      // 기준일이 3일(OD_STALE_DAYS)을 넘은 재고는 초록으로 보이지 않는다(이슈 #372 5번: 11일 전 재고가 초록 '재고 있음'으로 보였다). 새 배지는 없음
+      const st = none ? ['na', '자료 없음', ''] : zero ? ['no', '재고 없음', 'rd'] : it.stockNote ? ['chk', '확인 필요', 'am'] : age > OD_STALE_DAYS ? ['ok old', '재고 있음', ''] : ['ok', '재고 있음', 'gn'];
+      const pct = none ? 0 : Math.max(zero ? 0 : 4, Math.round((it.stock / max) * 100));
       return '<div class="cd stk ' + st[0] + (many ? ' many' : '') + (it.changed ? ' chg' : '') + '" data-code="' + esc(it.code || '') + '"><div class="row"><span class="nm">' + esc(it.name) + (it.spec ? '<br><span class="sp">' + esc(it.spec) + '</span>' : '') + '</span><span class="tg ' + st[2] + '">' + st[1] + '</span></div>' +
         '<div class="qty">' + (none ? '<b>재고 정보 없음</b>' : '<b>' + it.stock.toLocaleString('ko-KR') + '</b><span>개</span>') + '</div>' +
-        (!none && top && basis === top ? '' : '<span class="asof">' + esc(none ? '이 제품은 재고 자료에 없습니다' : '기준 ' + (basis && basis !== '미상' ? basis : '시각 미상')) + '</span>') +
+        (!none && top && basis === top ? '' : '<span class="asof">' + esc(none ? '이 제품은 재고 자료에 없습니다' : '기준 ' + (basis && basis !== '미상' ? basis + ageText(basis) : '시각 미상')) + '</span>') +
         (none ? '' : '<div class="meter"><i style="width:' + pct + '%"></i></div>') +
         (it.byWarehouse && it.byWarehouse.length > 1 ? '<div class="wh">' + it.byWarehouse.map((w) => '<div class="row"><span>' + esc(w.warehouse) + '</span><b class="num">' + w.qty.toLocaleString('ko-KR') + '</b></div>').join('') + '</div>' : '') +
         (it.incomingText ? '<span class="inc">' + esc(it.incomingText) + '</span>' : (zero && !it.stockNote ? '<span class="mu">입고 예정 정보 없음 — 물류팀 확인 필요</span>' : '')) +
@@ -3870,9 +4039,17 @@ function pickClient_(query, rows, nameOf) {
     }).join('');
   }
   function latestAsOf(items) { return items.map(asOfOf).filter((x) => x && x !== '미상').sort().pop() || ''; }
+  // 재고 기준일이 오늘에서 며칠 전인지(날짜를 못 읽으면 0). 3일(OD_STALE_DAYS)을 넘으면 기준일 옆에 '(N일 전)'을 붙이고 초록 점을 뺀다(이슈 #372 5번)
+  function stockAge(asOf) {
+    const d = String(asOf || '').slice(0, 10);
+    return /^\d{4}-\d{2}-\d{2}$/.test(d) ? Math.round((parseDate_(fmtDate_(now_())) - parseDate_(d)) / 86400000) : 0;
+  }
+  const ageText = (asOf) => { const n = stockAge(asOf); return n > OD_STALE_DAYS ? ' (' + n + '일 전)' : ''; };
   const stockBasis = (items) => {
     const latest = latestAsOf(items);
-    return latest ? '<span class="basis">재고 기준 ' + esc(latest) + '</span>' : '';
+    if (!latest) return '';
+    const old = stockAge(latest) > OD_STALE_DAYS;
+    return '<span class="basis' + (old ? ' old' : '') + '">재고 기준 ' + esc(latest + ageText(latest)) + '</span>';
   };
   async function renderStock() {
     const q = String(S.arg || '').trim();
@@ -3898,7 +4075,7 @@ function pickClient_(query, rows, nameOf) {
       if (before === null) before = box.innerHTML;
       if (!v) { box.innerHTML = before; return; }
       const hits = plistFind(v, list);
-      box.innerHTML = hits.length ? stockBasis(hits) + stockCards(hits) + '<span class="mu" id="sHint">찾기를 누르면 비슷한 이름까지 찾습니다</span>'
+      box.innerHTML = hits.length ? (hits.ph ? PH_LINE : '') + stockBasis(hits) + stockCards(hits) + '<span class="mu" id="sHint">찾기를 누르면 비슷한 이름까지 찾습니다</span>'
         : '<span class="mu" id="sHint">휴대폰에 받아 둔 목록에는 없습니다 — 찾기를 누르면 서버에서 찾습니다</span>';
     };
     $$('#sRecent [data-q]').forEach((x) => { x.onclick = () => go('stock', x.dataset.q); });
@@ -3922,7 +4099,7 @@ function pickClient_(query, rows, nameOf) {
     // 1단계: 휴대폰 목록에서 바로(정확히·앞부분이 맞는 것부터). 2단계: 서버 결과로 숫자를 고치고 새로 찾은 것을 아래에 붙인다
     const list = plist();
     const local = list ? plistFind(q, list) : [];
-    if (local.length) out.innerHTML = stockBasis(local) + stockCards(local) + '<span class="mu more" id="sMore">' + WAVE + '더 찾는 중…</span>';
+    if (local.length) out.innerHTML = (local.ph ? PH_LINE : '') + stockBasis(local) + stockCards(local) + '<span class="mu more" id="sMore">' + WAVE + '더 찾는 중…</span>';
     else out.innerHTML = '<div class="sk-wrap" role="status" aria-label="찾는 중"><i class="sk sk-stk"></i><i class="sk sk-stk"></i>' + waitHtml('창고 재고 확인하는 중 — ' + q) + '</div>';
     const r = await safe('products', { q: q });
     if (!out.isConnected) return; // 그 사이 다른 화면으로 옮김
@@ -3946,11 +4123,13 @@ function pickClient_(query, rows, nameOf) {
     const shown = local.map((it) => it.code);
     const added = local.length ? r.items.filter((it) => !it.code || shown.indexOf(it.code) < 0) : r.items;
     const all = first.concat(added);
-    let o = stockBasis(all) + stockCards(first, all);
+    // 휴대폰은 발음으로 찾았어도 서버가 다른 단계(글자·대분류·비슷한 이름)로 찾았으면 '발음이 비슷한 이름입니다' 줄을 뺀다(이슈 #372)
+    let o = (local.ph && r.byPhonetic ? PH_LINE : '') + stockBasis(all) + stockCards(first, all);
     if (local.length && added.length) o += '<span class="mu" id="sAdded">' + (r.fuzzy ? '비슷한 제품 ' : '서버에서 ') + added.length + '건 더 찾았습니다</span>';
     o += stockCards(added, all);
     out.innerHTML = o || errCard('찾는 제품이 없습니다.');
-    if (r.fuzzy && !local.length) out.insertAdjacentHTML('afterbegin', '<span class="note">' + esc(r.message) + '</span>');
+    if (r.byPhonetic && !local.length) out.insertAdjacentHTML('afterbegin', PH_LINE); // 발음으로 찾음(이슈 #372): 작은 한 줄
+    else if (r.fuzzy && !local.length) out.insertAdjacentHTML('afterbegin', '<span class="note">' + esc(r.message) + '</span>');
     if ((r.byCategory || r.byMatch) && !local.length) out.insertAdjacentHTML('afterbegin', '<span class="mu" id="sCat">' + esc(r.message) + '</span>'); // 대분류·품목 매칭표로 찾음(이슈 #291)
     if (r.specLine) out.insertAdjacentHTML('afterbegin', '<span class="mu" id="sSpec">사양 ' + esc(r.specLine) + '</span>'); // 제품사양(출처 표기, 이슈 #45)
   }
