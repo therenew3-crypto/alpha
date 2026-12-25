@@ -622,7 +622,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = 'a27a19b'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '6fe0e6c'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -684,8 +684,10 @@ const GPT_URL = "";
   function call(op, params, why) {
     const quiet = isQuiet(op, params);
     const p = Object.assign({}, params || {});
-    delete p._bg; // 화면 안에서만 쓰는 표시(서버로 보내지 않음)
-    const k = op + '|' + JSON.stringify(p);
+    const bg = !!p._bg;
+    delete p._bg;
+    const k = op + '|' + JSON.stringify(p); // 같은 요청이면 뒤에서 받는 것이든 아니든 한 번만
+    if (bg) p._bg = 'Y'; // 뒤에서 다시 받는 요청(이슈 #361): 서버가 감사로그 메모 '뒤에서'로 남겨 시험 집계의 직접 누른 수·대기에서 뺀다
     if (inflight[k]) return inflight[k];
     const bar = !SAVE_OPS[op]; // 저장은 화면이 먼저 끝나므로(이슈 #34) 위쪽 '기다리는 중' 막대를 띄우지 않는다
     if (bar) busy(1, op, quiet);
@@ -2708,7 +2710,7 @@ function pickClient_(query, rows, nameOf) {
     $('#dCancel').onclick = () => { out.innerHTML = ''; if ($('#rOrg')) $('#rOrg').hidden = false; $('#rText').focus(); };
     // 저장은 화면이 먼저 끝나게(이슈 #34): 누르면 바로 '저장됨(보내는 중)'을 보이고 서버 답은 뒤에서 받는다. 실패하면 그 자리에 '다시 보내기'
     $('#dSave').onclick = () => {
-      const body = { client: saveAs, content: $('#dContent').value, nextAction: $('#dNext').value, nextDate: $('#dDate').value, tags: draft.tags || '' };
+      const body = { client: saveAs, content: $('#dContent').value, nextAction: $('#dNext').value, nextDate: $('#dDate').value, tags: draft.tags || '', source: '앱' }; // 출처 '앱'(이슈 #361: 앱 입력과 AI 대화 입력을 나눠 센다)
       const done = ['방문 기록 저장 — 본부장 화면에 올라감'];
       if (body.nextDate) done.push(fmtDate_(parseDate_(body.nextDate), 'M/d (E)') + ' 일정 등록');
       // 강조 버튼은 하나만: 저장 뒤에는 '거래처로 돌아가기'만 강조(위 '정리해 보기'는 테두리 버튼으로 낮춤), 보내지 못했으면 '다시 보내기'만 강조
@@ -3349,7 +3351,7 @@ function pickClient_(query, rows, nameOf) {
     c.textContent = '기록하는 중';
     try {
       // 방문 없는 연락 기록: 머리말은 CONTACT_ONLY_JOURNAL_PREFIXES(FeatWrite.js)와 같아야 '기록함'으로 치지 않는다
-      await runOp('journal_create', { client: client, content: '알파 제안: 카톡 안내문 보냄(카톡 주문·택배 권유).' });
+      await runOp('journal_create', { client: client, content: '알파 제안: 카톡 안내문 보냄(카톡 주문·택배 권유).', source: '앱 자동' }); // 방문 기록이 아님(이슈 #361)
       c.textContent = '연락함 오늘';
     } catch (e) {
       c.disabled = false;
@@ -4017,7 +4019,7 @@ function pickClient_(query, rows, nameOf) {
         $$('[data-sta]', out).forEach((c) => {
           c.onclick = async () => {
             c.disabled = true;
-            try { await runOp('journal_create', { client: x.targetClients[+c.dataset.sta], content: '특판 안내 보냄: ' + spTitle(x) + ' ' + x.priceText + '.' }); c.textContent = '보냄 ✓'; } catch (e) { c.disabled = false; toast('기록하지 못했습니다. ' + e.message.replace(/^[A-Z_]+: /, '')); }
+            try { await runOp('journal_create', { client: x.targetClients[+c.dataset.sta], content: '특판 안내 보냄: ' + spTitle(x) + ' ' + x.priceText + '.', source: '앱 자동' }); c.textContent = '보냄 ✓'; } catch (e) { c.disabled = false; toast('기록하지 못했습니다. ' + e.message.replace(/^[A-Z_]+: /, '')); }
           };
         });
       };
@@ -4123,6 +4125,8 @@ function pickClient_(query, rows, nameOf) {
     }
     // 못 찾은 제품 검색어(이슈 #291 5번, 관리자·총괄): 접어 두고, 펼칠 때 목록을 부른다. 말을 누르면 제품을 골라 매칭표에 한 번에 넣는다
     if (cc && cc.searchMiss && !viewing()) h += '<details class="cd mgm" id="smBox"><summary class="row"><span>못 찾은 제품 검색어<br><span class="mu">최근 30일 · 제품을 골라 품목 매칭표에 넣기</span></span>' + CHEV + '</summary><div id="smL"></div></details>';
+    // 시험 사용 집계(이슈 #361, 관리자 본인만, 01-04 판정용): 접어 두고 펼칠 때만 부른다. 순위·점수 없음. 시험이 끝나면 뺀다(기간은 서버의 TrialStats.TRIAL_FROM~TO, 화면은 보내지 않는다)
+    if (cc && cc.trialStats && !viewing()) h += '<details class="cd mgm" id="tsBox"><summary class="row"><span>시험 사용 집계<br><span class="mu">시험 기간 12-28~01-03 · 사원·날짜별(판정용, 평가에 쓰지 않음)</span></span>' + CHEV + '</summary><div id="tsL"></div></details>';
     // 휴면 거래처 광고 카톡(이슈 #145): 관리자 본인만. 건수·예상 비용 한 줄, 대기 목록은 눌러서. 실제 발송 없음
     const ad = cc && cc.adKakao;
     if (ad && S.rep && S.rep.role === '관리자' && !S.viewAs) {
@@ -4154,6 +4158,18 @@ function pickClient_(query, rows, nameOf) {
       toast(r.count.toLocaleString('ko-KR') + '건을 내려받았습니다.');
     };
     if ($('#smBox')) $('#smBox').ontoggle = () => { if ($('#smBox').open && !$('#smL').dataset.done) searchMissList($('#smL')); };
+    if ($('#tsBox')) $('#tsBox').ontoggle = async () => {
+      const box = $('#tsL');
+      if (!$('#tsBox').open || box.dataset.done) return;
+      box.dataset.done = '1';
+      box.innerHTML = '<span class="mu">불러오는 중…</span>';
+      const r = await safe('trial_stats', {});
+      if (r.__error) { box.innerHTML = errCard(r.__error); return; }
+      const sec = (ms) => (ms === null || ms === undefined ? '—' : (ms / 1000).toFixed(1) + '초');
+      box.innerHTML = (r.rows.length ? r.rows.map((x) => '<div class="row"><span>' + esc(String(x.date).slice(5) + ' ' + x.rep) + '<br><span class="mu sm">' +
+        esc('누름 ' + x.calls + ' · 일지 앱 ' + x.journalsApp + '·카톡 캡처 ' + x.journalsKakao + '·AI ' + x.journalsGpt + (x.journalsProxy ? '·대신 입력 ' + x.journalsProxy : '') + ' · 실패 ' + x.fails + ' · 대기 ' + x.waitCount + '건 상위 5% ' + sec(x.waitP95) + ' · 2.5초 넘음 ' + x.waitSlow + (x.slowOps ? '(' + x.slowOps + ')' : '')) +
+        '</span></span></div>').join('') : '<span class="mu">기간 안 기록이 없습니다.</span>') + '<span class="mu sm">' + esc(r.note) + '</span>';
+    };
     if ($('#adQ')) {
       $('#adQ').onclick = async () => {
         $('#adQ').disabled = true;
