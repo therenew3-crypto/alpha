@@ -622,7 +622,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '6fe0e6c'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '89ce05b'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -716,7 +716,8 @@ const GPT_URL = "";
     if (!(typeof API_URL === 'string' && API_URL)) return slow('서버주소 없음');
     if (!params.token || params.pin) return slow('PIN 로그인');
     if (params._fresh && !CALC_OPS[op]) return slow('낡은 사본 뒤 새로 계산'); // 이슈 #157. 빠른 서버가 계산하는 화면은 빠른 서버가 먼저 새로 계산(이슈 #280)
-    return fastCall(op, params).then((r) => (r.ok ? r : slow('놓침:' + r.why)));
+    // 빠른 서버의 오류 답(fast:true, 제품 검색 못 찾음 — 앱스 스크립트와 같은 답)은 그대로 쓴다(이슈 #280 12-25 후속: 같은 검색을 앱스 스크립트에 다시 묻지 않게)
+    return fastCall(op, params).then((r) => (r.ok || r.fast ? r : slow('놓침:' + r.why)));
   }
   // 낡은 사본(이슈 #157): 서버가 계산 시각(stale)을 붙여 준 사본은 화면이 '○분 전 자료'로 먼저 보이고 새로 계산을 부탁한다.
   // 표시는 저장하지 않게(JSON에 안 나오게) 숨은 속성으로 붙인다. 로그인 응답의 홈(home)에도 같이
@@ -727,13 +728,15 @@ const GPT_URL = "";
   }
   // 이 페이지에서 마지막으로 부른 빠른 조회 서버가 연결 실패·2.5초 넘김이면 true(이슈 #361: 그때 PIN 로그인은 홈을 함께 받는다)
   let fastDown = false;
+  // 주소의 fe=1: 이 화면 코드가 빠른 서버의 오류 답(fast:true)을 그대로 쓸 줄 안다는 표시(이슈 #280 12-25 후속). 없으면(예전 화면) 빠른 서버가 오류 답 대신 앱스 스크립트로 넘긴다.
+  // 본문이 아니라 주소에 두어 예전 빠른 서버는 모르고 지나간다(본문의 모르는 칸은 '조건 있음'으로 놓친다)
   function fastCall(op, params) {
     const ctl = typeof AbortController === 'function' ? new AbortController() : null;
     const t = ctl ? setTimeout(() => ctl.abort(), 2500) : null;
-    return fetch(API_URL + '/app/q?op=' + encodeURIComponent(op), {
+    return fetch(API_URL + '/app/q?op=' + encodeURIComponent(op) + '&fe=1', {
       method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(params), signal: ctl ? ctl.signal : undefined,
     }).then((r) => r.json())
-      .then((r) => { fastDown = false; return r && r.ok && r.data ? markStale(r) : { ok: false, why: (r && r.why) || '답 형식' }; })
+      .then((r) => { fastDown = false; return r && r.ok && r.data ? markStale(r) : r && r.fast && r.ok === false && r.error && r.error.code ? r : { ok: false, why: (r && r.why) || '답 형식' }; })
       .catch((e) => { fastDown = true; return { ok: false, why: e && e.name === 'AbortError' ? '2.5초 넘김' : '연결 실패' }; })
       .finally(() => clearTimeout(t));
   }
