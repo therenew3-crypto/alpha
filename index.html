@@ -622,7 +622,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '2202c47'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '2a81e23'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -708,7 +708,7 @@ const GPT_URL = "";
   const CALC_STALE_OK = { visit_list: 1 }; // 빠른 서버가 낡은 사본으로 먼저 주는 화면(api-worker CALC_STALE_OK와 같게): 새로 계산(_fresh)은 빠른 서버가 'DB 낡음'으로 넘기므로 바로 앱스 스크립트(PR 367 리뷰)
   CALC_OPS.daily_report = 1; // 일일 보고(이슈 #280 HQ 12-25 2번): 보는 중·날짜가 붙어도 빠른 서버가 먼저 계산(못 하면 미리 계산한 사본, 그다음 앱스 스크립트)
   function callServer(op, params, why, lf) {
-    if (!FAST_OPS[op] || (op === 'team' && params.check)) return slowCall(op, params); // team: 사본(board=Y·다녀온 곳 달력·하루 상세)이나 빠른 서버 계산(사원 고르기 target 등, 이슈 #280). 동선 점검(check=Y)은 지도 계산이라 앱스 스크립트
+    if (!FAST_OPS[op]) return slowCall(op, params); // team: 사본(board=Y·다녀온 곳 달력·하루 상세)이나 빠른 서버 계산(사원 고르기 target 등, 이슈 #280). 동선 점검(check=Y)도 빠른 서버가 먼저(TMAP 키가 없으면 넘긴다, #280 결정 12-25 18:15)
     // 거래처 화면(이슈 #280)은 이름만 준 것만 빠른 서버(DB 계산)로. 지난 일 더 보기·품목 등 조건이 붙으면 앱스 스크립트
     // 실적 카드·미수 확인·일일 보고(이슈 #280): 늘 부르는 조건 그대로일 때만 빠른 서버 사본으로(다른 사원 화면을 보는 중이면 빠른 서버가 앱스 스크립트로 넘긴다)
     const FIXED = { sales: { period: 'this_month', daily: 'Y' }, recv_check: {}, daily_report: {} }[op];
@@ -716,8 +716,8 @@ const GPT_URL = "";
     if (FIXED && !CALC_OPS[op] && (Object.keys(params).some((k) => ['token', '_w', '_bg', '_fresh'].indexOf(k) < 0 && FIXED[k] !== params[k]) || Object.keys(FIXED).some((k) => params[k] !== FIXED[k]))) return slowCall(op, params);
     if (op === 'client' && Object.keys(params).some((k) => ['token', 'viewAs', 'name', '_w', '_bg', '_fresh'].indexOf(k) < 0)) return slowCall(op, params);
     // 빠른 서버가 직접 계산하는 화면(이슈 #280): 조건 없이 부른 것만(그 밖은 앱스 스크립트)
-    // 지역 방문 리스트(visit_list region, 이슈 #280)만 빠른 서버로. 꼭 갈 곳 동선(must)·주차(parking)는 TMAP 계산이라 바로 앱스 스크립트
-    if (op === 'visit_list' && Object.keys(params).some((k) => ['token', 'viewAs', 'region', 'limit', 'target', '_w', '_bg', '_fresh'].indexOf(k) < 0)) return slowCall(op, params);
+    // 지역 방문 리스트(visit_list region, 이슈 #280)와 꼭 갈 곳 동선(must)·주차(parking)·동선 점검(check)을 빠른 서버로(TMAP 키가 빠른 서버에 없으면 'TMAP 키 없음'으로 넘긴다, #280 결정 12-25 18:15)
+    if (op === 'visit_list' && Object.keys(params).some((k) => ['token', 'viewAs', 'region', 'limit', 'target', 'must', 'start', 'back', 'check', 'times', 'stays', 'parking', 'name', 'lat', 'lon', 'poi', '_w', '_bg', '_fresh'].indexOf(k) < 0)) return slowCall(op, params);
     if ((op === 'ship_check' || op === 'data_status') && Object.keys(params).some((k) => ['token', 'viewAs', '_w', '_bg', '_fresh'].indexOf(k) < 0)) return slowCall(op, params);
     const tag = (typeof EXEC_URL === 'string' && EXEC_URL ? 'web' : 'gas') + (why ? ' ' + why : '');
     const slow = (miss) => slowCall(op, Object.assign({}, params, { _f: tag + ' ' + miss }));
@@ -741,14 +741,19 @@ const GPT_URL = "";
   // 로그인(me)에 붙이면 홈을 못 붙여도 내 정보만 먼저 받는다(홈은 기기 사본을 먼저 그리고 따로 받음). 낡은 자료를 받은 화면은 _fresh로 새로 계산을 부탁한다
   // 주소의 fe=1: 이 화면 코드가 빠른 서버의 오류 답(fast:true)을 그대로 쓸 줄 안다는 표시(이슈 #280 12-25 후속). 없으면(예전 화면) 빠른 서버가 오류 답 대신 앱스 스크립트로 넘긴다.
   // 본문이 아니라 주소에 두어 예전 빠른 서버는 모르고 지나간다(본문의 모르는 칸은 '조건 있음'으로 놓친다)
+  // TMAP(지도)을 부르는 조건(꼭 갈 곳 동선·주차·동선 점검)은 5초까지 기다리고 빠른 서버에 w=4500을 알린다(PR 381 리뷰 H1: 빠른 서버가 이미 보낸 TMAP 답을 받기 전에
+  // 끊으면 앱스 스크립트가 TMAP을 또 불러 하루 한도를 두 번 쓴다. 앱스 스크립트로 가도 약 8초라 기다리는 편이 빠르다). 빠른 서버 tmapWanted와 같은 조건
+  const TMAP_WAIT = 4500;
+  const tmapOp = (op, p) => (op === 'visit_list' && (p.parking === 'Y' || !!String(p.must || '').trim())) || (op === 'team' && p.check === 'Y');
   function fastCall(op, params, last) {
     const ctl = typeof AbortController === 'function' ? new AbortController() : null;
-    const t = ctl ? setTimeout(() => ctl.abort(), 2500) : null;
-    return fetch(API_URL + '/app/q?op=' + encodeURIComponent(op) + '&fe=1' + (last ? '&last=1' : ''), {
+    const tw = tmapOp(op, params);
+    const t = ctl ? setTimeout(() => ctl.abort(), tw ? TMAP_WAIT + 500 : 2500) : null;
+    return fetch(API_URL + '/app/q?op=' + encodeURIComponent(op) + '&fe=1' + (last ? '&last=1' : '') + (tw ? '&w=' + TMAP_WAIT : ''), {
       method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(params), signal: ctl ? ctl.signal : undefined,
     }).then((r) => r.json())
       .then((r) => { fastDown = false; return r && r.ok && r.data ? markStale(r) : r && r.fast && r.ok === false && r.error && r.error.code ? r : { ok: false, why: (r && r.why) || '답 형식' }; })
-      .catch((e) => { fastDown = true; return { ok: false, why: e && e.name === 'AbortError' ? '2.5초 넘김' : '연결 실패' }; })
+      .catch((e) => { fastDown = true; return { ok: false, why: e && e.name === 'AbortError' ? (tw ? '5초 넘김' : '2.5초 넘김') : '연결 실패' }; })
       .finally(() => clearTimeout(t));
   }
   function slowCall(op, params) {
