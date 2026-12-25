@@ -622,7 +622,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '26b2528'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '2202c47'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -1364,7 +1364,8 @@ function pickClient_(query, rows, nameOf) {
           '<div class="list">' + mine.filter((r) => r.urgent).concat(mine.filter((r) => !r.urgent)).map(who).join('') + '</div></details>';
       }).join('') +
         (b0.others || []).map((o) => '<span class="mu" data-divrow>' + esc(o.rep + '(' + o.division + ') ' + ((salesOfTab(o, tab) || {}).amountText || '0원')) + '</span>').join('') +
-        (b0.unassigned ? '<span class="mu" data-divrow>' + esc('담당 없음 ' + ((salesOfTab(b0.unassigned, tab) || {}).amountText || b0.unassigned.monthText) + ' (퇴사자·사무실 코드 등)') + '</span>' : '') + '</div>';
+        (b0.unassigned ? '<span class="mu" data-divrow>' + esc('담당 없음 ' + ((salesOfTab(b0.unassigned, tab) || {}).amountText || b0.unassigned.monthText) + ' (퇴사자·관리자 등)') + '</span>' : '') +
+        (b0.nonRep ? '<span class="mu" data-divrow>' + esc('영업사원 외 ' + ((salesOfTab(b0.nonRep, tab) || {}).amountText || b0.nonRep.monthText) + ' (영업사원 표에 없는 담당·빈칸)') + '</span>' : '') + '</div>';
     }
     if (b0.subs && !dv) h += '<div class="cd" id="bdSubs">' + cardLabel('리뉴 정기배송') + '<span class="mu">' + esc(b0.subs.line) + '</span></div>'; // 이슈 #185
     if (b0.suggest && !dv) h += '<div class="cd" id="bdSuggest">' + cardLabel('알파 제안') + '<span class="mu">' + esc(b0.suggest.line) + '</span></div>'; // 이슈 #186
@@ -1382,8 +1383,8 @@ function pickClient_(query, rows, nameOf) {
       BOARD_COLS.map((c) => '<th><button class="lnk' + (c[0] === sortKey ? ' on' : '') + '" data-sort="' + c[0] + '">' + esc(c[1]) + '</button></th>').join('') + '</tr></thead><tbody>' +
       rows.map((r) => '<tr><th><button class="lnk" data-go="board" data-arg="' + esc(r.rep) + '">' + esc(r.rep) + '</button>' + (r.flag ? '<span class="flag' + (r.urgent ? '' : ' gy') + '">' + esc(r.flag) + '</span>' : '') + '</th>' +
         BOARD_COLS.map((c) => '<td class="num">' + c[2](r) + '</td>').join('') + '</tr>').join('') +
-      (b.unassigned ? '<tr class="un"><th>담당 미지정<span class="mu">' + esc(b.unassigned.names.slice(0, 4).join(', ') + (b.unassigned.names.length > 4 ? ' 외' : '')) + '</span></th>' +
-        BOARD_COLS.map((c) => '<td class="num">' + c[2](b.unassigned) + '</td>').join('') + '</tr>' : '') +
+      [b.unassigned, b.nonRep].filter(Boolean).map((g) => '<tr class="un"><th>' + esc(g.rep) + '<span class="mu">' + esc(g.names.slice(0, 4).join(', ') + (g.names.length > 4 ? ' 외' : '')) + '</span></th>' +
+        BOARD_COLS.map((c) => '<td class="num">' + c[2](g) + '</td>').join('') + '</tr>').join('') +
       '</tbody></table></div></div>';
     // 카톡에서(이슈 #60): 답 없는 질문·반복 제품 이슈. 없으면 카드도 없음
     const kk = b.kakao;
