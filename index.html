@@ -629,7 +629,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = 'e57c807'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '1fa0666'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -714,6 +714,7 @@ const GPT_URL = "";
   const CALC_OPS = { ship_check: 1, data_status: 1, team: 1, portfolio: 1, product_list: 1, recv_check: 1, collect_list: 1, client: 1, products: 1, sales: 1, briefing: 1, client_names: 1, client_index: 1, visit_list: 1 }; // 빠른 서버가 직접 계산할 수 있는 화면(이슈 #280·#286, api-worker CALC와 같게. briefing: 홈 '새로 계산'도 빠른 서버가 먼저. 거래처 검색 목록도 낡으면 빠른 서버가 새로 계산, 이슈 #298)
   const CALC_STALE_OK = { visit_list: 1 }; // 빠른 서버가 낡은 사본으로 먼저 주는 화면(api-worker CALC_STALE_OK와 같게): 새로 계산(_fresh)은 빠른 서버가 'DB 낡음'으로 넘기므로 바로 앱스 스크립트(PR 367 리뷰)
   CALC_OPS.daily_report = 1; // 일일 보고(이슈 #280 HQ 12-25 2번): 보는 중·날짜가 붙어도 빠른 서버가 먼저 계산(못 하면 미리 계산한 사본, 그다음 앱스 스크립트)
+  FAST_OPS.sales_kit = 1; CALC_OPS.sales_kit = 1; // 맞춤 영업 자료('제안' 화면, #298 HQ 12-26 01:30 2번): 앱스 스크립트 3.8~7.0초 → 빠른 서버가 먼저 계산(못 하면 앱스 스크립트)
   function callServer(op, params, why, lf) {
     if (!FAST_OPS[op]) return slowCall(op, params); // team: 사본(board=Y·다녀온 곳 달력·하루 상세)이나 빠른 서버 계산(사원 고르기 target 등, 이슈 #280). 동선 점검(check=Y)도 빠른 서버가 먼저(TMAP 키가 없으면 넘긴다, #280 결정 12-25 18:15)
     // 거래처 화면(이슈 #280)은 이름만 준 것만 빠른 서버(DB 계산)로. 지난 일 더 보기·품목 등 조건이 붙으면 앱스 스크립트
