@@ -548,6 +548,7 @@ details.cd>summary{list-style:none;cursor:pointer}
 .trsk{display:flex;flex-direction:column;gap:8px}.trsk .sk{height:44px;border-radius:var(--r-sm);animation:none}
 .trchev{font-size:18px;transition:transform .15s}.trrow[aria-expanded="true"] .trchev{transform:rotate(180deg)}
 .trbody{padding:0 0 8px 4px;display:flex;flex-direction:column;gap:6px}.trit{display:grid;grid-template-columns:46px 1fr;gap:6px;font-size:14px;line-height:1.4}
+button.trit{border:0;background:none;padding:0;width:100%;text-align:left;color:inherit;font-family:inherit;cursor:pointer}
 .trlink{align-self:flex-end;font-size:13px}.trbody[hidden]{display:none}
 /* 주문 요청(이슈 #252): 재고가 모자란 줄만 빨간 바탕 */
 .odl{display:grid;gap:6px;padding-bottom:10px;border-bottom:1px solid var(--line)}.odWarn{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:var(--r-sm);background:var(--redbg)}
@@ -628,7 +629,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '96b0c89'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '4d584c0'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -4781,8 +4782,9 @@ var Phonetic = {
     const who = TRAIL.who;
     const shift = (n) => { const d = parseDate_(day); d.setDate(d.getDate() + n); return ymd(d); };
     const reps = (t.reps || []).filter((r) => !who || r.rep === who);
-    const line = (x) => '<div class="trit"><span class="mu num">' + esc(x.time) + '</span><span>' + esc(x.kind === '방문' ? x.place : x.kind + (x.place ? ' · ' + x.place : '')) +
-      (x.memo || x.with || x.note ? '<br><span class="mu">' + esc([x.memo ? '“' + x.memo + '”' : '', x.with ? x.with + ' 동행' : '', x.note].filter(Boolean).join(' · ')) + '</span>' : '') + '</span></div>';
+    // 방문 줄은 누르면 그 거래처 화면(지난 일에 일지 전체, #298 7번: 여기 글은 첫 줄 40자뿐이라 일지를 끝까지 볼 길이 없었다)
+    const line = (x) => (trailVisit(x) ? '<button class="trit" data-go="visit" data-arg="' + esc(x.place) + '">' : '<div class="trit">') + '<span class="mu num">' + esc(x.time) + '</span><span>' + esc(x.kind === '방문' ? x.place : x.kind + (x.place ? ' · ' + x.place : '')) +
+      (x.memo || x.with || x.note ? '<br><span class="mu">' + esc([x.memo ? '“' + x.memo + '”' : '', x.with ? x.with + ' 동행' : '', x.note].filter(Boolean).join(' · ')) + '</span>' : '') + '</span>' + (trailVisit(x) ? '</button>' : '</div>');
     let h = '<div class="btns2"><button class="bt sm bo" data-sh="-1">‹ 전날</button><b class="num" style="text-align:center;align-self:center">' + esc(t.label) + '</b><button class="bt sm bo" data-sh="1"' + (shift(1) > ymd(now_()) ? ' disabled' : '') + '>다음 날 ›</button></div>';
     h += '<div class="cd"><div class="list">' + (reps.length ? reps.map((r) => {
       const k = day + '|' + r.rep;
@@ -4816,9 +4818,11 @@ var Phonetic = {
     });
   }
   /* 사원 한 명의 타임라인(시각·종류·장소·동행) + 동선 점검 버튼 */
+  // 방문 줄(거래처 이름이 있음)은 누르면 거래처 화면으로 — 일지 전체는 거래처 화면 '지난 일'에 있다(#298 7번)
+  const trailVisit = (x) => x.kind === '방문' && !!x.place;
   function trailItems(t) {
-    return '<div class="cd"><div class="list">' + (t.items.length ? t.items.map((x) => '<div class="row"><span><span class="mu">' + esc(x.time) + ' · ' + esc(x.kind) + '</span><br>' + esc(x.place || (x.kind === '사무실 도착' ? '사무실' : '')) +
-      (x.memo || x.with || x.note ? '<br><span class="mu">' + esc([x.memo ? '“' + x.memo + '”' : '', x.with ? x.with + ' 동행' : '', x.note].filter(Boolean).join(' · ')) + '</span>' : '') + '</span></div>').join('')
+    return '<div class="cd"><div class="list">' + (t.items.length ? t.items.map((x) => (trailVisit(x) ? '<button class="row lk" data-go="visit" data-arg="' + esc(x.place) + '">' : '<div class="row">') + '<span><span class="mu">' + esc(x.time) + ' · ' + esc(x.kind) + '</span><br>' + esc(x.place || (x.kind === '사무실 도착' ? '사무실' : '')) +
+      (x.memo || x.with || x.note ? '<br><span class="mu">' + esc([x.memo ? '“' + x.memo + '”' : '', x.with ? x.with + ' 동행' : '', x.note].filter(Boolean).join(' · ')) + '</span>' : '') + '</span>' + (trailVisit(x) ? '<span class="mu" aria-hidden="true">›</span></button>' : '</div>')).join('')
       : '<span class="mu">이 날 올라온 보고가 없습니다.</span>') + '</div></div>' +
       (t.visits >= 2 && trailCheckOk() ? '<div class="trCheck"><button class="bt bo trGo">' + IC.nav + '동선 점검(다닌 순서 vs 추천 순서)</button></div>' : '');
   }
