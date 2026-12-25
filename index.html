@@ -622,7 +622,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '996410e'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '26b2528'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -686,6 +686,10 @@ const GPT_URL = "";
     const p = Object.assign({}, params || {});
     const bg = !!p._bg;
     delete p._bg;
+    // 지난 답을 먼저 받아도 되는 화면(_lf, 이슈 #280 12-25): 낡은 자료(__stale)를 받으면 '○분 전 자료'로 보이고 새로 계산을 부탁하는 곳(screens.js lastFirst·첫 화면)만 붙인다.
+    // 서버에는 보내지 않고 빠른 서버 주소에 last=1로만 알린다(캐시 열쇠·같은 요청 묶기에 넣지 않음)
+    const lf = !!p._lf;
+    delete p._lf;
     const k = op + '|' + JSON.stringify(p); // 같은 요청이면 뒤에서 받는 것이든 아니든 한 번만
     if (bg) p._bg = 'Y'; // 뒤에서 다시 받는 요청(이슈 #361): 서버가 감사로그 메모 '뒤에서'로 남겨 시험 집계의 직접 누른 수·대기에서 뺀다
     if (inflight[k]) return inflight[k];
@@ -693,7 +697,7 @@ const GPT_URL = "";
     if (bar) busy(1, op, quiet);
     if (S.lastWait) { p._w = S.lastWait; S.lastWait = ''; }
     const t0 = Date.now();
-    inflight[k] = callServer(op, p, why).then((r) => { S.lastWait = op + ':' + Math.min(Date.now() - t0, 9999999); if (fpWait && r && r.ok && /_(create|save|update|ack)$/.test(op)) setTimeout(fpFlush, 300); return r; }).finally(() => { delete inflight[k]; if (bar) busy(-1, op, quiet); });
+    inflight[k] = callServer(op, p, why, lf).then((r) => { S.lastWait = op + ':' + Math.min(Date.now() - t0, 9999999); if (fpWait && r && r.ok && /_(create|save|update|ack)$/.test(op)) setTimeout(fpFlush, 300); return r; }).finally(() => { delete inflight[k]; if (bar) busy(-1, op, quiet); });
     return inflight[k];
   }
   // 빠른 조회 서버(이슈 #24): 미리 계산해 둔 화면(로그인 첫 화면·홈·내 거래처·특판 목록)은 Cloudflare 사본에 먼저 묻는다.
@@ -703,7 +707,7 @@ const GPT_URL = "";
   const CALC_OPS = { ship_check: 1, data_status: 1, team: 1, portfolio: 1, product_list: 1, recv_check: 1, collect_list: 1, client: 1, products: 1, sales: 1, briefing: 1, client_names: 1, client_index: 1, visit_list: 1 }; // 빠른 서버가 직접 계산할 수 있는 화면(이슈 #280·#286, api-worker CALC와 같게. briefing: 홈 '새로 계산'도 빠른 서버가 먼저. 거래처 검색 목록도 낡으면 빠른 서버가 새로 계산, 이슈 #298)
   const CALC_STALE_OK = { visit_list: 1 }; // 빠른 서버가 낡은 사본으로 먼저 주는 화면(api-worker CALC_STALE_OK와 같게): 새로 계산(_fresh)은 빠른 서버가 'DB 낡음'으로 넘기므로 바로 앱스 스크립트(PR 367 리뷰)
   CALC_OPS.daily_report = 1; // 일일 보고(이슈 #280 HQ 12-25 2번): 보는 중·날짜가 붙어도 빠른 서버가 먼저 계산(못 하면 미리 계산한 사본, 그다음 앱스 스크립트)
-  function callServer(op, params, why) {
+  function callServer(op, params, why, lf) {
     if (!FAST_OPS[op] || (op === 'team' && params.check)) return slowCall(op, params); // team: 사본(board=Y·다녀온 곳 달력·하루 상세)이나 빠른 서버 계산(사원 고르기 target 등, 이슈 #280). 동선 점검(check=Y)은 지도 계산이라 앱스 스크립트
     // 거래처 화면(이슈 #280)은 이름만 준 것만 빠른 서버(DB 계산)로. 지난 일 더 보기·품목 등 조건이 붙으면 앱스 스크립트
     // 실적 카드·미수 확인·일일 보고(이슈 #280): 늘 부르는 조건 그대로일 때만 빠른 서버 사본으로(다른 사원 화면을 보는 중이면 빠른 서버가 앱스 스크립트로 넘긴다)
@@ -721,23 +725,26 @@ const GPT_URL = "";
     if (!params.token || params.pin) return slow('PIN 로그인');
     if (params._fresh && (!CALC_OPS[op] || CALC_STALE_OK[op])) return slow('낡은 사본 뒤 새로 계산'); // 이슈 #157. 빠른 서버가 계산하는 화면은 빠른 서버가 먼저 새로 계산(이슈 #280)
     // 빠른 서버의 오류 답(fast:true, 제품 검색 못 찾음 — 앱스 스크립트와 같은 답)은 그대로 쓴다(이슈 #280 12-25 후속: 같은 검색을 앱스 스크립트에 다시 묻지 않게)
-    return fastCall(op, params).then((r) => (r.ok || r.fast ? r : slow('놓침:' + r.why)));
+    return fastCall(op, params, lf && !params._fresh).then((r) => (r.ok || r.fast ? r : slow('놓침:' + r.why)));
   }
   // 낡은 사본(이슈 #157): 서버가 계산 시각(stale)을 붙여 준 사본은 화면이 '○분 전 자료'로 먼저 보이고 새로 계산을 부탁한다.
   // 표시는 저장하지 않게(JSON에 안 나오게) 숨은 속성으로 붙인다. 로그인 응답의 홈(home)에도 같이
   function markStale(r) {
     const mark = (o) => { if (o && typeof o === 'object' && !o.__stale) Object.defineProperty(o, '__stale', { value: Number(r.stale) }); };
     if (r.stale) { mark(r.data); mark(r.data.home); }
+    if (r.last && r.data && typeof r.data === 'object' && !r.data.__last) Object.defineProperty(r.data, '__last', { value: true }); // 빠른 서버의 지난 답(이슈 #280 12-25)
     return r;
   }
   // 이 페이지에서 마지막으로 부른 빠른 조회 서버가 연결 실패·2.5초 넘김이면 true(이슈 #361: 그때 PIN 로그인은 홈을 함께 받는다)
   let fastDown = false;
+  // last: 빠른 서버가 계산을 놓쳤을 때(계산 준비 중·DB 낡음·바뀜 뒤 계산 전 등) 오늘 계산해 둔 지난 답을 낡은 자료로 먼저 받는다(이슈 #280 12-25 14:55 2번).
+  // 로그인(me)에 붙이면 홈을 못 붙여도 내 정보만 먼저 받는다(홈은 기기 사본을 먼저 그리고 따로 받음). 낡은 자료를 받은 화면은 _fresh로 새로 계산을 부탁한다
   // 주소의 fe=1: 이 화면 코드가 빠른 서버의 오류 답(fast:true)을 그대로 쓸 줄 안다는 표시(이슈 #280 12-25 후속). 없으면(예전 화면) 빠른 서버가 오류 답 대신 앱스 스크립트로 넘긴다.
   // 본문이 아니라 주소에 두어 예전 빠른 서버는 모르고 지나간다(본문의 모르는 칸은 '조건 있음'으로 놓친다)
-  function fastCall(op, params) {
+  function fastCall(op, params, last) {
     const ctl = typeof AbortController === 'function' ? new AbortController() : null;
     const t = ctl ? setTimeout(() => ctl.abort(), 2500) : null;
-    return fetch(API_URL + '/app/q?op=' + encodeURIComponent(op) + '&fe=1', {
+    return fetch(API_URL + '/app/q?op=' + encodeURIComponent(op) + '&fe=1' + (last ? '&last=1' : ''), {
       method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(params), signal: ctl ? ctl.signal : undefined,
     }).then((r) => r.json())
       .then((r) => { fastDown = false; return r && r.ok && r.data ? markStale(r) : r && r.fast && r.ok === false && r.error && r.error.code ? r : { ok: false, why: (r && r.why) || '답 형식' }; })
@@ -1021,14 +1028,16 @@ function pickClient_(query, rows, nameOf) {
     const asOf = has && old.data.dataAsOf ? ' · 데이터 기준 ' + esc(String(old.data.dataAsOf).slice(5)) : '';
     if (has && !quiet) { paint(old.data); staleNote(esc(agoText(old.at)) + ' 자료' + asOf + ' · 새로 불러오는 중' + WAVE); }
     else if (early && !quiet) { const h = early(); if (h) screenShell(h); }
-    let d = await (fresh ? fresh() : safe(op, has || quiet ? Object.assign({}, input, { _bg: 1 }) : input)); // 기기 사본이 보이면 뒤에서 받기(막대 없음, 이슈 #170)
+    // _lf(이슈 #280 12-25): 빠른 서버가 계산을 놓치면 오늘 계산해 둔 지난 답을 낡은 자료로 먼저 받는다(아래 __stale 처리로 새로 계산)
+    let d = await (fresh ? fresh() : safe(op, Object.assign({}, input, has || quiet ? { _bg: 1 } : {}, { _lf: 1 }))); // 기기 사본이 보이면 뒤에서 받기(막대 없음, 이슈 #170)
     if (my !== paintSeq) return; // 그사이 다른 화면으로 옮김
     // 빠른 서버가 낡은 사본(계산 시각 __stale)을 주면 먼저 보이고, 앱스 스크립트에 새로 계산을 맡긴다(이슈 #157). 기기 저장본이 더 오래됐어도 서버 사본 시각으로 표시
     if (d && d.__stale) {
       const a0 = document.activeElement;
-      if (!quiet) {
+      // 기기 사본이 이미 보이면 빠른 서버의 지난 답(__last)으로 바꿔 그리지 않는다(기기 사본이 더 새것일 수 있다, 이슈 #280 12-25)
+      if (!quiet && !(has && d.__last)) {
         if (!(has && a0 && scr().contains(a0) && /^(INPUT|TEXTAREA|SELECT)$/.test(a0.tagName) && a0.value)) paint(d);
-        staleNote(esc(agoText(d.__stale)) + ' 자료 · 새로 불러오는 중' + WAVE);
+        staleNote(esc(agoText(d.__stale)) + ' 자료' + (d.dataAsOf ? ' · 데이터 기준 ' + esc(String(d.dataAsOf).slice(5)) : '') + ' · 새로 불러오는 중' + WAVE);
       }
       d = await safe(op, Object.assign({}, input, { _fresh: 1 }));
       if (my !== paintSeq) return;
@@ -5270,7 +5279,7 @@ function pickClient_(query, rows, nameOf) {
       S.rep = prof;
       S.token = tok;
       S.homeT0 = { t: 0, kind: 'open' }; // 홈 여는 시간(이슈 #361): 앱을 연 때(페이지 시작)부터. 로그인 경로와는 따로 비교한다
-      const me = call('me', { token: tok, home: 'Y', viewAs: S.viewAs }, 'boot').catch(() => null);
+      const me = call('me', { token: tok, home: 'Y', viewAs: S.viewAs, _lf: 1 }, 'boot').catch(() => null);
       S.prefetch = me.then((r) => (r && r.ok ? r.data.home || null : null));
       $('#boot').hidden = true;
       showMain();
@@ -5294,7 +5303,7 @@ function pickClient_(query, rows, nameOf) {
     if (tok) {
       try {
         S.viewAs = stored('alphaViewAs') || '';
-        const r = await call('me', { token: tok, home: 'Y', viewAs: S.viewAs }, 'boot');
+        const r = await call('me', { token: tok, home: 'Y', viewAs: S.viewAs, _lf: 1 }, 'boot');
         if (r.ok) {
           S.rep = r.data;
           S.token = r.data.token || tok;
