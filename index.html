@@ -629,7 +629,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '52bde49'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = 'e57c807'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -2680,7 +2680,7 @@ var Phonetic = {
     const d = '<b class="mono">' + esc(x.date.slice(2)) + '</b> ';
     const qty = (n) => (n ? ' ' + Number(n).toLocaleString('ko-KR') + '개' : '');
     if (x.kind === 'order') {
-      return '<button class="wfh" aria-expanded="false"><span><span>' + d + (x.returned ? '반품 ' : '주문 ') + esc(x.amountText) + ' <span class="mu sm">' + x.items.length + '품목</span></span></span><span class="chev" aria-hidden="true">›</span></button>' +
+      return '<button class="wfh" aria-expanded="false"><span><span>' + d + (x.returned ? '반품 ' : x.planned ? '예정 주문 ' : '주문 ') + esc(x.amountText) + ' <span class="mu sm">' + x.items.length + '품목</span></span></span><span class="chev" aria-hidden="true">›</span></button>' +
         '<div class="wfb" hidden>' + x.items.map((it) => '<div class="row"><span>' + esc(it.product) + (it.spec ? ' <span class="mu">' + esc(it.spec) + '</span>' : '') + '</span><span class="mu num">' + esc(it.amountText + qty(it.qty)) + '</span></div>').join('') + '</div>';
     }
     if (x.kind === 'visit') {
@@ -4505,7 +4505,7 @@ var Phonetic = {
     const d = await safe('data_status', {});
     if (d.__error) return screenShell(errCard(d.__error));
     const cls = { ok: 'gn', partial: 'bl', example: 'bl', none: 'rd' };
-    let h = '<b class="hd">데이터 상태</b><span class="mu">켜진 기능 ' + d.on + '/' + d.total + (d.dataAsOf ? ' · 매출 기준일 ' + esc(d.dataAsOf) : '') + '</span>';
+    let h = '<b class="hd">데이터 상태</b><span class="mu">켜진 기능 ' + d.on + '/' + d.total + (d.dataAsOf ? ' · 매출 기준일 ' + esc(d.dataAsOf) : '') + (d.salesAhead ? ' · ' + esc(d.salesAhead) : '') + '</span>';
     // 자료가 멈췄습니다(이슈 #289): 자동 수집이 기준 시간보다 오래 안 들어온 자료
     if (d.stalled && d.stalled.length) h += '<div class="cd red" id="stStall">' + cardLabel('자료가 멈췄습니다', true) + d.stalled.map((x) => '<span>' + esc(x.text) + '</span>').join('') + '</div>';
     // 들어온 자료(첫 사용 점검): 줄에는 채움·반영 시각(MM-DD HH:mm)만. 행 수·넣는 곳은 맨 아래 접은 줄 하나로
