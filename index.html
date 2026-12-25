@@ -584,6 +584,10 @@ button.trit{border:0;background:none;padding:0;width:100%;text-align:left;color:
 .hello>.row{align-items:center}.bell{position:relative;background:none;border:0;padding:6px;min-width:40px;min-height:40px;color:inherit;cursor:pointer}.bell .ic{width:22px;height:22px}.bell .bn{position:absolute;top:2px;right:0;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#444;color:#fff;font-size:11px;line-height:16px;text-align:center}
 .bdot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#444;margin-right:6px;vertical-align:middle}
 .bli .blt{display:flex;flex-direction:column;gap:2px;text-align:left}
+/* 홈 '오늘 동선' 거래처 이름(이슈 #396 2번): 누르면 거래처 화면. 진한 카드라 흰 글자에 옅은 밑줄만 */
+.cd.dark .lnk.rtn{color:#fff;font-size:15.5px;font-weight:700;text-align:left;text-decoration:underline;text-decoration-color:rgba(255,255,255,.35);text-underline-offset:3px;padding-block:4px;margin-block:-4px}
+/* 홈 맨 위 '보내지 못한 기록 n건 · 다시 보내기'(이슈 #396 3번): 작은 글씨 한 줄 */
+#hUnsent{justify-content:flex-start;gap:10px;font-size:13.5px;margin-bottom:-4px}#hUnsent .lnk{font-size:13.5px}
 
 </style>
 </head>
@@ -633,7 +637,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '5b88c87'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = 'f820473'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -1471,8 +1475,18 @@ function dateInText_(text, base, opts) {
   }
   // 추천 줄 자료 기준일(이슈 #356): 기준일이 3일 넘게 지난 줄만 이유 옆에 'MM-DD 기준'(서버가 stale 표시)
   const asOfTag = (x) => (x && x.stale && x.asOf ? ' · ' + String(x.asOf).slice(5) + ' 기준' : '');
+  // 홈 '오늘 동선'의 거래처 이름(이슈 #396 2번): 거래처로 맞춘 곳은 누르면 거래처 화면('챙길 거래처'와 같게). 맞추지 못한 이름은 글자만
+  const rtName = (r) => (r.client && r.known !== false ? '<button class="lnk rtn" data-go="visit" data-arg="' + esc(r.client) + '">' + esc(shortName(r.client)) + '</button>' : esc(shortName(r.client)));
+  // 보내지 못한 기록(이슈 #396 3번): 휴대폰에 남은 방문 기록이 있으면 홈 맨 위 작은 한 줄. '다시 보내기'는 방문 기록 화면을 열고 바로 한 번 보낸다(누를 때만)
+  function wireUnsent() { if ($('#hResend')) $('#hResend').onclick = () => { S.resendNow = true; go('record'); }; }
+  function homeUnsent() {
+    if (!oneSave() || viewing()) return '';
+    const n = unsentList().filter((x) => !recSending[x.body.reqId]).length; // 보내는 중인 기록은 세지 않는다(PR 401 리뷰 L3)
+    return n ? '<div class="row sm" id="hUnsent"><span class="mu">보내지 못한 기록 ' + n + '건</span><button class="lnk" id="hResend">다시 보내기</button></div>' : '';
+  }
   function paintToday(b) {
-    if (b.__error) return screenShell(errCard(b.__error));
+    if (b.__error) { screenShell(homeUnsent() + errCard(b.__error)); return wireUnsent(); } // 연결이 끊겨 홈을 못 받아도 남은 기록 한 줄은 보인다
+
     const pf = b.performance || {};
     // 홈 인사(이슈 #79 → 첫 사용자 점검): 인사는 중립 문구, 이 화면의 강조는 아래 '오늘 동선' 하나.
     // 오늘 챙길 일(focus)은 인사 아래 작은 줄로(누르면 해당 거래처 목록). 미수 회수 계획 마감은 '먼저 챙길 미수' 카드 안 한 줄로 옮긴다
@@ -1483,7 +1497,7 @@ function dateInText_(text, base, opts) {
     // 앱 알림(이슈 #357): 서버가 bell을 주면(「설정」 '앱 알림 끔'이 아니면) 날짜 줄 오른쪽에 작은 종과 읽지 않은 수. 공지 줄·새 문의·주문 처리 소식 카드는 홈에서 뺀다
     const bell = b.bell && b.bell.items ? b.bell : null;
     S.bell = bell;
-    let h = '<div class="hello">' + (bell ? '<div class="row"><span class="mu">' + esc(b.date) + '</span>' + bellBtn(bell) + '</div>' : '<span class="mu">' + esc(b.date) + '</span>') + '<b class="hd">' + esc((isMgr() && S.viewAs) || S.rep.name) + ' 님,<br>오늘 할 일을 정리했습니다</b>' +
+    let h = homeUnsent() + '<div class="hello">' + (bell ? '<div class="row"><span class="mu">' + esc(b.date) + '</span>' + bellBtn(bell) + '</div>' : '<span class="mu">' + esc(b.date) + '</span>') + '<b class="hd">' + esc((isMgr() && S.viewAs) || S.rep.name) + ' 님,<br>오늘 할 일을 정리했습니다</b>' +
       (fcItems.length ? '<div class="fcn">' + fcItems.map((x, i) => '<button class="lnk" data-fc="' + i + '">' + esc(x.title) + ' ›</button>').join('') + '</div>' : '') + '<div id="fcList" hidden></div></div>';
     spBadge(b.specialCount || 0);
     if (S.rep && S.rep.defaultPin && !S.viewAs && !lsGet(PIN_ASK(), '')) {
@@ -1495,7 +1509,7 @@ function dateInText_(text, base, opts) {
     const picks = b.route.some((r) => r.kind === '추천');
     const isPlan = (b.routeTitle || '오늘 동선') === '오늘 동선';
     h += '<div class="cd dark">' + cardLabel(b.routeTitle || '오늘 동선', true) + '<b class="big">' + (isPlan ? '방문 ' : '추천 ') + b.route.length + '곳</b>' +
-      (b.route.length ? '<div class="rts">' + b.route.slice(0, 4).map((r) => '<span class="rt"><span><b>' + (r.time ? esc(r.time) + ' ' : '') + esc(shortName(r.client)) + '</b>' + (r.done ? ' <i class="rk">기록함</i>' : r.kind === '예정' && picks ? ' <i class="rk">예정</i>' : '') + '</span>' +
+      (b.route.length ? '<div class="rts">' + b.route.slice(0, 4).map((r) => '<span class="rt"><span><b>' + (r.time ? esc(r.time) + ' ' : '') + rtName(r) + '</b>' + (r.done ? ' <i class="rk">기록함</i>' : r.kind === '예정' && picks ? ' <i class="rk">예정</i>' : '') + '</span>' +
         '<span class="mu2">' + esc((r.why || '') + asOfTag(r)) + '</span></span>').join('') + '</div>'
         : '<span class="mu2">등록된 방문 없음 — 꼭 갈 곳을 고르면 순서를 짜 드립니다</span>') +
       '<button class="bt red" data-go="route" data-arg="run">' + IC.nav + '동선 짜기</button>' +
@@ -1522,10 +1536,12 @@ function dateInText_(text, base, opts) {
     if (pf.achievementPct !== undefined || pf.monthText) {
       // 월 목표가 없는 사원은 달성률(%·막대)을 빼고 이번 달 실적만(이슈 #358: 빈 0% 막대가 나오지 않게). 목표를 넣으면 배포 없이 보인다
       const hasGoal = pf.achievementPct !== undefined;
+      // 자료 기준월이 오늘 달과 다르면(새해 첫 주 등) '이번 달' 대신 '12월 목표(12-26 기준)'(이슈 #396 5번, 서버 monthWord·asOfMd)
+      const mw = pf.monthWord || '이번 달';
       const pct = Math.max(0, Math.min(100, Number(pf.achievementPct) || 0));
       // 누르면 더보기 맨 위 '이번 달 실적'을 펼친 채로(제품군별 보기): 홈에서 실적 자세히 가는 길이 없었다
-      h += '<div class="cd" id="homePerf" data-go="more" data-arg="perf" role="button" tabindex="0" style="cursor:pointer"><div class="row">' + cardLabel(hasGoal ? '이번 달 목표' : '이번 달 실적') + '<b class="num">' + (hasGoal ? esc(pf.achievementPct) + '% ' : '') + '<span class="mu" aria-hidden="true">›</span></b></div>' + (hasGoal ? '<div class="bar"><div style="width:' + pct + '%"></div></div>' : '') + '<span class="mu">' +
-        esc([pf.monthText ? '이번 달 ' + pf.monthText : '', pf.remainingText, pf.mileageMonthText ? '마일리지 예상 ' + pf.mileageMonthText : '', pf.ifTargetMetText ? '목표 채우면 +' + pf.ifTargetMetText : ''].filter(Boolean).join(' · ')) + '</span></div>';
+      h += '<div class="cd" id="homePerf" data-go="more" data-arg="perf" role="button" tabindex="0" style="cursor:pointer"><div class="row">' + cardLabel(mw + (hasGoal ? ' 목표' : ' 실적') + (pf.asOfMd ? '(' + pf.asOfMd + ' 기준)' : '')) + '<b class="num">' + (hasGoal ? esc(pf.achievementPct) + '% ' : '') + '<span class="mu" aria-hidden="true">›</span></b></div>' + (hasGoal ? '<div class="bar"><div style="width:' + pct + '%"></div></div>' : '') + '<span class="mu">' +
+        esc([pf.monthText ? mw + ' ' + pf.monthText : '', pf.remainingText, pf.mileageMonthText ? '마일리지 예상 ' + pf.mileageMonthText : '', pf.ifTargetMetText ? '목표 채우면 +' + pf.ifTargetMetText : ''].filter(Boolean).join(' · ')) + '</span></div>';
     }
     // 새 문의: 줄을 누르면 지역·받은 때·연락처(누르면 전화)가 펼쳐진다. 예전에는 눌러도 아무 일이 없었다
     if (!bell && b.newLeads && b.newLeads.length) h += '<div class="cd" id="leadCard">' + cardLabel('새 문의 ' + b.newLeads.length) + '<div class="list">' + b.newLeads.map((l) => '<details class="ld"><summary class="row lk"><span>' + esc(l.client) + '<br><span class="mu">' + esc([l.source, l.memo].filter(Boolean).join(' · ')) + '</span></span><span class="mu chev2" aria-hidden="true">›</span></summary>' +
@@ -1560,6 +1576,7 @@ function dateInText_(text, base, opts) {
         fill(false);
       };
     });
+    wireUnsent();
     if ($('#pinLater')) $('#pinLater').onclick = () => { lsSet(PIN_ASK(), fmtDate_(now_())); $('#pinAsk').style.display = 'none'; };
     if ($('#rBasis')) $('#rBasis').onclick = () => { const o = $('#rHelp').hidden; $('#rHelp').hidden = !o; $('#rBasis').setAttribute('aria-expanded', String(o)); };
     if ($('#pinNow')) $('#pinNow').addEventListener('click', () => lsSet(PIN_ASK(), fmtDate_(now_())));
@@ -1648,6 +1665,8 @@ function dateInText_(text, base, opts) {
     ['visits7', '7일 방문', (r) => esc(dash(r.visits7))], ['journals7', '일지', (r) => esc(dash(r.journals7))], ['visitOrderPct', '방문 뒤 주문', (r) => esc(dash(r.visitOrderPct, '%'))],
     ['receivable', '미수', (r) => esc(r.receivableText || '')], ['receivable90', '90일+', (r) => esc(r.receivable90Text || '')],
   ];
+  // 누적 범위 글자(이슈 #396 4번): 서버가 준 '1~11월 누적'(누적은 1월~기준월 합). 예전 서버 답이면 '올해 누적'
+  const ytdWord = (b) => (b && b.ytdLabel) || '올해 누적';
   /* 기간 탭(이슈 #43, #132): 세 칩 모두 같은 구성 — 그 기간 매출(큰 숫자) → 작년 같은 기간·직전 같은 기간 비교 → 활동 한 줄 */
   const BOARD_TABS = [['today', '오늘'], ['week', '이번 주'], ['month', '이번 달']];
   // '오늘' 칸이 실제로는 자료 기준일(매출이 아직 오늘 것까지 안 들어옴)이면 칩에도 그 날짜를 적는다: '오늘'이라 적고 어제 숫자를 보여 주지 않게
@@ -1715,7 +1734,7 @@ function dateInText_(text, base, opts) {
       '<b class="big">' + esc(sp ? sp.amountText : t.monthText) + '</b>' +
       (sp ? '<span class="mu2">' + esc(cmpText(sp, tab)) + '</span>' : '<span class="mu2">' + esc('일별 매출 자료가 없어 ' + b.baseLabel + ' 숫자입니다') + '</span>') +
       (b.periods ? '<span class="mu2">' + esc(actText(b.periods[tab])) + '</span>' : '') +
-      (tab === 'month' ? '<span class="mu2 sm">' + esc((b.periods ? b.periods.lastMonthLabel : '지난달 마감') + ' ' + (t.lastMonthText || t.monthText) + ' · 올해 누적 ' + t.ytdText + ' · ' + rec) + '</span>' : '') + '</div>';
+      (tab === 'month' ? '<span class="mu2 sm">' + esc((b.periods ? b.periods.lastMonthLabel : '지난달 마감') + ' ' + (t.lastMonthText || t.monthText) + ' · ' + ytdWord(b) + ' ' + t.ytdText + ' · ' + rec) + '</span>' : '') + '</div>';
     // 본부별(이슈 #132): 줄을 누르면 그 본부 사람(매출·작년 대비·상태, 주의면 사유 한 줄). 본부 밖 사람·담당 없음도 한 줄씩 넣어 합계가 맞게
     if (multiDiv(b0) && !dv) {
       const who = (r) => '<button class="row lk" data-go="board" data-arg="' + esc(r.rep) + '"><span>' + esc(r.rep) + ' <span class="tg' + (r.status === '주의' ? ' rd' : r.status === '좋음' ? ' ok' : '') + '">' + esc(r.status || '') + '</span></span>' +
@@ -1744,7 +1763,7 @@ function dateInText_(text, base, opts) {
     const sortKey = S.boardSort || 'month';
     const rows = divRows(b).slice().sort((x, y) => (Number(y[sortKey]) || 0) - (Number(x[sortKey]) || 0));
     if (!b.periods || S.boardTable) h += '<div class="cd">' + cardLabel('담당자별 비교') + '<span class="mu">' + esc('기준월 = ' + b.baseLabel + ' 매출(전월 대비·전년 대비도 이 달 기준). 제목을 누르면 그 순서로, 이름을 누르면 자세히 봅니다.') + '</span><div class="tbw"><table class="tb"><thead><tr><th>담당</th>' +
-      BOARD_COLS.map((c) => '<th><button class="lnk' + (c[0] === sortKey ? ' on' : '') + '" data-sort="' + c[0] + '">' + esc(c[1]) + '</button></th>').join('') + '</tr></thead><tbody>' +
+      BOARD_COLS.map((c) => '<th><button class="lnk' + (c[0] === sortKey ? ' on' : '') + '" data-sort="' + c[0] + '">' + esc(c[0] === 'ytd' ? ytdWord(b0) : c[1]) + '</button></th>').join('') + '</tr></thead><tbody>' +
       rows.map((r) => '<tr><th><button class="lnk" data-go="board" data-arg="' + esc(r.rep) + '">' + esc(r.rep) + '</button>' + (r.flag ? '<span class="flag' + (r.urgent ? '' : ' gy') + '">' + esc(r.flag) + '</span>' : '') + '</th>' +
         BOARD_COLS.map((c) => '<td class="num">' + c[2](r) + '</td>').join('') + '</tr>').join('') +
       [b.unassigned, b.nonRep].filter(Boolean).map((g) => '<tr class="un"><th>' + esc(g.rep) + '<span class="mu">' + esc(g.names.slice(0, 4).join(', ') + (g.names.length > 4 ? ' 외' : '')) + '</span></th>' +
@@ -1986,12 +2005,18 @@ function dateInText_(text, base, opts) {
     const recent = b.recentRoutes || [];
     // 홈 '동선 짜기'(go('route', 'run'))로 열면 바로 오늘 동선을 계산한다(첫 사용 점검). 다시 그릴 때 또 계산하지 않게 한 번만 쓴다
     const autoRun = S.arg === 'run';
+    const pickOpen = S.arg === 'pick'; // 다른 화면에서 꼭 갈 곳을 넣고 왔으면 고르는 칸을 펼친다
     S.arg = '';
     // 화면 순서(첫 사용 점검): 결과 → 오늘 등록된 일정 → (접는 칸) 최근 다닌 동선·꼭 갈 곳·출발. 결과가 나오면 접는 칸을 닫는다
     let h = '<b class="hd">오늘 동선</b><div id="mOut"></div>';
     h += '<div class="cd">' + cardLabel(b.routeTitle && b.routeTitle !== '오늘 동선' ? b.routeTitle : '오늘 등록된 일정') + (b.route.length ? '<div class="list">' + b.route.map((r) => briefRow(r.client, (r.time ? '<b class="mono">' + esc(r.time) + '</b> ' : '<span class="tg">' + (r.kind === '추천' ? '추천' : '시간 미정') + '</span> ') + esc(r.client) + '<br><span class="mu">' + esc(r.why) + '</span>', r.done ? '<span class="tg">기록함</span>' : tagHtml(tags[r.client]), ' stop')).join('') + '</div>' : '<span class="mu">오늘 등록된 방문이 없습니다.</span>') +
       '<span class="mu">' + esc(b.routeNote || '') + '</span></div>';
-    h += '<details class="rset" id="mSet" open><summary class="mu" id="mSetSum">꼭 갈 곳·출발지 고르기</summary>';
+    // 주 버튼 자리(이슈 #396 1번): 오늘 일정이 있고 꼭 갈 곳이 미리 들어 있으면 일정 카드 바로 아래에 두고 고르는 칸은 접는다
+    // (예전에는 고르는 칸 맨 아래, 화면 위에서 약 1,540px). 일정이 없으면 고를 곳부터라 예전처럼 칸을 펼치고 그 맨 아래에
+    const goBtn = '<button class="bt red wide" id="mGo">' + IC.nav + '이 곳들로 동선 짜기</button>';
+    const goEarly = !!(b.route.length && S.must.length);
+    if (goEarly) h += goBtn;
+    h += '<details class="rset" id="mSet"' + (goEarly && !pickOpen ? '' : ' open') + '><summary class="mu" id="mSetSum">꼭 갈 곳·출발지 고르기</summary>';
     // 최근 다닌 동선(방문 기록 순서): 누르면 그 곳들이 꼭 갈 곳에 순서대로 들어간다(계산은 동선 짜기를 눌러서)
     if (recent.length) {
       h += '<div class="cd">' + cardLabel('최근 다닌 동선') + '<div class="list">' + recent.map((r, i) => '<div class="row lk rr"><button class="rrb" data-rr="' + i + '"><b class="mono">' + esc(r.label) + '</b><br><span>' +
@@ -2009,7 +2034,7 @@ function dateInText_(text, base, opts) {
       '<div id="mStartWrap" hidden><div class="btns2"><input id="mStart" placeholder="출발지: 거래처·지사 이름이나 주소" autocomplete="off" value=""><button class="bt bo" id="mStartFind" style="flex:0 0 auto">' + IC.search + '주소 검색</button></div>' +
       '<div class="sugg" id="mStartSug" hidden></div><span class="mu" id="mStartAddr"></span></div>' +
       '<label class="tgl" id="mBackWrap"><input type="checkbox" id="mBack"' + (lsGet('alphaBack', true) ? ' checked' : '') + '>출발지로 돌아오기</label>' +
-      '<button class="bt red wide" id="mGo">' + IC.nav + '이 곳들로 동선 짜기</button></div></details>';
+      (goEarly ? '' : goBtn) + '</div></details>';
     h += '<div class="cd">' + cardLabel('급한 일정 넣기') + '<input id="qClient" placeholder="거래처 이름"><div class="btns2"><input id="qTime" type="time" value="14:00"><button class="bt bo" id="qAdd">넣기</button></div><span class="mu" id="qOut"></span></div>';
     h += '<button class="bt bo wide" data-go="area">' + IC.pin + '지역 방문 리스트</button>';
     // 고정 줄(이슈 #394): 동선이 나온 뒤 목록을 바꾸면 하단 탭 바로 위에 'n곳 추가'와 주 버튼 '다시 짜기'
@@ -2974,7 +2999,9 @@ function dateInText_(text, base, opts) {
       $('#rText').addEventListener('input', keep);
       $('#rClient').addEventListener('input', keep);
       paintUnsent();
+      if (S.resendNow && $('#rResend')) $('#rResend').click(); // 홈 '다시 보내기'(이슈 #396 3번)
     }
+    S.resendNow = false;
   }
 
   /*
@@ -4003,7 +4030,7 @@ function dateInText_(text, base, opts) {
         s.items.forEach((it) => { if (list.indexOf(it.client) < 0 && list.length < 15) list.push(it.client); });
         lsSet(mustKey(), list);
         S.must = list;
-        go('route');
+        go('route', 'pick'); // 넣은 곳이 보이게 고르는 칸을 펼쳐 연다(이슈 #396)
       };
     });
     $$('[data-kk]', box).forEach((b) => {
@@ -4685,7 +4712,7 @@ function dateInText_(text, base, opts) {
         x.targetClients.forEach((c) => { if (list.indexOf(c) < 0 && list.length < 15) list.push(c); });
         lsSet(mustKey(), list);
         S.must = list;
-        go('route');
+        go('route', 'pick'); // 넣은 곳이 보이게 고르는 칸을 펼쳐 연다(이슈 #396)
       };
     }
     $$('[data-pick]').forEach((b) => { b.onclick = () => { $('#spClient').value = b.dataset.pick; $('#spClient').scrollIntoView({ block: 'center' }); }; });
