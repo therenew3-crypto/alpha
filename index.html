@@ -478,7 +478,7 @@ body.mustOn #nav{display:none}
 .bshp>.row{display:flex;justify-content:space-between;align-items:center;min-height:44px}
 .bshp>.shtg{align-self:center;min-height:44px;padding:0 16px;margin:0}
 .sgxd{margin-top:6px}.sgxd>summary{cursor:pointer;min-height:36px;display:flex;align-items:center}.sgxd .sgx{display:flex;justify-content:space-between;align-items:center;min-height:44px}
-.aiSoon{opacity:.55}
+.quick.q3{grid-template-columns:repeat(3,1fr)} /* 알파에게 버튼을 뺀 바로가기 3개(이슈 #340) */
 .sbi{display:flex;gap:8px;align-items:center;margin-top:8px}.sbn{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.sbn .nin{width:64px}
 
 /* 미수 회수 계획(이슈 #196) */
@@ -622,7 +622,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '796d737'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '7dd861e'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -906,7 +906,9 @@ function pickClient_(query, rows, nameOf) {
       // 버튼이 아닌 칸(role=button, 예: 홈 '이번 달 목표')도 키보드 Enter·Space로 연다
       if (b.getAttribute('role') === 'button') b.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toastOff(); go(b.dataset.go, b.dataset.arg); } };
     });
-    $$('[data-ask]', scr()).forEach((b) => { b.onclick = () => askAlpha(b.dataset.ask); b.classList.toggle('aiSoon', !aiOn()); }); // AI 대화 연결이 꺼져 있으면 살짝 흐리게(이슈 #187)
+    // '알파에게' 버튼(data-ask): AI 대화 연결(「설정」 'AI 대화 연결', 이슈 #187)이 켜져 있을 때만. 꺼져 있으면 아예 그리지 않는다(대표 12-25, 이슈 #340: 시범 1주 동안 흐린 버튼 대신 뺌).
+    // 화면마다 aiOn()으로 버튼·묶음을 빼고, 빠뜨린 버튼이 있어도 여기서 지운다
+    $$('[data-ask]', scr()).forEach((b) => { if (!aiOn()) { b.remove(); return; } b.onclick = () => askAlpha(b.dataset.ask); });
   }
   const wireGo = (box) => $$('[data-go]', box).forEach((b) => { b.onclick = () => go(b.dataset.go, b.dataset.arg); });
   // 알림 한 줄(#toast)이 남아 버튼을 가리지 않게: 버튼·탭을 누르는 순간 바로 닫는다(첫 사용자 점검).
@@ -921,11 +923,19 @@ function pickClient_(query, rows, nameOf) {
   // 준비 중인 기능(이슈 #258): 로그인(me)이 준 pending { 기능: 안내 문구 }. 이 기능을 부르는 자리는 숨기지 않고 회색으로 두고 한 줄 안내만(눌러도 저장되지 않음).
   // 되는 것처럼 말하는 안내 글(예: '사무실에 접수합니다')에는 data-offhide를 붙이면 준비 중일 때 감춘다.
   // 저장 기능을 부르는 새 자리를 만들 때는 그 버튼·입력칸을 상자 하나로 묶고 offBox(상자, 기능)를 부른다(#252 '주문 요청' 화면도 이 도우미로)
+  // line을 주면(대표 12-25, 이슈 #340) 회색 칸을 남기지 않고 상자를 감춘 뒤 한 줄(line)만 둔다: into가 있으면 그 안 맨 끝, 없으면 상자 바로 뒤.
+  // line이 ''이면 한 줄도 없이 감춘다. 기능을 다시 켜면(「설정」 '기능 상태') 상자가 그대로 돌아온다
   const offOp = (op) => ((S.rep && S.rep.pending) || {})[op] || '';
-  function offBox(box, op) {
+  const ORDER_OFF = '주문은 지금 사무실에 직접 요청해 주세요(앱 주문은 준비 중)'; // 특판 상세·권할 거래처 자리의 한 줄(이슈 #340)
+  function offBox(box, op, line, into) {
     if (!box || !offOp(op)) return false;
-    box.classList.add('off');
     $$('button,input,select,textarea', box).forEach((el) => { el.disabled = true; el.setAttribute('aria-disabled', 'true'); });
+    if (line !== undefined) {
+      box.hidden = true;
+      if (line) (into || box).insertAdjacentHTML(into ? 'beforeend' : 'afterend', '<span class="offl" role="note">' + esc(line) + '</span>');
+      return true;
+    }
+    box.classList.add('off');
     $$('[data-offhide]', box).forEach((el) => { el.hidden = true; }); // '사무실에 접수합니다'처럼 되는 것처럼 말하는 안내는 감춘다
     if (!box.querySelector('.offl')) box.insertAdjacentHTML('beforeend', '<span class="offl" role="note">' + esc(offOp(op)) + '</span>');
     return true;
@@ -1128,8 +1138,8 @@ function pickClient_(query, rows, nameOf) {
     // 진행 중 특판(이슈 #88): 품명 굵게, 마감·권할 곳 수는 보통 글자 한 줄(색은 D-3 이하만)
     if (b.promo && b.promo.items.length) h += promoHtml(b.promo);
     else if (b.specials && b.specials.length && b.promo === undefined) h += '<div class="cd">' + spHead(b.specialCount || b.specials.length, true) + spRows(b.specials.slice(0, 3)) + '</div>'; // 예전 사본
-    h += '<div class="quick"><button data-go="record"><span class="qi">' + IC.pen + '</span>방문 기록</button><button data-go="ship"><span class="qi">' + IC.truck + '</span>배송 조회</button>' +
-      '<button data-go="area"><span class="qi">' + IC.pin + '</span>지역 리스트</button><button data-ask=""><span class="qi">' + IC.chat + '</span>알파에게</button></div>';
+    h += '<div class="quick' + (aiOn() ? '' : ' q3') + '"><button data-go="record"><span class="qi">' + IC.pen + '</span>방문 기록</button><button data-go="ship"><span class="qi">' + IC.truck + '</span>배송 조회</button>' +
+      '<button data-go="area"><span class="qi">' + IC.pin + '</span>지역 리스트</button>' + (aiOn() ? '<button data-ask=""><span class="qi">' + IC.chat + '</span>알파에게</button>' : '') + '</div>'; // 알파에게: AI 대화를 켰을 때만(이슈 #340)
     const carry = (b.carry || []).filter((c) => c.from !== '특판'); // 예전 서버 응답에 섞여 올 수 있는 특판 줄은 뺀다
     if (carry.length) h += '<div class="cd">' + cardLabel('차에 꼭 실을 것') + carry.map((c) => '<span>' + (c.client ? esc(shortName(c.client)) + ' · ' : '') + esc(c.item) + '</span>').join('') + '</div>';
     // 먼저 챙길 미수(이슈 #196): 카드를 하나 더 붙이지 않고, 줄을 누르면 미수 회수 계획 화면으로
@@ -2181,9 +2191,10 @@ function pickClient_(query, rows, nameOf) {
         };
       });
     }
-    // 정기배송(이슈 #185). 준비 중이면 회색 + 한 줄(이슈 #258): 이번 배송 주문 요청(order_create)·정기배송으로 묶기와 제안 안내문(sub_save)
-    offBox($('#sbOrdBox'), 'order_create');
-    offBox($('#sbNewBox'), 'sub_save');
+    // 정기배송(이슈 #185). 준비 중이면(대표 12-25, 이슈 #340 — #258의 회색 칸을 바꿈) 회색 칸 대신 뺀다. 주문 문구는 되풀이하지 않는다(한 줄 없이 감춤):
+    // 정기배송(sub_save)이 준비 중이면 카드 전체, 주문 요청(order_create)만 준비 중이면 '이번 배송 주문 요청 넣기'만
+    offBox($('#sbCard'), 'sub_save', '');
+    offBox($('#sbOrdBox'), 'order_create', '');
     ['sbKt', 'sbOf'].forEach((id) => {
       if (!$('#' + id)) return;
       $('#' + id).onclick = () => { $('#' + id + 'b').hidden = !$('#' + id + 'b').hidden; };
@@ -2766,8 +2777,10 @@ function pickClient_(query, rows, nameOf) {
         extras.map((o, i) => '<label class="row"><span><input type="checkbox" data-px="' + i + '"' + (picked[i] ? ' checked' : '') + '> ' + esc(nm(o)) + '<br><span class="mu">' + esc([o.category, o.why, o.mine && o.why !== '내가 자주 파는 제품' ? '내가 자주 파는 제품' : ''].filter(Boolean).join(' · ')) + '</span></span><span class="mu r">' + esc(o.prices && o.prices[0] ? o.prices[0].spec + ' ' + o.prices[0].priceText : '') + '</span></label>').join('') + '</details>';
       if (kit.note) h += errCard(kit.note);
       h += '<div class="kt"><div class="kb" id="pMsg" style="white-space:pre-line">' + esc(message()) + '</div></div>';
-      h += '<div class="btns2"><button class="bt bo" id="pCopy">카톡 문구 복사</button><button class="bt" data-ask="' + esc(c.name + '에 줄 제안서를 문서로 써 줘' + (list.length ? '(' + list.map(nm).join(', ') + ')' : '')) + '">알파에게 문서로</button></div>';
-      h += '<div class="btns2"><button class="bt bo" data-ask="' + esc(c.name + '에 보낼 가격표 만들어 줘') + '">가격표</button><button class="bt bo" data-ask="' + esc(c.name + '에 견본 보내는 주문 넣어 줘') + '">견본 택배 접수</button></div>';
+      // 알파에게 문서로·가격표·견본 택배 접수는 AI 대화를 켰을 때만(이슈 #340). 꺼져 있으면 카톡 문구 복사 하나
+      if (!aiOn()) h += '<button class="bt bo wide" id="pCopy">카톡 문구 복사</button>';
+      else h += '<div class="btns2"><button class="bt bo" id="pCopy">카톡 문구 복사</button><button class="bt" data-ask="' + esc(c.name + '에 줄 제안서를 문서로 써 줘' + (list.length ? '(' + list.map(nm).join(', ') + ')' : '')) + '">알파에게 문서로</button></div>';
+      if (aiOn()) h += '<div class="btns2"><button class="bt bo" data-ask="' + esc(c.name + '에 보낼 가격표 만들어 줘') + '">가격표</button><button class="bt bo" data-ask="' + esc(c.name + '에 견본 보내는 주문 넣어 줘') + '">견본 택배 접수</button></div>';
       screenShell(h);
       $$('[data-px]', scr()).forEach((el) => { el.onchange = () => { picked[el.dataset.px] = el.checked; paint(); }; });
       $('#pCopy').onclick = async () => {
@@ -3395,12 +3408,12 @@ function pickClient_(query, rows, nameOf) {
       row('data-go="ship"', IC.truck, '배송·송장 조회', '거래처 이름이나 송장번호로') +
       row('data-go="area"', IC.pin, '지역 방문 리스트', '갈 지역의 우선순위 거래처') +
       row('data-go="collect"', IC.grid, '미수 회수 계획', '거래처마다 약속 입금·출고정지 의견') +
-      row('data-ask=""', IC.chat, '알파에게 묻기', 'AI 대화창 열기') + '</div></div>';
+      (aiOn() ? row('data-ask=""', IC.chat, '알파에게 묻기', 'AI 대화창 열기') : '') + '</div></div>'; // 알파에게: AI 대화를 켰을 때만(이슈 #340)
     const items = [
       ['말로 주문', '미소담치과에 리뉴오스 0.5g 3개 주문 넣어 줘', 'order_create'], ['줄어든 제품군', '올해 작년보다 줄어든 제품군 있어?'],
       ['제품 소개 한 장', '리뉴 멤브레인 처음 소개하려는데 정리해 줘'], ['행사 일정', '다음 주까지 행사 일정 알려 줘'], ['새 문의', '나한테 들어온 새 문의 있어?'], ['부스 문의 등록', '부스에서 ○○치과 원장님 문의 받았어. ', 'lead_create'],
     ].filter((i) => !(i[2] && offOp(i[2]))); // 준비 중인 기능(「설정」 '기능 상태')에 기대는 질문은 감춘다: 눌러도 알파가 '준비 중'만 답한다
-    h += '<span class="lb">알파에게 바로 묻기</span><div class="grid2">' + items.map((i) => '<button class="cd lk" data-ask="' + esc(i[1]) + '"><b>' + esc(i[0]) + '</b></button>').join('') + '</div>';
+    if (aiOn()) h += '<span class="lb">알파에게 바로 묻기</span><div class="grid2">' + items.map((i) => '<button class="cd lk" data-ask="' + esc(i[1]) + '"><b>' + esc(i[0]) + '</b></button>').join('') + '</div>';
     h += '<div class="cd"><div class="list">' + row('data-go="pin"', IC.pen, 'PIN 바꾸기', pinLate() ? (S.rep.resetPin ? '아직 처음 받은 PIN입니다' : '아직 기본 PIN(000000)입니다') + ' — 기억하기 쉬운 번호로 바꿔 보세요' : '지금 PIN 확인 후 새 PIN으로') + '</div></div>';
     if (ownMgr()) {
       const admin = moreAdmin();
@@ -3942,7 +3955,7 @@ function pickClient_(query, rows, nameOf) {
     const canOrder = !ownMgr();
     if (canOrder) h += '<div class="cd" id="spOrdBox">' + cardLabel('주문 요청 넣기') + '<input id="spClient" placeholder="거래처 이름" autocomplete="off"><div class="btns2"><input id="spQty" type="number" min="1" value="1" aria-label="수량"><button class="bt red" id="spOrder">주문 요청</button></div>' +
       '<span class="mu" data-offhide>' + esc(x.orderName + (x.orderSpec ? ' ' + x.orderSpec : '')) + ' · 특가 ' + esc(x.priceText) + '로 사무실에 접수합니다. 출고·납기는 사무실 확인 뒤 정해집니다.</span><div id="spOut"></div></div>';
-    h += '<div class="cd">' + cardLabel('권할 거래처') + (x.targets.length ? '<div class="list">' + x.targets.map((t) => '<div class="row lk"><span>' + esc(t.client) + '<br><span class="mu">' + esc(t.reason) + '</span></span><span class="rowr">' + (canOrder ? '<button class="bt sm bo" data-pick="' + esc(t.client) + '">주문에 넣기</button>' : '') + '<button class="bt sm bo" data-go="visit" data-arg="' + esc(t.client) + '">브리핑</button></span></div>').join('') + '</div>' : '') +
+    h += '<div class="cd" id="spTgCard">' + cardLabel('권할 거래처') + (x.targets.length ? '<div class="list">' + x.targets.map((t) => '<div class="row lk"><span>' + esc(t.client) + '<br><span class="mu">' + esc(t.reason) + '</span></span><span class="rowr">' + (canOrder ? '<button class="bt sm bo" data-pick="' + esc(t.client) + '">주문에 넣기</button>' : '') + '<button class="bt sm bo" data-go="visit" data-arg="' + esc(t.client) + '">브리핑</button></span></div>').join('') + '</div>' : '') +
       '<span class="mu">' + esc(x.targetNote) + '</span></div>';
     if (ownMgr()) h += '<button class="lnk" id="spEdit">수정</button>'; // 본부장·관리자만, 맨 아래 작게(이슈 #197)
     screenShell(h);
@@ -3982,8 +3995,8 @@ function pickClient_(query, rows, nameOf) {
     }
     $$('[data-pick]').forEach((b) => { b.onclick = () => { $('#spClient').value = b.dataset.pick; $('#spClient').scrollIntoView({ block: 'center' }); }; });
     if (!canOrder) return;
-    // 주문 요청이 준비 중이면(이슈 #258) 입력칸·버튼과 '주문에 넣기'를 회색으로, 한 줄 안내
-    if (offBox($('#spOrdBox'), 'order_create')) $$('[data-pick]').forEach((b) => { b.disabled = true; b.setAttribute('aria-disabled', 'true'); });
+    // 주문 요청이 준비 중이면(대표 12-25, 이슈 #340 — #258의 회색 칸을 바꿈) 주문 요청 칸과 '주문에 넣기'를 빼고 권할 거래처 카드 끝에 한 줄만
+    if (offBox($('#spOrdBox'), 'order_create', ORDER_OFF, $('#spTgCard'))) $$('[data-pick]').forEach((b) => b.remove());
     $('#spOrder').onclick = async () => {
       const client = $('#spClient').value.trim();
       const qty = Number($('#spQty').value);
