@@ -575,6 +575,11 @@ details.cd>summary{list-style:none;cursor:pointer}
 #bdAsOf{display:block;margin:-2px 2px 8px}
 .bdnow{display:block;margin:2px 0 10px;font-size:15px}
 
+/* 앱 알림(이슈 #357): 날짜 줄 오른쪽 작은 종 + 읽지 않은 수, 목록의 새 알림 점 */
+.hello>.row{align-items:center}.bell{position:relative;background:none;border:0;padding:6px;min-width:40px;min-height:40px;color:inherit;cursor:pointer}.bell .ic{width:22px;height:22px}.bell .bn{position:absolute;top:2px;right:0;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#444;color:#fff;font-size:11px;line-height:16px;text-align:center}
+.bdot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#444;margin-right:6px;vertical-align:middle}
+.bli .blt{display:flex;flex-direction:column;gap:2px;text-align:left}
+
 </style>
 </head>
 <body>
@@ -623,7 +628,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = 'ab838a5'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '96b0c89'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -1048,7 +1053,7 @@ var Phonetic = {
     else if (!FOLLOW[t] || !S.nav || !isTab(S.nav)) S.nav = isTab(SUB[t]) ? SUB[t] : 'today';
     return S.nav;
   }
-  const SUB = { visit: 'route', area: 'route', proposal: 'portfolio', status: 'more', diagnosis: 'more', ship: 'more', record: 'today', special: 'stock', kakao: 'more', trail: 'today', pin: 'more', board: 'today', report: 'today', notice: 'more', split: 'more', collect: 'more', shipcheck: 'more', order: 'more' };
+  const SUB = { visit: 'route', area: 'route', proposal: 'portfolio', status: 'more', diagnosis: 'more', ship: 'more', record: 'today', special: 'stock', kakao: 'more', trail: 'today', pin: 'more', board: 'today', report: 'today', notice: 'more', bell: 'today', split: 'more', collect: 'more', shipcheck: 'more', order: 'more' };
   const svg = (d) => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
   const IC = {
     search: svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),
@@ -1059,6 +1064,7 @@ var Phonetic = {
     pin: svg('<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'),
     nav: svg('<path d="m3 11 18-8-8 18-2-8z"/>'),
     plus: svg('<path d="M12 5v14M5 12h14"/>'),
+    bell: svg('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>'),
     grid: svg('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'),
   };
   const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } };
@@ -1140,7 +1146,7 @@ var Phonetic = {
   // 거래처 줄: 줄 전체를 누르면 방문 브리핑, 끝에 ›(대표 12-17, 이슈 #62)
   const briefRow = (client, inner, tag, cls) => '<button class="row lk' + (cls || '') + '" data-go="visit" data-arg="' + esc(client) + '"><span>' + inner + '</span><span class="rowr">' + (tag || '') + '<span class="mu" aria-hidden="true">›</span></span></button>';
   const SCREEN_WAIT = { today: '오늘 일정 정리하는 중', route: '오늘 동선 준비하는 중', visit: '거래처 정보 모으는 중', record: '방문 기록 여는 중', proposal: '제안 자료 만드는 중', portfolio: '내 거래처 관리 상태 보는 중',
-    more: '메뉴 여는 중', area: '지역 거래처 고르는 중', status: '자료 상태 확인하는 중', diagnosis: '거래처 진단하는 중', stock: '재고 화면 여는 중', ship: '배송 조회 여는 중', special: '특판 자세히 여는 중', kakao: '카톡 붙여넣기 여는 중', trail: '다녀온 곳 정리하는 중', pin: 'PIN 바꾸기 여는 중', board: '담당자 실적 정리하는 중', report: '알파 업무 보고 정리하는 중', notice: '알파 이용 안내 여는 중', split: '방문 보고 나누는 중', collect: '미수 회수 계획 여는 중', shipcheck: '발송 확인 목록 여는 중', order: '주문 요청 여는 중' };
+    more: '메뉴 여는 중', area: '지역 거래처 고르는 중', status: '자료 상태 확인하는 중', diagnosis: '거래처 진단하는 중', stock: '재고 화면 여는 중', ship: '배송 조회 여는 중', special: '특판 자세히 여는 중', kakao: '카톡 붙여넣기 여는 중', trail: '다녀온 곳 정리하는 중', pin: 'PIN 바꾸기 여는 중', board: '담당자 실적 정리하는 중', report: '알파 업무 보고 정리하는 중', notice: '알파 이용 안내 여는 중', bell: '알림 여는 중', split: '방문 보고 나누는 중', collect: '미수 회수 계획 여는 중', shipcheck: '발송 확인 목록 여는 중', order: '주문 요청 여는 중' };
   const skel = (n, label) => '<div class="sk-wrap" role="status" aria-label="' + esc(label || '준비하는 중') + '"><i class="sk sk-h"></i>' + '<i class="sk sk-c"></i>'.repeat(n || 3) + waitHtml(label || '준비하는 중') + '</div>';
   // S.quiet(이슈 #236): 자료가 바뀌어 지금 화면만 조용히 다시 받을 때. 보던 화면을 자리 표시로 바꾸지 않는다
   function withLoading(fn, label) {
@@ -1316,6 +1322,8 @@ var Phonetic = {
     hd.insertAdjacentHTML('afterend', '<span class="mu sm" id="homeFast">' + esc(line) + '</span>');
     lsSet(homeFastKey(), fmtDate_(now_()));
   }
+  // 추천 줄 자료 기준일(이슈 #356): 기준일이 3일 넘게 지난 줄만 이유 옆에 'MM-DD 기준'(서버가 stale 표시)
+  const asOfTag = (x) => (x && x.stale && x.asOf ? ' · ' + String(x.asOf).slice(5) + ' 기준' : '');
   function paintToday(b) {
     if (b.__error) return screenShell(errCard(b.__error));
     const pf = b.performance || {};
@@ -1325,7 +1333,10 @@ var Phonetic = {
     const fcAll = [fc.main].concat(fc.next || []).filter(Boolean);
     const fcCollect = fcAll.filter((x) => x.key === 'collect')[0];
     const fcItems = fcAll.filter((x) => x.key !== 'collect');
-    let h = '<div class="hello"><span class="mu">' + esc(b.date) + '</span><b class="hd">' + esc((isMgr() && S.viewAs) || S.rep.name) + ' 님,<br>오늘 할 일을 정리했습니다</b>' +
+    // 앱 알림(이슈 #357): 서버가 bell을 주면(「설정」 '앱 알림 끔'이 아니면) 날짜 줄 오른쪽에 작은 종과 읽지 않은 수. 공지 줄·새 문의·주문 처리 소식 카드는 홈에서 뺀다
+    const bell = b.bell && b.bell.items ? b.bell : null;
+    S.bell = bell;
+    let h = '<div class="hello">' + (bell ? '<div class="row"><span class="mu">' + esc(b.date) + '</span>' + bellBtn(bell) + '</div>' : '<span class="mu">' + esc(b.date) + '</span>') + '<b class="hd">' + esc((isMgr() && S.viewAs) || S.rep.name) + ' 님,<br>오늘 할 일을 정리했습니다</b>' +
       (fcItems.length ? '<div class="fcn">' + fcItems.map((x, i) => '<button class="lnk" data-fc="' + i + '">' + esc(x.title) + ' ›</button>').join('') + '</div>' : '') + '<div id="fcList" hidden></div></div>';
     spBadge(b.specialCount || 0);
     if (S.rep && S.rep.defaultPin && !S.viewAs && !lsGet(PIN_ASK(), '')) {
@@ -1338,13 +1349,13 @@ var Phonetic = {
     const isPlan = (b.routeTitle || '오늘 동선') === '오늘 동선';
     h += '<div class="cd dark">' + cardLabel(b.routeTitle || '오늘 동선', true) + '<b class="big">' + (isPlan ? '방문 ' : '추천 ') + b.route.length + '곳</b>' +
       (b.route.length ? '<div class="rts">' + b.route.slice(0, 4).map((r) => '<span class="rt"><span><b>' + (r.time ? esc(r.time) + ' ' : '') + esc(shortName(r.client)) + '</b>' + (r.done ? ' <i class="rk">기록함</i>' : r.kind === '예정' && picks ? ' <i class="rk">예정</i>' : '') + '</span>' +
-        '<span class="mu2">' + esc(r.why || '') + '</span></span>').join('') + '</div>'
+        '<span class="mu2">' + esc((r.why || '') + asOfTag(r)) + '</span></span>').join('') + '</div>'
         : '<span class="mu2">등록된 방문 없음 — 꼭 갈 곳을 고르면 순서를 짜 드립니다</span>') +
       '<button class="bt red" data-go="route" data-arg="run">' + IC.nav + '동선 짜기</button>' +
       (picks && b.routeBasis ? '<button class="lnk rb" id="rBasis" aria-expanded="false">' + esc(b.routeBasis) + ' ›</button><div class="rhelp" id="rHelp" hidden>' +
         (b.routeAnchor ? '<span>오늘 기준: ' + esc(b.routeAnchor.by + ' · ' + b.routeAnchor.label) + '</span>' : '') + (b.routeHelp || []).map((x) => '<span>' + esc(x) + '</span>').join('') + '</div>' : '') + '</div>';
     if (b.alerts && b.alerts.length) {
-      h += '<div class="cd">' + cardLabel('챙길 거래처 ' + b.alerts.length) + '<div class="list">' + b.alerts.map((a) => briefRow(a.client, esc(a.client) + '<br><span class="mu">' + esc(a.text) + (a.contact ? ' · ' + esc(a.contact) : '') + '</span>', tagHtml(a.tag))).join('') + '</div></div>';
+      h += '<div class="cd">' + cardLabel('챙길 거래처 ' + b.alerts.length) + '<div class="list">' + b.alerts.map((a) => briefRow(a.client, esc(a.client) + '<br><span class="mu">' + esc(a.text + asOfTag(a)) + (a.contact ? ' · ' + esc(a.contact) : '') + '</span>', tagHtml(a.tag))).join('') + '</div></div>';
     }
     // 본부장·관리자 본인 홈: 오늘 다녀온 곳(팀 카드). 다른 사원 화면을 보는 중이면 영업사원 화면과 똑같이 두지 않는다(이슈 #100)
     if (ownMgr()) h += '<div id="trailHome"></div>';
@@ -1370,15 +1381,15 @@ var Phonetic = {
         esc([pf.monthText ? '이번 달 ' + pf.monthText : '', pf.remainingText, pf.mileageMonthText ? '마일리지 예상 ' + pf.mileageMonthText : '', pf.ifTargetMetText ? '목표 채우면 +' + pf.ifTargetMetText : ''].filter(Boolean).join(' · ')) + '</span></div>';
     }
     // 새 문의: 줄을 누르면 지역·받은 때·연락처(누르면 전화)가 펼쳐진다. 예전에는 눌러도 아무 일이 없었다
-    if (b.newLeads && b.newLeads.length) h += '<div class="cd" id="leadCard">' + cardLabel('새 문의 ' + b.newLeads.length) + '<div class="list">' + b.newLeads.map((l) => '<details class="ld"><summary class="row lk"><span>' + esc(l.client) + '<br><span class="mu">' + esc([l.source, l.memo].filter(Boolean).join(' · ')) + '</span></span><span class="mu chev2" aria-hidden="true">›</span></summary>' +
+    if (!bell && b.newLeads && b.newLeads.length) h += '<div class="cd" id="leadCard">' + cardLabel('새 문의 ' + b.newLeads.length) + '<div class="list">' + b.newLeads.map((l) => '<details class="ld"><summary class="row lk"><span>' + esc(l.client) + '<br><span class="mu">' + esc([l.source, l.memo].filter(Boolean).join(' · ')) + '</span></span><span class="mu chev2" aria-hidden="true">›</span></summary>' +
       '<span class="mu sm">' + esc([l.region, l.createdAt ? l.createdAt + ' 받음' : ''].filter(Boolean).join(' · ')) + '</span>' +
       (l.contact ? '<a class="lnk tap" href="tel:' + esc(String(l.contact).replace(/[^0-9+]/g, '')) + '">' + esc(l.contact) + ' 전화</a>' : '') + '</details>').join('') + '</div></div>';
-    if (b.orderUpdates && b.orderUpdates.length) h += '<div class="cd">' + cardLabel('주문 처리 소식') + b.orderUpdates.map((o) => '<span>' + esc(o.client) + ' · ' + esc(o.product) + ' ' + esc(o.spec) + ' → ' + esc(o.status) + '</span>').join('') + '</div>';
+    if (!bell && b.orderUpdates && b.orderUpdates.length) h += '<div class="cd">' + cardLabel('주문 처리 소식') + b.orderUpdates.map((o) => '<span>' + esc(o.client) + ' · ' + esc(o.product) + ' ' + esc(o.spec) + ' → ' + esc(o.status) + '</span>').join('') + '</div>';
     // 이번 주 매출을 가장 크게 올릴 일 3가지(이슈 #186): 예상 금액 큰 순, 수금은 따로 한 줄. 아래 작은 글씨로 알파 제안 효과
     if (b.weeklyFocus && b.weeklyFocus.length) h += '<div class="cd" id="wkCard">' + cardLabel('이번 주 매출을 가장 크게 올릴 일' + (b.weeklyTotalText ? ' · 예상 ' + b.weeklyTotalText : '')) + '<div class="wf">' + b.weeklyFocus.map(weeklyItem).join('') + '</div><span class="mu">항목을 누르면 할 일과 바로가기가 나옵니다.' + (b.alphaEffect ? ' ' + esc(b.alphaEffect) : '') + '</span></div>';
     // 최근 공지(카톡 공지방, 이슈 #60): 맨 아래 작은 한 줄, 누르면 목록. 날짜·시간이 있으면 '내 일정에 넣기'
     const nts = b.notices || [];
-    if (nts.length) h += '<details class="sg ntc"><summary><span class="mu">공지 · ' + esc(b.noticeLine || '') + '</span></summary>' +
+    if (!bell && nts.length) h += '<details class="sg ntc"><summary><span class="mu">공지 · ' + esc(b.noticeLine || '') + '</span></summary>' +
       nts.map((n, i) => '<div class="kkc"><span class="mu sm">' + esc(n.at + ' · ' + n.author) + '</span><span class="pre">' + esc(n.text) + '</span>' +
         (n.sched ? '<button class="bt bo" data-sch="' + i + '">내 일정에 넣기 (' + esc(n.sched.date.slice(5) + (n.sched.time ? ' ' + n.sched.time : '')) + ')</button>' : '') + '</div>').join('') + '</details>';
     h += '<p class="mu">' + esc('데이터 기준 ' + b.dataAsOf) + '</p>';
@@ -1405,7 +1416,15 @@ var Phonetic = {
     if ($('#pinLater')) $('#pinLater').onclick = () => { lsSet(PIN_ASK(), fmtDate_(now_())); $('#pinAsk').style.display = 'none'; };
     if ($('#rBasis')) $('#rBasis').onclick = () => { const o = $('#rHelp').hidden; $('#rHelp').hidden = !o; $('#rBasis').setAttribute('aria-expanded', String(o)); };
     if ($('#pinNow')) $('#pinNow').addEventListener('click', () => lsSet(PIN_ASK(), fmtDate_(now_())));
-    $$('[data-sch]', scr()).forEach((el) => {
+    schWire(scr(), nts);
+    spWire(scr());
+    weeklyWire();
+    if (ownMgr()) trailHome();
+  }
+
+  // 공지의 '내 일정에 넣기'(홈 예전 공지 줄·알림 목록이 함께 쓴다)
+  function schWire(root, nts) {
+    $$('[data-sch]', root).forEach((el) => {
       el.onclick = async () => {
         const n = nts[+el.dataset.sch].sched;
         el.disabled = true;
@@ -1413,9 +1432,46 @@ var Phonetic = {
         if (r && !r.__error) { el.textContent = '일정에 넣었습니다'; toast('내 일정에 넣었습니다.'); } else { el.disabled = false; toast('일정을 넣지 못했습니다.'); }
       };
     });
-    spWire(scr());
-    weeklyWire();
-    if (ownMgr()) trailHome();
+  }
+
+  /*
+   * 앱 알림(이슈 #357, 주말 범위): 종 → 시간순 목록 한 화면. 종류는 미수(60일 넘음·입금, 누르면 거래처 자세히)와 공지 두 가지.
+   * 읽음 표시는 이 휴대폰에 사람별로(본 알림 ID). 목록을 열면 모두 읽음으로 바뀌고, 이번에 처음 본 줄만 앞에 작은 점을 둔다.
+   */
+  const bellKey = () => 'alphaBellSeen:' + ((S.rep && (S.rep.id || S.rep.name)) || '') + (S.viewAs ? ':' + S.viewAs : '');
+  const bellSeen = () => { const v = lsGet(bellKey(), []); return Array.isArray(v) ? v : []; };
+  const bellUnread = (bl) => { const seen = bellSeen(); return bl.items.filter((x) => seen.indexOf(x.id) < 0).length; };
+  function bellBtn(bl) {
+    const n = bellUnread(bl);
+    return '<button class="bell" id="bellBtn" data-go="bell" aria-label="알림' + (n ? ' 읽지 않음 ' + n + '건' : '') + '">' + IC.bell + (n ? '<b class="bn">' + (n > 9 ? '9+' : n) + '</b>' : '') + '</button>';
+  }
+  async function renderBell() {
+    let bl = S.bell;
+    if (!bl) {
+      const b = await safe('briefing', {});
+      if (b && b.__error) return screenShell(errCard(b.__error));
+      bl = b && b.bell && b.bell.items ? b.bell : { items: [] };
+    }
+    const seen = bellSeen();
+    const nts = bl.items.filter((x) => x.kind === '공지');
+    let h = '<b class="hd">알림</b>';
+    if (!bl.items.length) h += '<div class="cd"><span class="mu">새 알림이 없습니다. 미수 자료가 새로 들어오면 60일을 넘긴 곳과 입금된 곳을 알려 드립니다.</span></div>';
+    else {
+      h += '<div class="cd"><div class="list" id="bellList">' + bl.items.map((x) => {
+        const dot = seen.indexOf(x.id) < 0 ? '<i class="bdot" aria-label="새 알림"></i>' : '';
+        const when = '<span class="mu sm">' + dot + esc(x.kind + ' · ' + x.at + (x.author ? ' · ' + x.author : '')) + '</span>';
+        if (x.kind === '공지') {
+          const i = nts.indexOf(x);
+          return '<details class="ld bli"><summary class="row lk"><span class="blt">' + when + '<span>' + esc(String(x.text || '').split('\n')[0].slice(0, 60)) + '</span></span><span class="mu chev2" aria-hidden="true">›</span></summary>' +
+            '<span class="pre">' + esc(x.text) + '</span>' + (x.sched ? '<button class="bt bo" data-sch="' + i + '">내 일정에 넣기 (' + esc(x.sched.date.slice(5) + (x.sched.time ? ' ' + x.sched.time : '')) + ')</button>' : '') + '</details>';
+        }
+        return '<button class="row lk bli" data-go="visit" data-arg="' + esc(x.client) + '"><span class="blt">' + when + '<span>' + esc(x.client) + '</span><span class="mu">' + esc(x.text) + '</span></span><span class="mu" aria-hidden="true">›</span></button>';
+      }).join('') + '</div></div>';
+    }
+    screenShell(h);
+    schWire(scr(), nts);
+    // 연 순간 모두 읽음(최근 100개만 기억)
+    lsSet(bellKey(), bl.items.map((x) => x.id).concat(seen.filter((id) => !bl.items.some((x) => x.id === id))).slice(0, 100));
   }
 
   /* 본부장·관리자 홈: '오늘 다녀온 곳' 작은 카드(이름 + 방문 수). 자세한 것은 눌러서 */
@@ -1701,13 +1757,13 @@ var Phonetic = {
       kakao: '<button class="bt sm bo" data-go="visit" data-arg="' + c + '">안내문 만들기</button>', // 거래처 자세히의 덜 사는 곳 안내문(이슈 #184·#186)
       sub: '<button class="bt sm bo" data-go="visit" data-arg="' + c + '">정기배송 묶기</button>', // 거래처 자세히의 정기배송(이슈 #185·#186)
     };
-    return '<button class="wfh" aria-expanded="false"><span><b>' + esc(w.type) + (w.client ? ' · ' + c : '') + '</b><span class="mu">' + esc(w.reason) + '</span></span><span class="chev" aria-hidden="true">›</span></button>' +
+    return '<button class="wfh" aria-expanded="false"><span><b>' + esc(w.type) + (w.client ? ' · ' + c : '') + '</b><span class="mu">' + esc(w.reason + asOfTag(w)) + '</span></span><span class="chev" aria-hidden="true">›</span></button>' +
       '<div class="wfb" hidden data-sgc="' + (w.kind && w.kind !== 'cash' ? c : '') + '">' + (w.action ? '<p>' + esc(w.action) + '</p>' : '') + (w.products ? '<span class="mu">자주 사던 품목: ' + esc(w.products) + '</span>' : '') + (w.contact ? '<span class="mu sm">연락: ' + esc(w.contact) + '</span>' : '') +
       '<div class="acts">' + (w.acts || []).map((a) => act[a] || '').join('') + '</div>' +
       ((w.acts || []).indexOf('schedule') >= 0 ? '<div class="wsch btns2" hidden data-client="' + c + '"><input type="date" value="' + fmtDate_(now_(), 'yyyy-MM-dd') + '" aria-label="날짜"><input type="time" value="14:00" aria-label="시간"><button class="bt sm">넣기</button></div>' : '') + '</div>';
   }
   function weeklyWire() {
-    // 알파 제안 실행 표시(이슈 #186): 제안의 할 일 버튼을 처음 누르면 한 번만 조용히 남긴다(효과 '알파 덕분에 늘어난 매출'을 셀 때 씀)
+    // 알파 제안 실행 표시(이슈 #186): 제안의 할 일 버튼을 처음 누르면 한 번만 조용히 남긴다(효과 '제안 뒤 14일 안 주문'을 셀 때 씀)
     $$('.wf .wfb[data-sgc]').forEach((b) => {
       const client = b.dataset.sgc;
       if (!client) return;
@@ -4971,7 +5027,7 @@ var Phonetic = {
     };
   }
 
-  const SCREENS_RAW = { today: renderToday, route: renderRoute, visit: renderVisit, record: renderRecord, proposal: renderProposal, portfolio: renderPortfolio, more: renderMore, area: renderArea, status: renderStatus, diagnosis: renderDiagnosis, stock: renderStock, ship: renderShip, special: renderSpecial, kakao: renderKakao, trail: renderTrail, pin: renderPin, board: renderBoardRep, report: renderReport, notice: renderNotice, split: renderSplit, collect: renderCollect, shipcheck: renderShipCheck, order: renderOrder };
+  const SCREENS_RAW = { today: renderToday, route: renderRoute, visit: renderVisit, record: renderRecord, proposal: renderProposal, portfolio: renderPortfolio, more: renderMore, area: renderArea, status: renderStatus, diagnosis: renderDiagnosis, stock: renderStock, ship: renderShip, special: renderSpecial, kakao: renderKakao, trail: renderTrail, pin: renderPin, board: renderBoardRep, report: renderReport, notice: renderNotice, bell: renderBell, split: renderSplit, collect: renderCollect, shipcheck: renderShipCheck, order: renderOrder };
   const SCREENS = {};
   // 본부장·관리자가 초기화 PIN 그대로면 어느 화면을 눌러도 PIN 바꾸기부터(이슈 #71). 다른 사원 화면 보기 중에도 같다
   function pinMust() { return !!(S.rep && S.rep.pinMustChange); }
