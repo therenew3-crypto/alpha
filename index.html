@@ -622,7 +622,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '7dd861e'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = 'a27a19b'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -723,14 +723,16 @@ const GPT_URL = "";
     if (r.stale) { mark(r.data); mark(r.data.home); }
     return r;
   }
+  // 이 페이지에서 마지막으로 부른 빠른 조회 서버가 연결 실패·2.5초 넘김이면 true(이슈 #361: 그때 PIN 로그인은 홈을 함께 받는다)
+  let fastDown = false;
   function fastCall(op, params) {
     const ctl = typeof AbortController === 'function' ? new AbortController() : null;
     const t = ctl ? setTimeout(() => ctl.abort(), 2500) : null;
     return fetch(API_URL + '/app/q?op=' + encodeURIComponent(op), {
       method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(params), signal: ctl ? ctl.signal : undefined,
     }).then((r) => r.json())
-      .then((r) => (r && r.ok && r.data ? markStale(r) : { ok: false, why: (r && r.why) || '답 형식' }))
-      .catch((e) => ({ ok: false, why: e && e.name === 'AbortError' ? '2.5초 넘김' : '연결 실패' }))
+      .then((r) => { fastDown = false; return r && r.ok && r.data ? markStale(r) : { ok: false, why: (r && r.why) || '답 형식' }; })
+      .catch((e) => { fastDown = true; return { ok: false, why: e && e.name === 'AbortError' ? '2.5초 넘김' : '연결 실패' }; })
       .finally(() => clearTimeout(t));
   }
   function slowCall(op, params) {
@@ -1006,7 +1008,9 @@ function pickClient_(query, rows, nameOf) {
     const quiet = !!S.quiet && !!$('.sc', scr());
     const old = lsGet(lastKey(op, input), null);
     const has = !!(old && old.at && old.data);
-    if (has && !quiet) { paint(old.data); staleNote(esc(agoText(old.at)) + ' 자료 · 새로 불러오는 중' + WAVE); }
+    // 기기 사본에 자료 기준일이 있으면 맨 위 한 줄에 함께(이슈 #361: 예전 홈을 먼저 보일 때 몇 일 자료인지 바로 보이게)
+    const asOf = has && old.data.dataAsOf ? ' · 데이터 기준 ' + esc(String(old.data.dataAsOf).slice(5)) : '';
+    if (has && !quiet) { paint(old.data); staleNote(esc(agoText(old.at)) + ' 자료' + asOf + ' · 새로 불러오는 중' + WAVE); }
     else if (early && !quiet) { const h = early(); if (h) screenShell(h); }
     let d = await (fresh ? fresh() : safe(op, has || quiet ? Object.assign({}, input, { _bg: 1 }) : input)); // 기기 사본이 보이면 뒤에서 받기(막대 없음, 이슈 #170)
     if (my !== paintSeq) return; // 그사이 다른 화면으로 옮김
@@ -1021,18 +1025,20 @@ function pickClient_(query, rows, nameOf) {
       if (my !== paintSeq) return;
     }
     if (d.__error && quiet) return; // 조용히 받다가 실패하면 보던 화면 그대로
-    if (d.__error && has) { staleNote(esc(agoText(old.at)) + ' 자료 · 새 자료를 받지 못했습니다(' + esc(d.__error) + ')'); return; }
+    if (d.__error && has) { staleNote(esc(agoText(old.at)) + ' 자료' + asOf + ' · 새 자료를 받지 못했습니다(' + esc(d.__error) + ')'); return; }
     if (!d.__error) lastPut(op, input, d);
-    if (has && JSON.stringify(old.data) === JSON.stringify(d)) { staleDone(); return; }
+    // 새 자료를 그렸으면(같으면 그대로) 받은 자료를 돌려준다(홈 여는 시간 재기, 이슈 #361)
+    if (has && JSON.stringify(old.data) === JSON.stringify(d)) { staleDone(); return d; }
     // 고르거나 적는 중이면 화면을 갑자기 바꾸지 않고 눌러서 바꾸게 한다
     const a = document.activeElement;
     if ((has || quiet) && a && scr().contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.value) {
-      const el = staleNote((has ? esc(agoText(old.at)) + ' 자료 · ' : '') + '<button class="lnk" id="staleGo">새 자료로 바꾸기</button>');
+      const el = staleNote((has ? esc(agoText(old.at)) + ' 자료' + asOf + ' · ' : '') + '<button class="lnk" id="staleGo">새 자료로 바꾸기</button>');
       if (el) $('#staleGo').onclick = () => { paint(d); staleDone(); };
-      return;
+      return; // 아직 새 자료를 그리지 않았다: 홈 여는 시간을 재지 않는다(이슈 #361)
     }
     paint(d);
     staleDone();
+    return d;
   }
   /*
    * 자료가 바뀌면(이슈 #236, host.js fpApply) 휴대폰에 둔 사본 중 바뀐 종류(sales·receivables·inventory·clients·special)에 기대는 것만 버린다.
@@ -1101,7 +1107,37 @@ function pickClient_(query, rows, nameOf) {
     // 로그인 응답에 함께 온 첫 화면(또는 받는 중인 약속)은 한 번만 쓴다
     const pre = S.prefetch;
     S.prefetch = null;
-    return lastFirst('briefing', {}, paintToday, pre ? () => Promise.resolve(pre).then((x) => x || safe('briefing', {})) : null);
+    const t0 = S.homeT0; // 로그인·앱 열기 뒤 첫 홈만 잰다(이슈 #361)
+    S.homeT0 = null;
+    const my = paintSeq;
+    return lastFirst('briefing', {}, paintToday, pre ? () => Promise.resolve(pre).then((x) => x || safe('briefing', {})) : null)
+      .then((d) => { if (t0 && d && !d.__error && my === paintSeq && !S.viewAs) homeTimed(Math.round(performance.now() - t0.t), t0.kind === 'login' ? 'login' : 'open'); });
+  }
+  /*
+   * 홈 여는 시간(이슈 #361): 로그인('시작하기')·앱 열기부터 새 홈을 그릴 때까지를 이 기기에 사람별·경로별(로그인·앱 열기)로 남긴다(서버에 더 묻지 않음).
+   * 지난 기록보다 확실히 빨라졌으면(방금 값 2.5초 이하, 지난 값의 2/3 이하·1초 이상 차이) 인사 아래 작은 글씨 한 줄을 사람마다 한 번만 보인다.
+   * 이 줄이 보이는 동안은 '오늘 할 일을 정리했습니다'를 뺀다(한 화면에 강조 하나). 다음에 홈을 다시 그리면 예전 인사로 돌아간다.
+   */
+  const FAST_SHOW_MAX = 2500;
+  // 지난 기록은 경로별로 따로 둔다: 로그인('시작하기'부터, 기기 사본 없음)과 앱 열기(페이지 시작부터)는 재는 구간이 달라 서로 비교하지 않는다
+  const homeMsKey = (kind) => 'alphaHomeMs:' + kind + ':' + ((S.rep && (S.rep.id || S.rep.name)) || '');
+  const homeFastKey = () => 'alphaHomeFast:' + ((S.rep && (S.rep.id || S.rep.name)) || '');
+  const secText = (ms) => (Math.max(ms, 100) / 1000).toFixed(1) + '초'; // 0.1초 아래는 0.1초로
+  function homeFastLine(prev, ms) {
+    if (!(prev > 0) || !(ms > 0) || ms > FAST_SHOW_MAX) return '';
+    if (prev - ms < 1000 || ms > prev * 2 / 3) return '';
+    return '지난번보다 빨라졌습니다 · 홈 여는 시간 ' + secText(prev) + ' → ' + secText(ms);
+  }
+  function homeTimed(ms, kind) {
+    const prev = Number(lsGet(homeMsKey(kind), 0)) || 0;
+    lsSet(homeMsKey(kind), ms);
+    if (lsGet(homeFastKey(), '')) return;
+    const line = homeFastLine(prev, ms);
+    const hd = $('.hello .hd', scr());
+    if (!line || !hd) return;
+    hd.innerHTML = esc(S.rep.name) + ' 님,';
+    hd.insertAdjacentHTML('afterend', '<span class="mu sm" id="homeFast">' + esc(line) + '</span>');
+    lsSet(homeFastKey(), fmtDate_(now_()));
   }
   function paintToday(b) {
     if (b.__error) return screenShell(errCard(b.__error));
@@ -4597,8 +4633,9 @@ function pickClient_(query, rows, nameOf) {
   const MGR_SCREENS = ['status', 'diagnosis', 'kakao', 'trail', 'board', 'report', 'split'];
   const LOGI_SCREENS = ['today', 'more', 'stock', 'special', 'pin', 'notice', 'shipcheck'];
   const screenOk = (k) => (isLogi() ? LOGI_SCREENS.indexOf(k) >= 0 : MGR_SCREENS.indexOf(k) < 0 || ownMgr());
+  // 홈 여는 시간(이슈 #361)은 첫 화면이 홈일 때만 잰다: PIN 바꾸기·이용 안내·다른 화면이 먼저면 재지 않는다(읽고 누르는 시간이 섞임)
   // PIN 바꾸기·이용 안내를 꼭 거쳐야 할 때는 어느 탭을 눌러도 그 화면이라 아래 탭 막대를 감춘다(이슈 #298 4번: 360×780에서 '확인했습니다'가 탭 막대 뒤에 가렸다)
-  Object.keys(SCREENS_RAW).forEach((k) => { SCREENS[k] = withLoading(function () { if (!screenOk(k)) { S.arg = ''; return go('today'); } document.body.classList.toggle('mustOn', pinMust() || noticeMust()); return pinMust() && k !== 'pin' ? renderPin() : noticeMust() && k !== 'notice' && k !== 'pin' ? renderNotice() : SCREENS_RAW[k].apply(this, arguments); }, SCREEN_WAIT[k]); });
+  Object.keys(SCREENS_RAW).forEach((k) => { SCREENS[k] = withLoading(function () { if (k !== 'today' || pinMust() || noticeMust()) S.homeT0 = null; if (!screenOk(k)) { S.arg = ''; return go('today'); } document.body.classList.toggle('mustOn', pinMust() || noticeMust()); return pinMust() && k !== 'pin' ? renderPin() : noticeMust() && k !== 'notice' && k !== 'pin' ? renderNotice() : SCREENS_RAW[k].apply(this, arguments); }, SCREEN_WAIT[k]); });
 
 
   /* ---------- 탭·로그인 ---------- */
@@ -4816,9 +4853,14 @@ function pickClient_(query, rows, nameOf) {
     if (!name || !/^\d{6}$/.test(pin)) { $('#loginErr').textContent = '이름과 PIN 6자리를 넣어 주세요.'; return; }
     $('#loginBtn').disabled = true;
     $('#loginBtn').textContent = '들어가는 중…';
+    const t0 = performance.now(); // 홈 여는 시간(이슈 #361): '시작하기'를 누른 때부터 새 홈을 그릴 때까지
     try {
       S.viewAs = stored('alphaViewAs') || '';
-      const r = await call('me', { rep: name, pin: pin, home: 'Y', viewAs: S.viewAs }, 'login');
+      // 빠른 조회 서버가 있으면(이슈 #361) 로그인 답이 홈 계산을 기다리지 않게 계산해 둔 홈만 받고('peek'), 없으면 받은 토큰으로
+      // 빠른 조회 서버에 미리 계산된 홈을 바로 묻는다(홈 화면이 부름). 빠른 조회 서버가 없는 화면, 또는 이 페이지에서 빠른 조회 서버가
+      // 방금 연결 실패·2.5초 넘김이었으면 예전처럼 로그인 답에 홈을 함께 받는다(홈을 다시 앱스 스크립트로 한 번 더 묻지 않게)
+      const fastOk = typeof API_URL === 'string' && API_URL && !fastDown;
+      const r = await call('me', { rep: name, pin: pin, home: fastOk ? 'peek' : 'Y', viewAs: S.viewAs }, 'login');
       if (!r.ok) throw new Error(r.error.message);
       S.rep = r.data;
       S.token = r.data.token;
@@ -4827,6 +4869,7 @@ function pickClient_(query, rows, nameOf) {
       store('alphaName', name);
       storeRep(r.data);
       $('#pinIn').value = '';
+      S.homeT0 = { t: t0, kind: 'login' };
       showMain();
     } catch (e) {
       $('#loginErr').textContent = e.message.replace(/^[A-Z_]+: /, '');
@@ -5166,6 +5209,7 @@ function pickClient_(query, rows, nameOf) {
       S.viewAs = stored('alphaViewAs') || '';
       S.rep = prof;
       S.token = tok;
+      S.homeT0 = { t: 0, kind: 'open' }; // 홈 여는 시간(이슈 #361): 앱을 연 때(페이지 시작)부터. 로그인 경로와는 따로 비교한다
       const me = call('me', { token: tok, home: 'Y', viewAs: S.viewAs }, 'boot').catch(() => null);
       S.prefetch = me.then((r) => (r && r.ok ? r.data.home || null : null));
       $('#boot').hidden = true;
@@ -5197,6 +5241,7 @@ function pickClient_(query, rows, nameOf) {
           S.prefetch = r.data.home || null;
           storeRep(r.data);
           $('#boot').hidden = true;
+          S.homeT0 = { t: 0, kind: 'open' };
           showMain();
           return;
         }
