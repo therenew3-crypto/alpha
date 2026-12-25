@@ -622,7 +622,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '2a81e23'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '2c5273f'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -1208,9 +1208,11 @@ function pickClient_(query, rows, nameOf) {
     if (recvA.length || collectLine) h += '<div class="cd" id="recvCard">' + cardLabel('먼저 챙길 미수') + recvA.map((r) => '<button class="row lk" data-go="collect"><span>' + esc(r.client) + '<br><span class="mu">' + esc(r.daysSincePaid) + '일째</span></span><b class="num">' + esc(r.amountText) + '</b></button>').join('') +
       (collectLine ? '<span class="mu" id="recvPlan">' + esc(collectLine) + '</span>' : '') + '<button class="lnk" data-go="collect">미수 회수 계획 ›</button></div>';
     if (pf.achievementPct !== undefined || pf.monthText) {
+      // 월 목표가 없는 사원은 달성률(%·막대)을 빼고 이번 달 실적만(이슈 #358: 빈 0% 막대가 나오지 않게). 목표를 넣으면 배포 없이 보인다
+      const hasGoal = pf.achievementPct !== undefined;
       const pct = Math.max(0, Math.min(100, Number(pf.achievementPct) || 0));
       // 누르면 더보기 맨 위 '이번 달 실적'을 펼친 채로(제품군별 보기): 홈에서 실적 자세히 가는 길이 없었다
-      h += '<div class="cd" data-go="more" data-arg="perf" role="button" tabindex="0" style="cursor:pointer"><div class="row">' + cardLabel('이번 달 목표') + '<b class="num">' + (pf.achievementPct !== undefined ? esc(pf.achievementPct) + '% ' : '') + '<span class="mu" aria-hidden="true">›</span></b></div><div class="bar"><div style="width:' + pct + '%"></div></div><span class="mu">' +
+      h += '<div class="cd" id="homePerf" data-go="more" data-arg="perf" role="button" tabindex="0" style="cursor:pointer"><div class="row">' + cardLabel(hasGoal ? '이번 달 목표' : '이번 달 실적') + '<b class="num">' + (hasGoal ? esc(pf.achievementPct) + '% ' : '') + '<span class="mu" aria-hidden="true">›</span></b></div>' + (hasGoal ? '<div class="bar"><div style="width:' + pct + '%"></div></div>' : '') + '<span class="mu">' +
         esc([pf.monthText ? '이번 달 ' + pf.monthText : '', pf.remainingText, pf.mileageMonthText ? '마일리지 예상 ' + pf.mileageMonthText : '', pf.ifTargetMetText ? '목표 채우면 +' + pf.ifTargetMetText : ''].filter(Boolean).join(' · ')) + '</span></div>';
     }
     // 새 문의: 줄을 누르면 지역·받은 때·연락처(누르면 전화)가 펼쳐진다. 예전에는 눌러도 아무 일이 없었다
@@ -3482,7 +3484,7 @@ function pickClient_(query, rows, nameOf) {
       (aiOn() ? row('data-ask=""', IC.chat, '알파에게 묻기', 'AI 대화창 열기') : '') + '</div></div>'; // 알파에게: AI 대화를 켰을 때만(이슈 #340)
     const items = [
       ['말로 주문', '미소담치과에 리뉴오스 0.5g 3개 주문 넣어 줘', 'order_create'], ['줄어든 제품군', '올해 작년보다 줄어든 제품군 있어?'],
-      ['제품 소개 한 장', '리뉴 멤브레인 처음 소개하려는데 정리해 줘'], ['행사 일정', '다음 주까지 행사 일정 알려 줘'], ['새 문의', '나한테 들어온 새 문의 있어?'], ['부스 문의 등록', '부스에서 ○○치과 원장님 문의 받았어. ', 'lead_create'],
+      ['행사 일정', '다음 주까지 행사 일정 알려 줘'], ['새 문의', '나한테 들어온 새 문의 있어?'], ['부스 문의 등록', '부스에서 ○○치과 원장님 문의 받았어. ', 'lead_create'],
     ].filter((i) => !(i[2] && offOp(i[2]))); // 준비 중인 기능(「설정」 '기능 상태')에 기대는 질문은 감춘다: 눌러도 알파가 '준비 중'만 답한다
     if (aiOn()) h += '<span class="lb">알파에게 바로 묻기</span><div class="grid2">' + items.map((i) => '<button class="cd lk" data-ask="' + esc(i[1]) + '"><b>' + esc(i[0]) + '</b></button>').join('') + '</div>';
     h += '<div class="cd"><div class="list">' + row('data-go="pin"', IC.pen, 'PIN 바꾸기', pinLate() ? (S.rep.resetPin ? '아직 처음 받은 PIN입니다' : '아직 기본 PIN(000000)입니다') + ' — 기억하기 쉬운 번호로 바꿔 보세요' : '지금 PIN 확인 후 새 PIN으로') + '</div></div>';
@@ -4160,7 +4162,8 @@ function pickClient_(query, rows, nameOf) {
     if (d.outbound) h += '<div class="cd"><div class="row"><span>출고(발송 확인)' + (d.outbound.ok ? (d.outbound.lastAt ? '<br><span class="mu">' + esc('반영 ' + mdhm(d.outbound.lastAt)) + '</span>' : '') : '<br><span class="mu">' + esc(d.outbound.text) + '</span>') + '</span><span class="tg ' + (d.outbound.ok ? 'gn' : 'rd') + '">' + (d.outbound.ok ? '들어옴' : '없음') + '</span></div></div>';
     // 수금·미수 회의보고(이슈 #255): 반영 요약·'담당 확인'과 담당 없는 거래처 겹침(건수만)
     if (d.recvMeeting) h += '<div class="cd" id="stMeet">' + cardLabel('미수 회의보고(' + String(d.recvMeeting.fileDate).slice(5) + ')') + (d.recvMeeting.summary ? '<span class="mu sm">' + esc(d.recvMeeting.summary) + '</span>' : '') + (d.recvMeeting.ownerCheck ? '<span class="mu sm">' + esc(d.recvMeeting.ownerCheck.text) + '</span>' : '') + '</div>';
-    h += '<div class="cd">' + cardLabel('기능') + d.features.map((f) => '<div class="row"><span>' + esc(f.feature) + (f.missing.length ? '<br><span class="mu">필요: ' + esc(f.missing.join(', ')) + '</span>' : '') + '</span><span class="tg ' + (f.state === '켜짐' ? 'gn' : f.state === '일부' ? 'bl' : 'rd') + '">' + esc(f.state) + '</span></div>').join('') + '</div>';
+    // 기능 상태(이슈 #358): 켜짐·일부·숨김. 숨김은 빨간색이 아니라 회색(주의가 아님), 아래에 빠진 자료
+    h += '<div class="cd">' + cardLabel('기능') + d.features.map((f) => '<div class="row"><span>' + esc(f.feature) + (f.missing.length ? '<br><span class="mu">빠진 자료: ' + esc(f.missing.join(', ')) + '</span>' : '') + '</span><span class="tg' + (f.state === '켜짐' ? ' gn' : f.state === '일부' ? ' bl' : '') + '">' + esc(f.state === '꺼짐' ? '숨김' : f.state) + '</span></div>').join('') + '</div>';
     if (d.unknownReps && d.unknownReps.length) h += '<div class="cd red">' + cardLabel('영업사원 시트에 없는 담당 이름', true) + '<span class="mu">' + esc(d.unknownRepsNote) + '</span><span>' + esc(d.unknownReps.map((u) => u.name + ' ' + u.clients + '곳').join(' · ')) + '</span></div>';
     h += '<div class="cd">' + cardLabel('메일 자동 반영') + '<span>' + (d.mail.on ? '켜짐' : '꺼짐 — 사무실에서 시트 메뉴로 켭니다') + '</span>' + (d.mail.last ? '<span class="mu">마지막: ' + esc(mdhm(d.mail.last.at) + ' ' + d.mail.last.from + ' · ' + d.mail.last.result) + '</span>' : '') + '</div>';
     const cc = d.clientCleanup;
