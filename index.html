@@ -635,6 +635,8 @@ button.trit{border:0;background:none;padding:0;width:100%;text-align:left;color:
 .rl .srow{flex-wrap:nowrap}.rl .srow:has(.stm[open]){flex-wrap:wrap}
 .rl .srow>.mu{flex:0 1 auto;min-width:min(7em,100%);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
 .rl .srow>.fxs{flex:none;white-space:nowrap}.rl .srow>.stm:not([open]){flex:none;white-space:nowrap}
+/* 이슈 #416 2번: 약속 여유·'시간 지남'이 있으면 이유는 온전한 폭(같은 줄을 나눠 '약속 10:00 · / 견본 전달'로 꺾였다), 여유·'…'은 그 아래 줄 */
+.rl .srow:has(>.fxs:not(:empty)){flex-wrap:wrap}.rl .srow:has(>.fxs:not(:empty))>.mu{flex:1 1 100%}
 
 </style>
 </head>
@@ -684,7 +686,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = 'd9192e2'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = 'e14f8a4'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -2358,8 +2360,9 @@ function dateInText_(text, base, opts) {
     $('#mBarT').textContent = state === 'fail' ? (S.routeLast ? '다시 짜지 못했습니다' : '도착 시각을 계산하지 못했습니다') + (err ? '(' + String(err).replace(/^[A-Z_]+: /, '').slice(0, 60) + ')' : '') + '. 고른 곳은 그대로입니다.' : t; // 실패 이유도 함께(PR 398 리뷰 M1)
     $('#mBarT').hidden = !$('#mBarT').textContent;
     go.disabled = state === 'busy';
-    // 계산 중(열 때 자동)에도 길 안내는 된다: 첫 곳은 지금 목록 맨 앞(계산이 끝나면 계산한 순서의 첫 곳)
-    const first = routeRows()[0];
+    // 계산 중(열 때 자동)에도 길 안내는 된다: 첫 곳은 지금 목록 맨 앞(계산이 끝나면 계산한 순서의 첫 곳). 맨 앞의 지난 약속(이슈 #416)은 건너뛴다
+    const rows0 = routeRows();
+    const first = rows0.find((x) => !x.passed) || rows0[0];
     go.dataset.href = first ? first.mapUrl || naverUrl(first.client) : '';
     go.innerHTML = state === 'busy' ? '계산 중' : state === 'fail' ? '다시 시도' : ch.first ? IC.nav + '동선 짜기' : ch.any ? '다시 짜기' : IC.nav + '첫 곳 길 안내 시작';
     routeBarSync();
@@ -3811,8 +3814,8 @@ function dateInText_(text, base, opts) {
       const list = chosen();
       const again = list.filter((o) => o.reorder);
       const withs = list.filter((o) => !o.reorder);
-      // 머리 위 작은 회색 글자: 거래처 화면과 같은 상태 이름(TAG_LABEL)과 설명(tagLabel), 배지 없음(이슈 #404 3번)
-      let h = '<div class="vsc"><div class="vtop" id="pkBox"><span class="vsb">' + esc(['제안서', TAG_LABEL[c.tag] || '', c.tagLabel && c.tagLabel !== TAG_LABEL[c.tag] ? c.tagLabel : ''].filter(Boolean).join(' · ')) + '</span><b class="hd">' + esc(c.name) + '</b>' +
+      // 머리 위 작은 회색 글자는 '제안서'만(이슈 #416 3번: 상태 이름·안 쓰는 주력 제품군은 내부 표기라 뺐다. 제품 목록이 바로 아래). 상태(c.tag)는 카톡 인사에 그대로 쓴다(이슈 #404 3번)
+      let h = '<div class="vsc"><div class="vtop" id="pkBox"><span class="vsb">제안서</span><b class="hd">' + esc(c.name) + '</b>' +
         '<span class="vst">' + esc([c.lastOrder ? '최근 주문 ' + ymdShort(c.lastOrder) : '', c.thisYearText ? '올해 ' + c.thisYearText : ''].filter(Boolean).join(' · ')) + '</span></div>';
       if (again.length) h += '<div class="cd" id="pkAgain">' + cardLabel('다시 주문할 제품') + again.map(itemHtml).join('') + '</div>';
       if (withs.length) h += '<div class="cd" id="pkWith">' + cardLabel('함께 쓰면 좋은 제품') + withs.map(itemHtml).join('') + '</div>';
