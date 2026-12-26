@@ -686,7 +686,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = 'e14f8a4'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '5b1fd57'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -754,7 +754,11 @@ const GPT_URL = "";
     // 서버에는 보내지 않고 빠른 서버 주소에 last=1로만 알린다(캐시 열쇠·같은 요청 묶기에 넣지 않음)
     const lf = !!p._lf;
     delete p._lf;
-    const k = op + '|' + JSON.stringify(p); // 같은 요청이면 뒤에서 받는 것이든 아니든 한 번만
+    // 빠른 서버에만 묻기(_fo, 이슈 #419): 홈의 동선 미리 계산처럼 사람이 기다리지 않는 계산은 빠른 서버가 놓치면 앱스 스크립트로 넘기지 않는다
+    // (운영 12-26 22:28: 홈의 좌표 미리 받기와 동선 탭 계산이 둘 다 앱스 스크립트로 가 감사로그 visit_list 두 줄). 서버에는 보내지 않는다
+    const fo = !!p._fo;
+    delete p._fo;
+    const k = op + '|' + JSON.stringify(p) + (fo ? '|fo' : ''); // 같은 요청이면 뒤에서 받는 것이든 아니든 한 번만(빠른 서버에만 묻는 것은 따로: 놓쳐도 화면 요청이 앱스 스크립트로 가게)
     if (bg) p._bg = 'Y'; // 뒤에서 다시 받는 요청(이슈 #361): 서버가 감사로그 메모 '뒤에서'로 남겨 시험 집계의 직접 누른 수·대기에서 뺀다
     if (inflight[k]) return inflight[k];
     const bar = !SAVE_OPS[op]; // 저장은 화면이 먼저 끝나므로(이슈 #34) 위쪽 '기다리는 중' 막대를 띄우지 않는다
@@ -762,7 +766,7 @@ const GPT_URL = "";
     if (S.lastWait) { p._w = S.lastWait; S.lastWait = ''; }
     const t0 = Date.now();
     // 뒤에서 받은 요청(_bg)의 대기는 사람이 기다린 시간이 아니라 남기지 않는다(이슈 #404 리뷰 H1: 제안서 미리 받기가 휴대폰 대기를 덮어썼다)
-    inflight[k] = callServer(op, p, why, lf).then((r) => { if (!bg) S.lastWait = op + ':' + Math.min(Date.now() - t0, 9999999); if (fpWait && r && r.ok && /_(create|save|update|ack)$/.test(op)) setTimeout(fpFlush, 300); return r; }).finally(() => { delete inflight[k]; if (bar) busy(-1, op, quiet); });
+    inflight[k] = callServer(op, p, why, lf, fo).then((r) => { if (!bg) S.lastWait = op + ':' + Math.min(Date.now() - t0, 9999999); if (fpWait && r && r.ok && /_(create|save|update|ack)$/.test(op)) setTimeout(fpFlush, 300); return r; }).finally(() => { delete inflight[k]; if (bar) busy(-1, op, quiet); });
     return inflight[k];
   }
   // 빠른 조회 서버(이슈 #24): 미리 계산해 둔 화면(로그인 첫 화면·홈·내 거래처·특판 목록)은 Cloudflare 사본에 먼저 묻는다.
@@ -773,7 +777,8 @@ const GPT_URL = "";
   const CALC_STALE_OK = { visit_list: 1 }; // 빠른 서버가 낡은 사본으로 먼저 주는 화면(api-worker CALC_STALE_OK와 같게): 새로 계산(_fresh)은 빠른 서버가 'DB 낡음'으로 넘기므로 바로 앱스 스크립트(PR 367 리뷰)
   CALC_OPS.daily_report = 1; // 일일 보고(이슈 #280 HQ 12-25 2번): 보는 중·날짜가 붙어도 빠른 서버가 먼저 계산(못 하면 미리 계산한 사본, 그다음 앱스 스크립트)
   FAST_OPS.sales_kit = 1; CALC_OPS.sales_kit = 1; // 맞춤 영업 자료('제안' 화면, #298 HQ 12-26 01:30 2번): 앱스 스크립트 3.8~7.0초 → 빠른 서버가 먼저 계산(못 하면 앱스 스크립트)
-  function callServer(op, params, why, lf) {
+  function callServer(op, params, why, lf, fo) {
+    if (fo) return fastOnly(op, params);
     if (!FAST_OPS[op]) return slowCall(op, params); // team: 사본(board=Y·다녀온 곳 달력·하루 상세)이나 빠른 서버 계산(사원 고르기 target 등, 이슈 #280). 동선 점검(check=Y)도 빠른 서버가 먼저(TMAP 키가 없으면 넘긴다, #280 결정 12-25 18:15)
     // 거래처 화면(이슈 #280)은 이름만 준 것만 빠른 서버(DB 계산)로. 지난 일 더 보기·품목 등 조건이 붙으면 앱스 스크립트
     // 실적 카드·미수 확인·일일 보고(이슈 #280): 늘 부르는 조건 그대로일 때만 빠른 서버 사본으로(다른 사원 화면을 보는 중이면 빠른 서버가 앱스 스크립트로 넘긴다)
@@ -794,6 +799,13 @@ const GPT_URL = "";
     if (params._fresh && dbStaleTake(op, params)) return slow('DB 낡음 뒤 새로 계산');
     // 빠른 서버의 오류 답(fast:true, 제품 검색 못 찾음 — 앱스 스크립트와 같은 답)은 그대로 쓴다(이슈 #280 12-25 후속: 같은 검색을 앱스 스크립트에 다시 묻지 않게)
     return fastCall(op, params, lf && !params._fresh).then((r) => (r.ok || r.fast ? r : slow('놓침:' + r.why)));
+  }
+  // 빠른 서버에만(이슈 #419): 빠른 서버 주소가 없거나 PIN 로그인·놓침이면 앱스 스크립트에 묻지 않고 MISS 오류로 끝낸다(화면은 그냥 넘어간다)
+  function fastOnly(op, params) {
+    const no = (why) => Promise.resolve({ ok: false, error: { code: 'MISS', message: '빠른 서버 놓침: ' + why } });
+    if (!FAST_OPS[op] || !(typeof API_URL === 'string' && API_URL)) return no('서버주소 없음');
+    if (!params.token || params.pin) return no('PIN 로그인');
+    return fastCall(op, params, false).then((r) => (r.ok || r.fast ? r : no(r.why)));
   }
   // 낡은 사본(이슈 #157): 서버가 계산 시각(stale)을 붙여 준 사본은 화면이 '○분 전 자료'로 먼저 보이고 새로 계산을 부탁한다.
   // 표시는 저장하지 않게(JSON에 안 나오게) 숨은 속성으로 붙인다. 로그인 응답의 홈(home)에도 같이
@@ -1653,7 +1665,7 @@ function dateInText_(text, base, opts) {
     spWire(scr());
     weeklyWire();
     if (ownMgr()) trailHome();
-    routePrep(b); // 동선 탭을 열기 전에 오늘 목록 좌표를 미리 받아 둔다(이슈 #406)
+    routePre(b); // 동선 탭을 열기 전에 오늘 동선을 빠른 서버에서 미리 계산해 둔다(이슈 #406 → #419)
   }
 
   // 공지의 '내 일정에 넣기'(홈 예전 공지 줄·알림 목록이 함께 쓴다)
@@ -2315,18 +2327,59 @@ function dateInText_(text, base, opts) {
       $('#qOut').textContent = (r.message || '오늘 일정에 넣었습니다.') + (r.note ? ' ' + r.note : '');
     } catch (e) { $('#qOut').textContent = '일정을 넣지 못했습니다(동선에는 넣었습니다). ' + e.message.replace(/^[A-Z_]+: /, ''); }
   }
-  /** 홈에서 뒤로(이슈 #406): 오늘 목록의 좌표를 미리 받아 둔다(길 계산은 안 함). 같은 목록이면 3시간에 한 번. 보는 중·관리자는 안 함 */
-  function routePrep(b) {
-    if (viewing() || isMgr() || !routeAuto() || !b || b.__error || !(b.route || []).length) return;
+  /** 홈에서 뒤로 동선 미리 계산(이슈 #406 좌표 미리 받기 → #419): 동선 탭이 열 때 보낼 조건 그대로(같은 목록·출발·시간) 빠른 서버에만 묻고(_fo),
+   *  답을 동선 탭의 30분 기억(memoKey)에 넣는다. 탭을 누르면 요청 없이 도착 시각까지 바로 보이고, 계산 중에 누르면 그 계산을 같이 기다린다.
+   *  빠른 서버가 놓치면(새로 뜬 서버가 표를 받는 중 등) 앱스 스크립트로 넘기지 않는다: 운영 12-26 22:28 감사로그 visit_list 두 줄(좌표 미리 받기 + 동선 탭) → 한 줄.
+   *  '계산 준비 중'으로 놓치면 3초 뒤 한 번만 다시 묻는다(빠른 서버는 받기·좌표를 뒤에서 마쳐 둔다).
+   *  TMAP 하루 한도(경유지 계산 100건, 빠른 서버 몫 50건): 같은 목록은 30분 기억·빠른 서버 6시간 동선 캐시로 다시 묻지 않고, 기기마다 하루 ROUTE_PRE_MAX(2)번까지만.
+   *  보는 중·관리자·'동선 자동 계산' 끔·「설정」 '동선 미리 계산 끔' Y(로그인 응답 routePreOff)이면 하지 않는다 */
+  const ROUTE_PRE_MAX = 2; // 리뷰: 사원 18명 × 2 = 36건으로 빠른 서버 몫 50건 안
+  const ROUTE_PRE_RETRY_MS = 3000;
+  function routePre(b) {
+    if (viewing() || isMgr() || !routeAuto() || (S.rep && S.rep.routePreOff) || !b || b.__error || !(b.route || []).length) return;
     const list = routeListOf(b);
     if (!list.length) return;
-    const m = addrMap();
-    const p = { must: list.map((n) => (m[n] ? n + '::' + m[n] : n)).join('|'), start: (b.homeStart && b.homeStart.name) || '본사', prep: 'Y', _bg: 1 };
-    const sig = p.must + '|' + p.start;
-    const was = lsGet('alphaPrep', null);
-    if (was && was.sig === sig && Date.now() - was.at < 3 * 3600000) return;
-    lsSet('alphaPrep', { sig: sig, at: Date.now() });
-    runOp('visit_list', p).catch(() => lsSet('alphaPrep', null));
+    S.home = b.homeStart || null; // 동선 탭(paintRoute)과 같은 출발지
+    const params = routeParamsOf(list, S.home ? S.home.name : '본사', lsGet('alphaBack', true));
+    const sig = JSON.stringify(params);
+    const memo = lsGet(memoKey(), null);
+    if (memo && memo.sig === sig && memo.r && now_().getTime() - memo.at < ROUTE_REUSE_MS) return; // 이미 계산해 둠
+    if ((S.routePre && S.routePre.sig === sig) || (S.routeFlight && S.routeFlight.sig === sig)) return; // 계산 중
+    const ck = mustKey() + ':pre';
+    const n = lsGet(ck, 0);
+    if (n >= ROUTE_PRE_MAX) return;
+    lsSet(ck, n + 1);
+    const once = () => runOp('visit_list', Object.assign({ _bg: 1, _fo: 1 }, params)).then((r) => { routeKeep(sig, r); return r; }, (e) => ({ __error: e.message.replace(/^[A-Z_]+: /, '') }));
+    // pre.p는 지금 묻는 중인 요청 하나(동선 탭은 이것만 같이 기다린다: 다시 묻기 전 3초를 기다리게 하지 않는다)
+    const pre = { sig: sig, p: null };
+    const done = () => { if (S.routePre === pre) S.routePre = null; };
+    const go = (left) => {
+      pre.p = once();
+      pre.p.then((r) => {
+        if (!left || !r.__error || !/계산 준비 중/.test(r.__error)) return done();
+        setTimeout(() => {
+          if (S.routePre !== pre || pre.taken) return done(); // 그사이 동선 탭이 이 조건을 직접 계산함
+          go(left - 1);
+        }, ROUTE_PRE_RETRY_MS);
+      });
+    };
+    S.routePre = pre;
+    go(1);
+  }
+  /** 계산 결과를 기억한다(같은 조건이면 30분 안에는 다시 쓴다. 보는 중에는 이 화면 기억에만). 동선 탭 계산과 홈 미리 계산이 같이 쓴다 */
+  function routeKeep(sig, r) {
+    // TMAP이 구간 운전 시간을 0으로 줄 때: 도착 시각 차이에서 머무는 시간을 빼서 채운다(출발지에서는 머무는 시간 없음)
+    const toMin = (t) => { const m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; };
+    (r.stops || []).forEach((x, i) => {
+      if (!i || x.legMin || !x.legKm) return;
+      const a = toMin(x.arrive);
+      const b = toMin(r.stops[i - 1].arrive);
+      if (a === null || b === null) return;
+      const d = ((a - b + 1440) % 1440) - (i === 1 && r.stops[0].client === r.start ? 0 : (r.stayMin || 0));
+      x.legMin = d > 0 ? d : null;
+    });
+    const memo = { sig: sig, at: now_().getTime(), r: r };
+    if (viewing()) S.routeMemo = memo; else lsSet(memoKey(), memo);
   }
 
   /* 출발지: 먼저 기억한 곳(본사·지사 등)·오늘 일정·거래처 목록에서 고르고, 없으면 주소 검색 */
@@ -2649,7 +2702,11 @@ function dateInText_(text, base, opts) {
     const typed = S.startMode === 'other' && $('#mStart') ? $('#mStart').value.trim() : '';
     const start = site ? '' : typed || (S.home ? S.home.name : '본사');
     const back = $('#mBack') ? $('#mBack').checked : true;
-    return Object.assign({ must: mustParam(), start: startParam(start), back: start ? String(back) : 'false' }, timeParams());
+    return routeParamsOf(S.must, start, back);
+  }
+  /** 목록·출발지·돌아오기 → 계산 조건. 동선 탭(routeParams)과 홈 미리 계산(routePre)이 같은 조건(같은 열쇠)을 만든다 */
+  function routeParamsOf(list, start, back) {
+    return Object.assign({ must: mustParam(list), start: startParam(start), back: start ? String(back) : 'false' }, timeParams(list));
   }
   /* 동선 이름 입력 제안(이슈 #227): 거래처 탭처럼 기기에 받아 둔 거래처 이름 목록(client_names, #213)에서 먼저 찾는다.
      목록이 아직 없거나 맞는 곳이 없을 때만 서버(clients)에 묻는다. 이름이 똑같은 곳을 맨 앞에 둔다. */
@@ -2759,12 +2816,12 @@ function dateInText_(text, base, opts) {
   // 보는 중에는 약속 시각·머무는 시간도 기기에 남기지 않는다(이 화면에서만)
   const timesGet = () => (viewing() ? Object.assign({}, S.routeTimesMem || {}) : lsGet(timesKey(), {}));
   const timesSet = (v) => { if (viewing()) S.routeTimesMem = v; else lsSet(timesKey(), v); };
-  const timeParams = () => {
+  const timeParams = (list) => {
     const tm = timesGet();
-    const pick = (f) => S.must.filter((c) => tm[c] && tm[c][f]).map((c) => c + '=' + tm[c][f]).join('|');
+    const pick = (f) => (list || S.must).filter((c) => tm[c] && tm[c][f]).map((c) => c + '=' + tm[c][f]).join('|');
     return { times: pick('t'), stays: pick('s') };
   };
-  const mustParam = () => { const m = addrMap(); return S.must.map((n) => (m[n] ? n + '::' + m[n] : n)).join('|'); };
+  const mustParam = (list) => { const m = addrMap(); return (list || S.must).map((n) => (m[n] ? n + '::' + m[n] : n)).join('|'); };
   const Postcode = () => (window.kakao && window.kakao.Postcode) || (window.daum && window.daum.Postcode);
   function addrSearch(title, q) {
     return new Promise((resolve) => {
@@ -2803,7 +2860,11 @@ function dateInText_(text, base, opts) {
     S.routeErr = '';
     headPaint();
     routeBar();
-    const fl = S.routeFlight && S.routeFlight.sig === sig ? S.routeFlight : (S.routeFlight = { sig: sig, p: safe('visit_list', params) });
+    // 홈에서 같은 조건으로 미리 계산 중이면(이슈 #419) 그 답을 같이 기다린다. 미리 계산이 놓쳤으면 그때 직접 묻는다(앱스 스크립트로도 넘어감)
+    const pre = S.routePre && S.routePre.sig === sig ? S.routePre.p : null;
+    if (pre) S.routePre.taken = true; // 미리 계산은 다시 묻지 않는다(놓쳤으면 아래에서 직접)
+    const ask = () => safe('visit_list', params);
+    const fl = S.routeFlight && S.routeFlight.sig === sig ? S.routeFlight : (S.routeFlight = { sig: sig, p: pre ? pre.then((x) => (x && !x.__error ? x : ask())) : ask() });
     const r = await fl.p;
     if (S.routeFlight === fl) S.routeFlight = null;
     if (seq !== S.routeSeq || !$('#mOut')) return r; // 그사이 화면을 다시 그렸다
@@ -2815,19 +2876,7 @@ function dateInText_(text, base, opts) {
       routeBar('fail', r.__error);
       return r;
     }
-    // TMAP이 구간 운전 시간을 0으로 줄 때: 도착 시각 차이에서 머무는 시간을 빼서 채운다(출발지에서는 머무는 시간 없음)
-    const toMin = (t) => { const m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; };
-    r.stops.forEach((x, i) => {
-      if (!i || x.legMin || !x.legKm) return;
-      const a = toMin(x.arrive);
-      const b = toMin(r.stops[i - 1].arrive);
-      if (a === null || b === null) return;
-      const d = ((a - b + 1440) % 1440) - (i === 1 && r.stops[0].client === r.start ? 0 : (r.stayMin || 0));
-      x.legMin = d > 0 ? d : null;
-    });
-    // 같은 조건이면 30분 안에는 이 결과를 다시 쓴다(보는 중에는 이 화면 기억에만)
-    const memo = { sig: sig, at: now_().getTime(), r: r };
-    if (viewing()) S.routeMemo = memo; else lsSet(memoKey(), memo);
+    routeKeep(sig, r);
     routeShow(r, sent, auto);
     if (JSON.stringify(routeParams()) !== sig) { S.routeDirty = true; headPaint(); listPaint(); routeBar(); } // 계산 중에 목록·시간을 바꿨으면 다시 짜기가 남는다
     return r;
