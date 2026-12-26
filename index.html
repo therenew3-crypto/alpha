@@ -637,7 +637,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = 'a53991c'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '3a1da7e'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -858,14 +858,21 @@ function normalizeName_(s) {
  * 검색 점수. 0이면 불일치.
  * 완전일치 100, 앞부분 일치 80, 포함 60, 단어별 모두 포함 40.
  */
+const MATCH_WORDS_ = { q: null, w: null };
 function matchScore_(query, target) {
-  const q = normalizeName_(query);
-  const t = normalizeName_(target);
+  return matchScoreNorm_(query, normalizeName_(target));
+}
+/** matchScore_와 같고 대상은 이미 normalizeName_을 거친 글자(제품표처럼 여러 번 훑는 표는 한 번만 다듬어 둔다, 이슈 #280 12-26). */
+function matchScoreNorm_(query, t, nq) {
+  const q = nq === undefined ? normalizeName_(query) : nq; // nq: 다듬은 검색어(부른 쪽이 줄마다 다시 다듬지 않게)
   if (!q || !t) return 0;
   if (q === t) return 100;
   if (t.indexOf(q) === 0) return 80;
   if (t.indexOf(q) > 0) return 60;
-  const words = String(query).toLowerCase().split(/\s+/).map(normalizeName_).filter(Boolean);
+  // 검색어 낱말은 검색어가 같으면 같다: 줄마다 다시 나누지 않는다(이슈 #280 12-26: 제품표 9천 줄을 훑을 때 못 맞은 줄마다 나눴다)
+  const qs = String(query);
+  let words = MATCH_WORDS_.q === qs ? MATCH_WORDS_.w : null;
+  if (!words) { words = qs.toLowerCase().split(/\s+/).map(normalizeName_).filter(Boolean); MATCH_WORDS_.q = qs; MATCH_WORDS_.w = words; }
   if (words.length > 1 && words.every((w) => t.indexOf(w) >= 0)) return 40;
   return 0;
 }
