@@ -684,7 +684,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = 'cef7eac'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = 'd9192e2'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -3061,7 +3061,7 @@ function dateInText_(text, base, opts) {
   }
   // 이름표·값 표(이슈 #405): rows = [[이름표, 값 HTML]]
   const kvHtml = (rows) => '<dl class="kv">' + rows.map((r) => '<dt>' + esc(r[0]) + '</dt><dd>' + r[1] + '</dd>').join('') + '</dl>';
-  /* 거래(이슈 #405): 최근 주문(평소 간격)·첫 주문·마지막 방문·배송·올해 매출(작년)·미수·최근 입금·회수 약속·처리 중 주문 요청. 미수는 여기 한 번만,
+  /* 거래(이슈 #405): 최근 주문(평소 간격)·첫 주문·최근 방문(360px에서 '마지막 방문'이 두 줄로 꺾여 다른 줄과 같은 넉 자로, #280 시연 예행)·배송·올해 매출(작년)·미수·최근 입금·회수 약속·처리 중 주문 요청. 미수는 여기 한 번만,
      월별 판매·입금 막대는 미수 줄을 누르면 펼친다(미수 회수 계획 카드와 같은 recvChart, 이슈 #261) */
   function dealHtml(c) {
     const b = c.beforeGo || {};
@@ -3069,7 +3069,7 @@ function dateInText_(text, base, opts) {
     const rows = [];
     if (c.lastOrder) rows.push(['최근 주문', esc(ymdShort(c.lastOrder) + (c.avgOrderGapDays ? ' · 평소 ' + c.avgOrderGapDays + '일마다' : ''))]);
     if (c.firstOrder) rows.push(['첫 주문', esc(ymdShort(c.firstOrder))]);
-    if (c.lastVisit) rows.push(['마지막 방문', esc(ymdShort(c.lastVisit))]);
+    if (c.lastVisit) rows.push(['최근 방문', esc(ymdShort(c.lastVisit))]);
     // 최근 출고 송장(이슈 #239): '송장 로젠택배 …(조회)' 또는 '발송 확인 중', 빨강은 미발송·2영업일 넘음만
     const sl = c.shipLine;
     if (sl) rows.push(['배송', '<span id="shipLine" class="' + (sl.red ? 'redt' : '') + '">' + esc(sl.text) + (sl.url ? ' <a class="lnk" target="_blank" rel="noopener" href="' + esc(sl.url) + '">(조회)</a>' : '') + '</span>']);
