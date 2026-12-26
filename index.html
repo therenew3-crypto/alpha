@@ -613,30 +613,51 @@ button.trit{border:0;background:none;padding:0;width:100%;text-align:left;color:
 .cd.dark .lnk.rtn{color:#fff;font-size:15.5px;font-weight:700;text-align:left;text-decoration:underline;text-decoration-color:rgba(255,255,255,.35);text-underline-offset:3px;padding-block:4px;margin-block:-4px}
 /* 홈 맨 위 '보내지 못한 기록 n건 · 다시 보내기'(이슈 #396 3번): 작은 글씨 한 줄 */
 #hUnsent{justify-content:flex-start;gap:10px;font-size:13.5px;margin-bottom:-4px}#hUnsent .lnk{font-size:13.5px}
-/* 동선(이슈 #406, 시안 12-26): 목록은 하나. 머리 줄(출발·곳 수·운전·바꾸기) → '꼭 들를 곳'/'추천 동선' 한 카드 → 아래 고정 버튼 하나 */
-.rhd{font-size:14.5px;color:var(--mut);line-height:1.55;margin-top:-8px}.rhd .lnk{font-size:14.5px;min-height:32px;margin-block:-6px;vertical-align:baseline}.rhd .wave{margin-left:4px}
-.rx{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:4px 2px -6px}.rx .lnk{font-size:15px;font-weight:700;text-decoration:none;min-height:40px}
+/* 동선(이슈 #419 시안 V1.1): 머리 문장 한 줄 → 카드(출발 줄 · 줄마다 순서 번호|이름·이유|도착 시각 · '+ 들를 곳 추가') → 아래 한 줄 → 아래 고정 버튼(흰 상자 없이 버튼만) */
+.rst{font-size:15px;color:var(--mut);line-height:1.5;margin:-8px 0 2px}
+.rcard{padding:0 16px;gap:0}
+.rcard .rs{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:15px;color:var(--mut);min-height:48px}
+.rcard .rs .lnk{font-size:15px;font-weight:700;text-decoration:none;min-height:44px;margin-block:-4px}
+.rcard .rset{display:flex;flex-direction:column;gap:8px;padding:4px 0 14px}
 .rl{display:flex;flex-direction:column}
-.rl .g{display:grid;grid-template-columns:52px 1fr auto;gap:0 10px;padding:10px 0;border-top:1px solid var(--line);align-items:start}
-.rl .g:first-child{border-top:0;padding-top:2px}.rl .g:last-child{padding-bottom:0}
-.rl .g>time{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums;padding-top:5px}
-.rl .body{display:flex;flex-direction:column;gap:2px;min-width:0}
-.rl .stn{align-self:flex-start;text-align:left;color:var(--ink);font-size:16px;font-weight:800;text-decoration:none;min-height:32px;margin-block:0;padding-block:4px;line-height:1.4}
+.rl .g{display:grid;grid-template-columns:26px 1fr 76px;gap:0 12px;padding:14px 0;border-top:1px solid var(--line);align-items:start;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.rl .g:active{background:var(--bg)}
+.rl .g>.n{width:26px;height:26px;border-radius:50%;background:var(--navy);color:#fff;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:1px}
+.rl .g.done>.n{background:var(--line);color:var(--mut)}
+.rl .body{display:flex;flex-direction:column;gap:0;min-width:0}
+.rl .stn{font-size:17px;font-weight:700;line-height:1.5;color:var(--ink);overflow-wrap:anywhere}
 .rl .stn .nw{display:inline-block;margin-left:6px;font-size:13px;font-weight:600;color:var(--mut)}
-.rl .body .tg{align-self:flex-start}.rl .acts{display:flex;flex-wrap:wrap;gap:6px}
-.rl .rmv{color:var(--mut);font-size:14px;font-weight:400;text-decoration:none;min-width:44px;min-height:44px;margin-block:-4px}
+/* 도착 시각 자리: 늘 같은 크기(계산 전 회색 빈칸 → 'HH:MM / 도착'), 계산 전후로 줄이 움직이지 않는다 */
+.rl .g>time{display:block;height:46px;text-align:right;font-size:17px;font-weight:700;line-height:1.5;font-variant-numeric:tabular-nums}
+.rl .g>time small{display:block;font-size:13px;font-weight:400;color:var(--mut);line-height:1.5;white-space:nowrap}
+.rl .g>time .k{display:inline-block;width:48px;height:16px;border-radius:5px;background:var(--bg2);margin-top:5px}
 .rl .g.far>time{color:var(--redt)}
-#mAlt .list .row{min-height:48px}
-.rbar #mBarT[hidden]{display:none}.rbar #mBarT:not([hidden])+.bt{flex:0 0 auto}.rbar #mBarT[hidden]+.bt{flex:1}
-.rl .srow{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;font-size:14px;line-height:1.5}.rl .srow>.mu{font-size:14px}
-.rl .srow .stm>summary{min-height:44px;min-width:44px;padding:0 6px;margin:-12px 0 -12px -6px;border:0;font-size:15px;color:var(--mut);letter-spacing:1px}
-.rl .stm[open]{flex:1 1 100%;margin-top:6px}.rl .leg{align-self:center}
-/* 이슈 #406: 이유는 두 줄까지(길면 …), 약속 여유·'…'은 같은 줄 끝. '…'을 펼치면 줄을 바꿔 할 일을 보인다 */
-.rl .srow{flex-wrap:nowrap}.rl .srow:has(.stm[open]){flex-wrap:wrap}
-.rl .srow>.mu{flex:0 1 auto;min-width:min(7em,100%);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
-.rl .srow>.fxs{flex:none;white-space:nowrap}.rl .srow>.stm:not([open]){flex:none;white-space:nowrap}
-/* 이슈 #416 2번: 약속 여유·'시간 지남'이 있으면 이유는 온전한 폭(같은 줄을 나눠 '약속 10:00 · / 견본 전달'로 꺾였다), 여유·'…'은 그 아래 줄 */
-.rl .srow:has(>.fxs:not(:empty)){flex-wrap:wrap}.rl .srow:has(>.fxs:not(:empty))>.mu{flex:1 1 100%}
+.rl .srow{display:flex;flex-wrap:nowrap;align-items:center;gap:2px 8px;font-size:14px;line-height:1.5}
+.rl .srow>.mu{font-size:14px;flex:0 1 auto;min-width:min(7em,100%);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
+.rl .srow>.fxs{flex:none;white-space:nowrap}
+.rl .srow:has(>.fxs.pz){flex-wrap:wrap}.rl .srow:has(>.fxs.pz)>.mu{flex:1 1 100%}
+/* 이슈 #416 2번: 약속 여유·'시간 지남'이 있으면 이유는 온전한 폭, 여유는 그 아래 줄 */
+
+.rl .body .tg{align-self:flex-start}
+.rl .rempty{display:block;padding:14px 0;border-top:1px solid var(--line)}
+.rcard .radd{display:block;width:100%;border:0;border-top:1px solid var(--line);background:none;padding:15px 0;min-height:52px;font:inherit;font-size:16px;font-weight:700;color:var(--navy);text-align:center;cursor:pointer}
+.rsum{font-size:14px;color:var(--mut);margin:-4px 0 0;text-align:center;min-height:21px}.rsum .lnk{font-size:14px;min-height:32px;margin-block:-6px;vertical-align:baseline}
+.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+#mAddBox .list .row{min-height:48px}
+/* 아래 고정 버튼: 흰 상자 없이 버튼만. 바꾼 것이 있으면 버튼 위에 작은 한 줄 */
+.rbar{background:none;border:0;box-shadow:none;padding:0;flex-direction:column;align-items:stretch;gap:6px}
+.rbar>span{align-self:center;font-size:14px;font-weight:700;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 12px}
+.rbar #mBarT[hidden]{display:none}
+.rbar .bt{width:100%;margin:0;min-height:52px;font-size:17px;display:block;text-align:center;white-space:nowrap;overflow:hidden;line-height:52px;padding-top:0;padding-bottom:0}
+.rbar .bt .gon{display:inline-block;max-width:calc(100% - 4.6em);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}.rbar .bt svg{vertical-align:middle}
+/* 줄 메뉴: 아래에서 올라오는 창 */
+.rsheet{position:fixed;inset:0;z-index:40}
+.rsheet .dim{position:absolute;inset:0;background:rgba(15,27,45,.45)}
+.rsheet .sh{position:absolute;left:0;right:0;bottom:0;max-width:600px;margin:0 auto;background:var(--card);border-radius:20px 20px 0 0;padding:22px 20px calc(14px + env(safe-area-inset-bottom));max-height:85vh;overflow:auto;box-sizing:border-box}
+.rsheet h2{font-size:19px;margin:0;overflow-wrap:anywhere}.rsheet p{font-size:14px;color:var(--mut);margin:3px 0 10px;line-height:1.5}
+.rsheet .shi{display:block;width:100%;box-sizing:border-box;text-align:left;font:inherit;font-size:17px;padding:15px 0;min-height:52px;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);text-decoration:none;cursor:pointer}
+.rsheet .shi.rd{color:var(--redt)}
+.rsheet .parkbox{padding:4px 0 10px}
 
 </style>
 </head>
@@ -686,7 +707,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '5b1fd57'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = 'd4bac2b'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -2072,8 +2093,8 @@ function dateInText_(text, base, opts) {
   // 약속 표시(이슈 #206): 약속 시각, 늦으면 빨강(경고 전용), 일찍 도착하면 여유 분, 못 넣은 곳
   function fxHtml(x) {
     if (x.notPlaced) return '<span class="tg">오늘 동선에 넣지 못함</span>';
-    if (x.passed) return '<span class="tg">약속 ' + esc(x.passed) + ' 지남</span>'; // 이슈 #298 4번: 이미 지난 약속은 순서에서 뺌
-    return '<span class="tg">약속 ' + esc(x.fixed) + '</span>' + (x.late ? ' <b class="redt">' + x.late + '분 늦음</b>' : x.wait ? ' <span class="mu sm">' + x.wait + '분 여유</span>' : '');
+    if (x.passed) return '<span class="tg">' + esc(x.passed) + ' 약속 지남</span>'; // 이슈 #298 4번: 이미 지난 약속은 순서에서 뺌(#419: 'HH:MM 약속' 순서)
+    return '<span class="tg">' + esc(x.fixed) + ' 약속</span>' + (x.late ? ' <b class="redt">' + x.late + '분 늦음</b>' : x.wait ? ' <span class="mu sm">' + x.wait + '분 여유</span>' : '');
   }
   /** 브리핑 → 오늘 목록(저장한 것이 있으면 그것 + 새로 생긴 약속). 동선 탭과 홈의 좌표 미리 받기가 같이 쓴다. */
   function routeListOf(b) {
@@ -2137,7 +2158,13 @@ function dateInText_(text, base, opts) {
     S.routeSeq = (S.routeSeq || 0) + 1;
     S.must = routeListOf(b);
     S.routeWhy = {};
-    (b.route || []).forEach((r) => { if (r.client) S.routeWhy[r.client] = r.time ? '약속 ' + r.time + (r.why ? ' · ' + r.why : '') : r.why || ''; });
+    // 이유 줄(이슈 #419): '10:00 약속 · 견본 전달'. 방문 기록을 남긴 곳(done)은 고정 버튼이 다음 곳으로 넘어간다
+    S.routeDone = {};
+    (b.route || []).forEach((r) => {
+      if (!r.client) return;
+      S.routeWhy[r.client] = r.time ? r.time + ' 약속' + (r.why ? ' · ' + r.why : '') : r.why || '';
+      if (r.done) S.routeDone[r.client] = true;
+    });
     const tags = {};
     (b.alerts || []).forEach((a) => { tags[a.client] = a.tag; });
     S.routeTags = tags;
@@ -2147,9 +2174,11 @@ function dateInText_(text, base, opts) {
     (b.frequentClients || []).forEach((f) => { if (pool.indexOf(f.client) < 0) { pool.push(f.client); why[f.client] = f.count + '회'; } });
     (b.route || []).concat(b.alerts || []).forEach((r) => { if (r.client && r.known !== false && pool.indexOf(r.client) < 0) pool.push(r.client); }); // 거래처로 맞춘 것만(이슈 #162)
     const recent = b.recentRoutes || [];
-    let h = '<b class="hd">오늘 동선</b><div class="rhd" id="mHead"><span id="mWhy"></span><span id="mSum" role="status" aria-live="polite"></span> · <button class="lnk" id="mChg" aria-expanded="false" aria-controls="mSet">바꾸기</button></div>';
-    // 바꾸기(머리 줄): 출발지·돌아오기·곳마다 약속 시각과 머무는 시간
-    h += '<div class="cd rset" id="mSet" hidden>' +
+    // 화면(이슈 #419 시안 V1.1, #406 시안보다 우선): 머리 문장 한 줄 → 카드(출발 줄 '본사에서 09:00 출발 · 바꾸기' → 줄마다 왼쪽 방문 순서 번호·이름·이유 한 줄·오른쪽 도착 시각
+    // → 맨 아래 '+ 들를 곳 추가') → 목록 아래 한 줄(운전·복귀, 계산하지 못했으면 '다시 계산') → 가는 길에 더 들를 곳 → 아래 고정 버튼 '○○치과의원 길 안내'.
+    // 줄을 누르면 아래에서 메뉴(길 안내·전화·거래처 보기·주차장 찾기·동선에서 빼기)가 올라온다. 로딩 점·왼쪽 '–'·첫 곳 안내 버튼·'다른 방법으로 짜기' 카드는 없다
+    let h = '<b class="hd">오늘 동선</b><p class="rst" id="mHead"></p>';
+    const setHtml = '<div class="rset" id="mSet" hidden>' +
       // 출발(이슈 #38): 기본은 본사. '다른 곳'을 눌렀을 때만 빈 입력칸·주소 검색·최근 출발지 목록. 화면을 다시 열면 본사로
       '<span class="mu">출발</span><div class="btns" id="mMode"><button class="chip" data-m="home">' + esc(S.home ? S.home.name : '본사') + '</button><button class="chip" data-m="other">다른 곳</button><button class="chip" data-m="site">현장에서 바로 출발</button></div>' +
       '<span class="mu" id="mHomeAddr">' + esc(S.home && S.home.address ? '주소: ' + S.home.address : '') + '</span>' +
@@ -2157,26 +2186,27 @@ function dateInText_(text, base, opts) {
       '<div class="sugg" id="mStartSug" hidden></div><span class="mu" id="mStartAddr"></span></div>' +
       '<label class="tgl" id="mBackWrap"><input type="checkbox" id="mBack"' + (lsGet('alphaBack', true) ? ' checked' : '') + '>출발지로 돌아오기</label>' +
       '<div id="mTimes"><span class="mu">약속 시각·머무는 시간</span><div id="mTimeList"></div><span class="mu sm">시각을 넣은 곳은 그 시각에 도착하게 고정합니다. 오늘 일정에 시간이 있으면 자동으로 고정합니다.</span></div><span class="mu sm" id="mNote"></span></div>';
-    h += '<div class="rx"><b class="lb" id="mTitle"></b><button class="lnk" id="mAddT" aria-expanded="false" aria-controls="mAddBox"></button></div>';
-    // + 추가(예전 '급한 일정 넣기'·'꼭 갈 곳 고르기'를 합침): 거래처 이름, 시간은 선택(넣으면 그 시각에 고정하고 오늘 일정에도 넣는다)
+    h += '<div class="cd rcard"><div class="rs"><span id="mFrom"></span><button class="lnk" id="mChg" aria-expanded="false" aria-controls="mSet">바꾸기</button></div>' + setHtml +
+      '<div id="mOut"></div><button class="radd" id="mAddT" aria-expanded="false" aria-controls="mAddBox">+ 들를 곳 추가</button></div>';
+    // 목록 아래 한 줄: 운전 시간·복귀 시각. 계산 중에는 비우고 화면 낭독기에만 '도착 시각 계산 중'
+    h += '<p class="rsum" id="mSum" role="status" aria-live="polite"></p>';
+    // + 들를 곳 추가: 이름 검색(시간은 선택)·자주 가는 곳·최근 다닌 동선·지역에서 고르기를 한 창에
     h += '<div class="cd" id="mAddBox" hidden><div class="btns2"><input id="mQ" placeholder="거래처 이름" autocomplete="off"><input id="mQT" type="time" aria-label="약속 시각(선택)" style="flex:0 0 112px"></div>' +
       '<div class="sugg" id="mSug" hidden></div><button class="bt bo" id="mAdd">' + IC.plus + '넣기</button><span class="mu sm">시간은 비워도 됩니다. 넣으면 그 시각에 도착하게 고정하고 오늘 일정에도 넣습니다.</span>' +
       (pool.length ? '<span class="mu">' + (Object.keys(why).length ? '자주 가는 곳(최근 30일 방문 횟수)·오늘 일정·챙길 곳' : '오늘 일정·챙길 곳') + '</span><div class="btns" id="mPool">' +
         pool.slice(0, 12).map((c) => '<button class="chip" data-c="' + esc(c) + '"' + (why[c] ? ' title="자주 가는 곳 · ' + esc(why[c]) + '"' : '') + '>' + esc(shortName(c)) + (why[c] ? ' <span class="cnt">' + esc(why[c]) + '</span>' : '') + '</button>').join('') + '</div>' : '') +
-      '<span class="mu" id="qOut"></span></div>';
-    h += '<div id="mOut"></div><div id="mWay"></div>';
-    // 약속이 없을 때만: 다른 방법으로 짜기(최근 다닌 동선·지역 리스트). 렌더는 wayPaint가 모드에 맞춰 보이고 숨긴다
-    h += '<div class="cd" id="mAlt" hidden>' + cardLabel('다른 방법으로 짜기') + '<div class="list">' +
-      (recent.length ? '<button class="row lk" id="mRecentT" aria-expanded="false"><span><b>최근 다닌 동선 불러오기</b></span><span class="mu" aria-hidden="true">›</span></button><div id="mRecent" hidden>' + recent.map((r, i) => '<div class="row lk rr"><button class="rrb" data-rr="' + i + '"><b class="mono">' + esc(r.label) + '</b><br><span>' +
+      '<span class="mu" id="qOut"></span><div class="list">' +
+      (recent.length ? '<button class="row lk" id="mRecentT" aria-expanded="false"><span><b>최근 다닌 동선</b></span><span class="mu" aria-hidden="true">›</span></button><div id="mRecent" hidden>' + recent.map((r, i) => '<div class="row lk rr"><button class="rrb" data-rr="' + i + '"><b class="mono">' + esc(r.label) + '</b><br><span>' +
         esc(r.stops.map((x) => (x.fromOffice ? '(사무실) ' : '') + shortName(x.client)).join(' → ')) + '</span></button>' + (r.stops.length >= 2 ? '<span class="rowr"><button class="bt sm bo" data-rck="' + i + '">점검</button></span>' : '') + '</div><span class="mu" id="rck' + i + '" hidden></span>').join('') +
         '<span class="mu sm">날짜를 누르면 그 날 다닌 곳으로 목록을 바꾸고, 점검은 추천 순서와 운전 시간을 비교합니다.</span></div>' : '') +
-      '<button class="row lk" data-go="area"><span><b>지역을 골라 들를 곳 보기</b></span><span class="mu" aria-hidden="true">›</span></button></div></div>';
-    // 아래 고정 버튼 하나(#394 고정 줄을 합침): 짜인 상태면 '첫 곳 길 안내 시작', 목록을 바꾸면 '다시 짜기'
+      '<button class="row lk" data-go="area"><span><b>지역에서 고르기</b></span><span class="mu" aria-hidden="true">›</span></button></div></div>';
+    h += '<div id="mWay"></div>';
+    // 아래 고정 버튼 하나(흰 상자 없이 버튼만): 짜인 상태면 '○○치과의원 길 안내'(방문 기록을 남기면 다음 곳), 목록을 바꾸면 'n곳 뺌 · 다시 짜기'
     h += '<div class="rbar" id="mBar" hidden><span id="mBarT" role="status" aria-live="polite"></span><button class="bt red" id="mGo"></button></div>';
     screenShell(h);
     const touch = () => { S.routeTouched = true; };
     $('#mGo').onclick = () => {
-      if (routeChange().any || S.routeErr) return planRoute(false);
+      if (routeChange().any) return planRoute(false); // 계산하지 못했을 때 다시 계산은 목록 아래 '다시 계산'(이슈 #419), 이 버튼은 길 안내 그대로
       const url = $('#mGo').dataset.href;
       if (url) window.open(url, '_blank', 'noopener');
     };
@@ -2388,7 +2418,7 @@ function dateInText_(text, base, opts) {
   const isHomeName = (v) => !!(S.home && nkey(v) === nkey(S.home.name));
   const startParam = (v) => { const a = addrMap()[v]; return v && !isHomeName(v) && a && a !== v ? v + '::' + a : v; };
   // 목록·출발지·시간을 손으로 바꾸면(이슈 #173 → #394 → #406): 바로 다시 계산하지 않고 아래 고정 버튼이 '다시 짜기'로 바뀐다(여러 곳을 고른 뒤 한 번만 계산).
-  // 바뀐 것이 없어지면 다시 '첫 곳 길 안내 시작'. dirty: 목록 말고 바뀐 것(출발지·돌아오기·약속 시간·주소). 다시 짜면 풀린다
+  // 바뀐 것이 없어지면 다시 '○○ 길 안내'. dirty: 목록 말고 바뀐 것(출발지·돌아오기·약속 시간·주소). 다시 짜면 풀린다
   function routeStale(dirty) {
     if (dirty) S.routeDirty = true;
     if (S.routePaint) routePaintAll(); else routeBar();
@@ -2401,23 +2431,26 @@ function dateInText_(text, base, opts) {
     // 아직 한 번도 계산하지 않은 목록(빈 목록에서 넣기 시작)이면 '동선 짜기'
     return { add: add, drop: drop, first: !S.routeBase && !!S.must.length && !S.routeBusy, any: S.routeBase ? !!(add || drop || S.routeDirty) : !!S.must.length && !S.routeBusy };
   }
-  function routeBar(state, why) {
+  function routeBar(state) {
     const bar = $('#mBar');
     const go = $('#mGo');
     if (!bar || !go) return;
-    state = state || S.routeBusy || (S.routeErr ? 'fail' : '');
+    state = state || S.routeBusy || '';
     const ch = routeChange();
     bar.dataset.on = S.must.length ? '1' : '';
-    const t = ch.any && !ch.first ? [ch.add ? ch.add + '곳 추가' : '', ch.drop ? ch.drop + '곳 뺌' : ''].filter(Boolean).join(' · ') || '출발·시간이 바뀜' : '';
-    const err = why || S.routeErr;
-    $('#mBarT').textContent = state === 'fail' ? (S.routeLast ? '다시 짜지 못했습니다' : '도착 시각을 계산하지 못했습니다') + (err ? '(' + String(err).replace(/^[A-Z_]+: /, '').slice(0, 60) + ')' : '') + '. 고른 곳은 그대로입니다.' : t; // 실패 이유도 함께(PR 398 리뷰 M1)
+    // 바꾼 것(이슈 #394): 'n곳 추가 · n곳 뺌' 한 줄과 '다시 짜기'. 계산하지 못한 것은 목록 아래 한 줄(headPaint의 '다시 계산')
+    $('#mBarT').textContent = ch.any && !ch.first ? [ch.add ? ch.add + '곳 추가' : '', ch.drop ? ch.drop + '곳 뺌' : ''].filter(Boolean).join(' · ') || '출발·시간이 바뀜' : '';
     $('#mBarT').hidden = !$('#mBarT').textContent;
     go.disabled = state === 'busy';
-    // 계산 중(열 때 자동)에도 길 안내는 된다: 첫 곳은 지금 목록 맨 앞(계산이 끝나면 계산한 순서의 첫 곳). 맨 앞의 지난 약속(이슈 #416)은 건너뛴다
-    const rows0 = routeRows();
-    const first = rows0.find((x) => !x.passed) || rows0[0];
-    go.dataset.href = first ? first.mapUrl || naverUrl(first.client) : '';
-    go.innerHTML = state === 'busy' ? '계산 중' : state === 'fail' ? '다시 시도' : ch.first ? IC.nav + '동선 짜기' : ch.any ? '다시 짜기' : IC.nav + '첫 곳 길 안내 시작';
+    // 계산 중(열 때 자동)·계산 실패에도 길 안내는 된다: 지난 약속(이슈 #416)·방문 기록을 남긴 곳을 건너뛴 첫 곳. 버튼 글자는 그 거래처 이름(길면 이름만 줄임표)
+    const next = routeNext();
+    go.dataset.href = next ? next.mapUrl || naverUrl(next.client) : '';
+    if (state === 'busy') go.textContent = '계산 중';
+    else if (ch.first) go.innerHTML = IC.nav + '동선 짜기';
+    else if (ch.any) go.textContent = '다시 짜기';
+    else if (next) go.innerHTML = '<span class="gon">' + esc(next.client) + '</span> <span class="gos">길 안내</span>';
+    else go.textContent = '동선 짜기';
+    go.setAttribute('aria-label', next && !ch.any && state !== 'busy' ? next.client + ' 길 안내' : go.textContent);
     routeBarSync();
   }
   // 고정 버튼은 하단 탭 막대 바로 위. 마지막 줄이 가려지지 않게 그만큼 아래 여백을 둔다
@@ -2465,34 +2498,57 @@ function dateInText_(text, base, opts) {
     if (!$('#mOut')) return;
     const b = S.routeB || {};
     S.routeMode = routeModeOf(b);
-    const pick = S.routeMode === 'pick';
-    $('#mTitle').textContent = pick ? '추천 동선' : '꼭 들를 곳';
-    $('#mAddT').textContent = pick ? '+ 꼭 들를 곳 추가' : '+ 추가';
-    $('#mWhy').innerHTML = pick && S.must.length ? '오늘 등록된 약속이 없어 추천 동선을 짜 두었습니다.<br>' : '';
     headPaint();
     listPaint();
     wayPaint();
     routeBar();
   }
-  /** 머리 줄: '본사 출발 09:00 · 3곳 · 운전 1시간 40분 · 복귀 17:10 · 바꾸기'. 계산 중이면 '도착 시각 계산 중', 한도를 넘으면 '추정' */
+  /** 출발지 이름(바꾸기에서 고른 것) */
+  function routeStartName() {
+    const typed = S.startMode === 'other' && $('#mStart') ? $('#mStart').value.trim() : '';
+    return S.startMode === 'site' ? '' : typed || (S.home ? S.home.name : '본사');
+  }
+  /**
+   * 머리 문장·출발 줄·목록 아래 한 줄(이슈 #419).
+   *  머리: 약속 없음 '약속이 없어 들를 만한 3곳을 골랐습니다.' / 약속 있음 '오늘 약속 2곳입니다.' / 그 밖 '오늘 들를 곳 n곳입니다.'
+   *  출발 줄: '본사에서 09:00 출발'(계산 전·계산 중에는 '본사에서 출발') · 바꾸기
+   *  아래 한 줄(#mSum): '운전 1시간 20분 · 본사 복귀 12:50'. 계산 중에는 비우고 화면 낭독기에만 '도착 시각 계산 중', 못 하면 '도착 시각을 계산하지 못했습니다 · 다시 계산'
+   */
   function headPaint() {
     const r = S.routeLast;
     const n = S.must.length;
-    const site = S.startMode === 'site';
-    const typed = S.startMode === 'other' && $('#mStart') ? $('#mStart').value.trim() : '';
-    const start = site ? '현장' : typed || (S.home ? S.home.name : '본사');
-    const parts = [start + ' 출발' + (r && r.startAt && !routeChange().any ? ' ' + r.startAt : ''), n + '곳'];
-    if (S.routeBusy === 'auto' || (S.routeBusy && !r)) parts.push('도착 시각 계산 중');
-    else if (r && !routeChange().any) {
+    const ch = routeChange();
+    const start = routeStartName();
+    const appt = S.must.filter((c) => /^\d{1,2}:\d{2} 약속/.test(S.routeWhy[c] || '')).length;
+    $('#mHead').textContent = !n ? '오늘 등록된 약속도, 추천할 곳도 없습니다.' : S.routeMode === 'pick' ? '약속이 없어 들를 만한 ' + n + '곳을 골랐습니다.' : appt ? '오늘 약속 ' + appt + '곳입니다.' : '오늘 들를 곳 ' + n + '곳입니다.';
+    const at = r && r.startAt && !ch.any && !S.routeBusy ? r.startAt + ' ' : '';
+    $('#mFrom').textContent = start ? start + '에서 ' + at + '출발' : '현장에서 ' + at + '출발';
+    const sum = $('#mSum');
+    if (S.routeErr) {
+      // 실패: 고른 곳·이전 결과는 그대로, 이 한 줄만(이유는 '바꾸기' 안 맨 끝 줄과 글자 풍선에)
+      const why = String(S.routeErr).replace(/^[A-Z_]+: /, '').slice(0, 60);
+      sum.innerHTML = (r && ch.any ? '다시 짜지 못했습니다' : '도착 시각을 계산하지 못했습니다') + ' · <button class="lnk" id="mRetry" title="' + esc(why) + '">다시 계산</button>';
+      $('#mRetry').onclick = () => planRoute(false);
+      if ($('#mNote')) $('#mNote').textContent = '계산하지 못한 이유: ' + why;
+      return;
+    }
+    if (S.routeBusy === 'auto' || (S.routeBusy && !r)) { sum.innerHTML = '<span class="sr">도착 시각 계산 중</span>'; return; }
+    const parts = [];
+    if (r && !ch.any) {
       if (r.engine === '구역') parts.push(r.stops.some((x) => x.arrive) ? '추정 시각(구역 순서)' : '구역 순서(도착 시각 없음)');
       else {
-        const drive = r.stops.reduce((s, x) => s + (Number(x.legMin) || 0), 0) + (Number(r.returnLegMin) || 0);
+        const drive = r.stops.reduce((s2, x) => s2 + (Number(x.legMin) || 0), 0) + (Number(r.returnLegMin) || 0);
         if (drive > 0) parts.push('운전 ' + hmText(drive));
-        if (r.back && r.returnAt) parts.push('복귀 ' + r.returnAt);
+        if (r.back && r.returnAt) parts.push((start || '출발지') + ' 복귀 ' + r.returnAt);
         if (r.engine === '추정') parts.push('추정 시각'); // TMAP 하루 한도를 넘으면 직선거리로 추정
       }
     }
-    $('#mSum').innerHTML = esc(parts.join(' · ')) + (S.routeBusy ? WAVE : '');
+    sum.textContent = parts.join(' · ');
+  }
+  /** 길 안내할 곳: 지금 목록에서 지난 약속(이슈 #416)·방문 기록을 남긴 곳을 건너뛴 첫 곳 */
+  function routeNext() {
+    const rows = routeRows();
+    return rows.find((x) => !x.passed && !(S.routeDone || {})[x.client] && !(S.routeDone || {})[x.name]) || rows.find((x) => !x.passed) || rows[0] || null;
   }
   function listPaint() {
     const out = $('#mOut');
@@ -2501,10 +2557,10 @@ function dateInText_(text, base, opts) {
     const rows = routeRows();
     const km = (v) => (v === null || v === undefined ? '' : (Math.round(v * 10) / 10) + 'km');
     if (!rows.length) {
-      out.innerHTML = '<div class="cd"><span class="mu">오늘 등록된 약속도, 추천할 곳도 없습니다. 위 \'+ 추가\'로 들를 곳을 넣으면 바로 순서를 짭니다.</span></div>';
+      out.innerHTML = '<div class="rl"><span class="mu rempty">아래 \'+ 들를 곳 추가\'로 들를 곳을 넣으면 바로 순서를 짭니다.</span></div>';
       return;
     }
-    let o = '<div class="cd">';
+    let o = '';
     // 다시 짠 결과(이슈 #394): 이전 결과와 비교해 달라진 점 한 줄. 어느 한쪽 값이 없으면 그 항목은 뺀다
     const fresh = prev && r ? r.stops.filter((x) => !prev.stops.some((z) => z.client === x.client)).map((x) => x.client) : [];
     if (prev && r && !routeChange().any) {
@@ -2517,48 +2573,45 @@ function dateInText_(text, base, opts) {
     }
     const far = r ? rows.filter((x) => x.notToday) : [];
     if (far.length) {
-      // 경고가 아니라 제안이므로 기본 카드·작은 글씨(이슈 #173)
+      // 경고가 아니라 제안이므로 작은 글씨(이슈 #173)
       o += '<div class="note farbox"><b>오늘 동선에 추천 안 함 ' + far.length + '곳</b><span class="mu">' + esc(far.map((x) => x.client).join(', ')) + ' — 빼면 약 ' +
         esc(km(far.reduce((s2, x) => s2 + x.extraKm, 0))) + ' 줄어듭니다.</span><div class="acts"><button class="bt sm bo" data-dropfar="1">추천 안 하는 곳 모두 빼고 다시 짜기</button></div></div>';
     }
+    // 도착 시각 자리(오른쪽): 계산 전·계산 중이면 회색 빈칸, 끝나면 그 자리에 'HH:MM / 도착'. 칸 크기가 같아 계산 전후로 줄이 움직이지 않는다(이슈 #419)
+    const busy = S.routeBusy === 'auto' || (S.routeBusy && !r);
+    const done = S.routeDone || {};
     o += '<div class="rl">';
-    rows.forEach((x) => {
+    rows.forEach((x, k) => {
       const si = x.si === undefined ? -1 : x.si;
       const why = S.routeWhy[x.name] || S.routeWhy[x.client] || (S.routeSug && S.routeSug[x.name]) || '';
-      // 주소 없음·위치 못 찾음은 '…' 안의 '주소 찾기'와 함께(둘째 줄은 이유 하나)
-      const sub = x.unknown ? '거래처 목록에 없는 곳 · … 에서 주소 찾기' : why || (x.noAddress ? '주소 없음' : x.unlocated ? '위치를 찾지 못함' : '');
-      const addrNote = !x.unknown && why && (x.noAddress || x.unlocated) ? '<span class="mu sm">' + (x.noAddress ? '주소 없음' : '주소로 위치를 찾지 못해 순서에서 뺐습니다') + '</span>' : '';
-      const time = x.arrive ? esc(x.arrive) : '<span class="mu" aria-label="도착 시각 계산 전">–</span>';
-      const nav = x.unknown || x.unlocated || x.noAddress ? '<button class="bt sm bo" data-addr="' + esc(x.input || x.client) + '">' + IC.search + '주소 찾기</button>'
-        : '<a class="bt sm bo" target="_blank" rel="noopener" href="' + esc(x.mapUrl || naverUrl(x.client)) + '">' + IC.nav + '길안내</a>';
-      // 약속(이슈 #206): 이유 줄에 '약속 HH:MM'이 이미 있으면 여유·늦음만 덧붙인다
-      const fx = x.fixed || x.notPlaced || x.passed ? '<span class="fxs" data-fx="' + si + '">' + (x.passed && !x.notPlaced && sub.indexOf('약속 ' + x.passed) >= 0 ? '<span class="mu sm">시간 지남</span>' : x.fixed && !x.notPlaced && !x.passed && sub.indexOf('약속 ' + x.fixed) >= 0 ? (x.late ? '<b class="redt">' + x.late + '분 늦음</b>' : x.wait ? '<span class="mu sm">' + x.wait + '분 여유</span>' : '') : fxHtml(x)) + '</span>' : '';
-      o += '<div class="g st' + (x.notToday ? ' far' : '') + '" data-c="' + esc(x.name) + '"><time class="t"' + (si >= 0 ? ' data-at="' + si + '"' : '') + '>' + time + '</time><div class="body">' +
-        '<button class="lnk stn" data-go="visit" data-arg="' + esc(x.client) + '" aria-label="' + esc(x.client) + (fresh.indexOf(x.client) >= 0 ? ' 새로 넣음' : '') + ' 거래처 화면">' + esc(x.client) + (fresh.indexOf(x.client) >= 0 ? '<span class="nw">새로 넣음</span>' : '') + '</button>' +
-        // 둘째 줄: 이유(약속·할 일·추천 이유) + 약속 여유 + 작은 '…'(길안내·주차·10분 더 있음, 첫 곳 길 안내는 아래 고정 버튼)
-        '<div class="srow">' + (sub ? '<span class="mu">' + esc(sub) + '</span>' : '') + fx +
-        '<details class="stm"><summary aria-label="' + esc(x.client) + ' 길안내·다른 할 일">…</summary><div class="acts">' + addrNote + nav +
-        (x.lat && !(x.unlocated || x.noAddress) ? '<button class="bt sm bo" data-park="' + esc(x.client) + '" data-lat="' + x.lat + '" data-lon="' + x.lon + '">주차</button>' : '') +
-        (x.arrive && r && r.fixedApplied ? '<button class="bt sm bo" data-more="' + si + '">10분 더 있음</button>' : '') +
-        (x.legMin !== null && x.legMin !== undefined ? '<span class="leg mu sm">앞 지점에서 ' + (km(x.legKm) ? esc(km(x.legKm)) + ' · ' : '') + esc(x.legMin) + '분</span>' : '') + '</div></details></div>' +
-        (x.notToday ? '<span class="mu redt sm">' + esc(x.notTodayWhy) + '</span>' : '') +
-        (x.pref ? '<span class="mu sm">원장 성향: ' + esc(x.pref) + '</span>' : '') + (x.contact ? '<span class="mu sm">연락: ' + esc(x.contact) + '</span>' : '') + '<div class="parkbox" hidden></div></div>' +
-        '<button class="lnk rmv" data-drop="' + esc(x.name) + '" data-name="' + esc(x.client) + '" aria-label="' + esc(x.client) + ' 빼기">빼기</button></div>';
+      const sub = x.unknown ? '거래처 목록에 없는 곳 · 눌러서 주소 찾기' : why || (x.noAddress ? '주소 없음' : x.unlocated ? '위치를 찾지 못함' : '');
+      // 주소 없음·위치 못 찾음은 줄을 늘리지 않게 시각 칸에 작게(자세한 것은 줄 메뉴). 원장 성향·연락 방식도 줄 메뉴 안(이슈 #419: 계산 전후로 줄 높이가 같다)
+      const noLoc = !x.unknown && why && (x.noAddress || x.unlocated) ? '<small>' + (x.noAddress ? '주소 없음' : '위치 없음') + '</small>' : '';
+      // 약속(이슈 #206): 이유 줄에 'HH:MM 약속'이 이미 있으면 여유·늦음은 오른쪽 시각 칸 아래 글자로('도착' 자리). 이유 줄 폭이 계산 전후로 같아 줄이 움직이지 않는다(이슈 #419)
+      const atFx = x.fixed && !x.notPlaced && !x.passed && sub.indexOf(x.fixed + ' 약속') >= 0;
+      const fxIn = atFx ? (x.late ? '<b class="redt">' + x.late + '분 늦음</b>' : x.wait ? x.wait + '분 여유' : '') : '';
+      const time = x.arrive ? esc(x.arrive) + (fxIn ? '<small class="fxs" data-fx="' + si + '">' + fxIn + '</small>' : '<small>도착</small>') : busy && !x.unknown ? '<i class="k" aria-hidden="true"></i>' : noLoc;
+      // 지난 약속(이슈 #416-2)은 '시간 지남'을 이유 아래 줄에(처음부터 같은 자리라 계산 전후로 움직이지 않는다)
+      const fx = !atFx && (x.fixed || x.notPlaced || x.passed) ? '<span class="fxs' + (x.passed ? ' pz' : '') + '" data-fx="' + si + '">' + (x.passed && !x.notPlaced && sub.indexOf(x.passed + ' 약속') >= 0 ? '<span class="mu sm">시간 지남</span>' : fxHtml(x)) + '</span>' : '';
+      const isNew = fresh.indexOf(x.client) >= 0;
+      o += '<div class="g st' + (x.notToday ? ' far' : '') + (done[x.client] || done[x.name] ? ' done' : '') + '" data-c="' + esc(x.name) + '" data-k="' + k + '" role="button" tabindex="0" aria-haspopup="dialog" aria-label="' + esc(x.client + (x.arrive ? ' ' + x.arrive + ' 도착' : '') + (sub ? ', ' + sub : '') + ' — 메뉴 열기') + '">' +
+        '<span class="n" aria-hidden="true">' + (k + 1) + '</span><div class="body"><b class="stn">' + esc(x.client) + (isNew ? '<span class="nw">새로 넣음</span>' : '') + (done[x.client] || done[x.name] ? '<span class="nw">기록함</span>' : '') + '</b>' +
+        '<div class="srow">' + (sub ? '<span class="mu" title="' + esc(sub) + '">' + esc(sub) + '</span>' : '') + fx + '</div>' +
+        (x.notToday ? '<span class="mu redt sm">' + esc(x.notTodayWhy) + '</span>' : '') + '</div>' +
+        '<time class="t"' + (si >= 0 ? ' data-at="' + si + '"' : '') + '>' + time + '</time></div>';
     });
-    o += '</div></div>';
+    o += '</div>';
     out.innerHTML = o;
-    // 계산 설명(r.note)은 목록 아래에 두면 고정 버튼 밑으로 잘린다(이슈 #406 리뷰): '바꾸기' 안 맨 끝 한 줄로
-    if ($('#mNote')) $('#mNote').textContent = r && r.note && !routeChange().any ? r.note : '';
-    wireGo(out);
+    // 계산 설명(r.note)은 '바꾸기' 안 맨 끝 한 줄로(이슈 #406 리뷰)
+    if ($('#mNote') && !S.routeErr) $('#mNote').textContent = r && r.note && !routeChange().any ? r.note : '';
+    S.routeRowsNow = rows;
     listWire(out);
   }
-  /** 아래 칸: 꼭 들를 곳이면 '가는 길에 더 들를 곳'(계산 결과의 추천), 추천 동선이면 '다른 방법으로 짜기' */
+  /** 아래 칸: 꼭 들를 곳이면 '가는 길에 더 들를 곳'(계산 결과의 추천). 추천 동선이면 비운다('다른 방법으로 짜기'는 '+ 들를 곳 추가' 창으로, 이슈 #419) */
   function wayPaint() {
     const way = $('#mWay');
-    const alt = $('#mAlt');
     const r = S.routeLast;
     const pick = S.routeMode === 'pick';
-    if (alt) alt.hidden = !(pick || !S.must.length);
     if (pick || !r) { way.innerHTML = ''; return; }
     let o = '';
     const sug = r.suggestions || [];
@@ -2598,72 +2651,95 @@ function dateInText_(text, base, opts) {
     });
   }
   const km1 = (v) => (v === null || v === undefined ? '' : (Math.round(v * 10) / 10) + 'km');
-  /** 목록 줄의 버튼: 빼기·10분 더 있음·주소 찾기·주차·추천 안 하는 곳 모두 빼기 */
+  /** 목록에서 빼기(오늘 일정에서 온 곳은 다시 열어도 다시 넣지 않게 기억). 뺀 수를 돌려준다 */
+  function routeDrop(names, quiet) {
+    const keys = names.map((n) => String(n).replace(/\s+/g, ''));
+    const before = S.must.length;
+    const gone = S.must.filter((m) => keys.indexOf(String(m).replace(/\s+/g, '')) >= 0);
+    S.must = S.must.filter((m) => keys.indexOf(String(m).replace(/\s+/g, '')) < 0);
+    S.routeTouched = true;
+    mustSave();
+    if (!viewing()) lsSet(dropKey(), lsGet(dropKey(), []).concat(gone).filter((c, i, a) => a.indexOf(c) === i));
+    if (!quiet && S.routePaint) S.routePaint();
+    return before - S.must.length;
+  }
+  /** 줄을 누르면 아래에서 메뉴(이슈 #419): 길 안내 / 전화 / 거래처 보기 / 주차장 찾기 / (도착 시각이 있으면) 10분 더 있음 / 동선에서 빼기 */
+  function routeSheet(x) {
+    const r = S.routeLast;
+    const si = x.si === undefined ? -1 : x.si;
+    const why = S.routeWhy[x.name] || S.routeWhy[x.client] || (S.routeSug && S.routeSug[x.name]) || '';
+    const noPlace = x.unknown || x.unlocated || x.noAddress;
+    const sub = [x.arrive ? x.arrive + ' 도착' : '', why].filter(Boolean).join(' · ');
+    const leg = x.legMin !== null && x.legMin !== undefined ? '앞 곳에서 ' + (km1(x.legKm) ? km1(x.legKm) + ' · ' : '') + x.legMin + '분' : '';
+    const memo = [x.noAddress ? '주소 없음' : x.unlocated && !x.unknown ? '주소로 위치를 찾지 못해 순서에서 뺐습니다' : '', x.pref ? '원장 성향: ' + x.pref : '', x.contact ? '연락: ' + x.contact : ''].filter(Boolean);
+    const ov = document.createElement('div');
+    ov.className = 'rsheet';
+    ov.innerHTML = '<div class="dim" data-close="1"></div><div class="sh" role="dialog" aria-modal="true" aria-labelledby="mShT"><h2 id="mShT">' + esc(x.client) + '</h2>' +
+      (sub || leg ? '<p>' + esc([sub, leg].filter(Boolean).join(' · ')) + '</p>' : '') +
+      memo.map((m) => '<p class="mu sm">' + esc(m) + '</p>').join('') +
+      (noPlace ? '<button class="shi" data-addr="' + esc(x.input || x.client) + '">주소 찾기</button>' : '<a class="shi" target="_blank" rel="noopener" href="' + esc(x.mapUrl || naverUrl(x.client)) + '">길 안내</a>') +
+      (x.phone ? '<a class="shi" href="tel:' + esc(String(x.phone).replace(/[^\d+]/g, '')) + '">전화</a>' : '') +
+      (x.unknown ? '' : '<button class="shi" data-go="visit" data-arg="' + esc(x.client) + '">거래처 보기</button>') +
+      (x.lat && !noPlace ? '<button class="shi" data-park="1">주차장 찾기</button><div class="parkbox" hidden></div>' : '') +
+      (x.arrive && r && r.fixedApplied && si >= 0 ? '<button class="shi" data-more="' + si + '">10분 더 있음</button>' : '') +
+      '<button class="shi rd" data-drop="' + esc(x.name) + '" data-name="' + esc(x.client) + '">동선에서 빼기</button></div>';
+    const close = () => { ov.remove(); document.removeEventListener('keydown', esc_); };
+    const esc_ = (e) => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', esc_);
+    ($('#pane-screen') || document.body).appendChild(ov);
+    $('[data-close]', ov).onclick = close;
+    $$('[data-go]', ov).forEach((b) => b.addEventListener('click', close));
+    wireGo(ov);
+    $('[data-drop]', ov).onclick = (e) => { close(); routeDrop([e.currentTarget.dataset.drop, e.currentTarget.dataset.name]); };
+    if ($('[data-addr]', ov)) $('[data-addr]', ov).onclick = (e) => { const b = e.currentTarget; close(); addrFind(b); };
+    if ($('[data-more]', ov)) $('[data-more]', ov).onclick = (e) => { close(); routeMore(+e.currentTarget.dataset.more); };
+    if ($('[data-park]', ov)) $('[data-park]', ov).onclick = () => routePark($('.parkbox', ov), x);
+    const first = $('.shi', ov);
+    if (first) first.focus();
+  }
+  /** 여기 10분 더 있음(이슈 #206): 뒤 도착 시각을 다시 계산(TMAP 다시 안 부름), 약속에 늦게 되는 줄만 빨강 */
+  async function routeMore(i) {
+    const r = S.routeLast;
+    if (!r) return;
+    const res = await safe('route_shift', { stops: JSON.stringify(r.stops.map((z) => ({ arrive: z.arrive, legMin: z.legMin, stay: z.stay || r.stayMin, fixed: z.fixed || '' }))), from: i, extra: 10, stayMin: r.stayMin, returnLegMin: r.returnLegMin || 0 });
+    if (res.__error) { toast(res.__error); return; }
+    res.stops.forEach((z, j) => {
+      Object.assign(r.stops[j], { arrive: z.arrive, stay: z.stay, wait: z.wait || undefined, late: z.late || undefined });
+    });
+    if (res.returnAt) r.returnAt = res.returnAt;
+    // 시각·여유·늦음이 줄 오른쪽 칸에 있어 목록을 다시 그린다(같은 칸 크기라 줄은 움직이지 않는다)
+    listPaint(); headPaint();
+    const late = r.stops.filter((z) => z.late).length;
+    toast(shortName(r.stops[i].client) + '에 10분 더 있는 것으로 뒤 도착 시각을 다시 계산했습니다' + (late ? ' · 늦는 약속 ' + late + '곳' : '') + '.');
+  }
+  /** 주차장 찾기: 건물 주차 가능 여부·가까운 주차장(누를 때만 찾는다) */
+  async function routePark(box, x) {
+    if (!box.hidden) { box.hidden = true; return; }
+    box.hidden = false;
+    box.innerHTML = '<div class="sk-wrap" role="status"><i class="sk" style="height:64px"></i>' + waitHtml('가까운 주차장 찾는 중') + '</div>';
+    const p = await safe('visit_list', { parking: 'Y', name: x.client, lat: String(x.lat), lon: String(x.lon) });
+    if (p.__error) { box.innerHTML = '<span class="mu">' + esc(p.__error) + '</span>'; return; }
+    const tag = '<span class="tg ' + (p.building === '가능' ? 'gn' : p.building === '불가' ? 'rd' : '') + '">' + esc(p.building) + '</span>';
+    const opener = (id, inner) => (id ? '<button class="lotb" data-poi="' + esc(id) + '" aria-expanded="false">' + inner + '<span class="chev" aria-hidden="true">›</span></button>' : '<div class="lotb">' + inner + '</div>');
+    box.innerHTML = '<div class="lot">' + opener(p.buildingId, '<span><b>건물 주차</b></span>' + tag) + '</div><div class="poid" hidden></div>' +
+      (p.lots.length ? p.lots.map((l) => '<div class="lot">' + opener(l.id, '<span>' + esc(l.name) + '<br><span class="mu">' + esc(l.meters < 1000 ? l.meters + 'm' : (l.meters / 1000).toFixed(1) + 'km') + (l.address ? ' · ' + esc(l.address) : '') + '</span></span>') +
+        '<a class="bt sm bo" target="_blank" rel="noopener" href="' + esc(l.mapUrl) + '">' + IC.nav + '길안내</a></div><div class="poid" hidden></div>').join('')
+        : '<span class="mu">1km 안에 등록된 주차장이 없습니다.</span>') + '<span class="mu">' + esc(p.note) + ' 이름을 누르면 자세히 볼 수 있습니다. 길안내는 카카오맵으로 열립니다.</span>';
+    $$('[data-poi]', box).forEach((pb) => { pb.onclick = () => poiDetail(pb); });
+  }
+  /** 목록 줄: 누르면 메뉴(routeSheet), 추천 안 하는 곳 모두 빼기 */
   function listWire(out) {
     const r = S.routeLast;
-    const drop = (names, quiet) => {
-      const keys = names.map((n) => String(n).replace(/\s+/g, ''));
-      const before = S.must.length;
-      const gone = S.must.filter((m) => keys.indexOf(String(m).replace(/\s+/g, '')) >= 0);
-      S.must = S.must.filter((m) => keys.indexOf(String(m).replace(/\s+/g, '')) < 0);
-      S.routeTouched = true;
-      mustSave();
-      // 오늘 일정(약속·할 일)에서 온 곳은 다시 열어도 다시 넣지 않게 기억한다
-      if (!viewing()) lsSet(dropKey(), lsGet(dropKey(), []).concat(gone).filter((c, i, a) => a.indexOf(c) === i));
-      if (quiet) return before - S.must.length;
-      if (S.routePaint) S.routePaint();
-      return before - S.must.length;
-    };
-    $$('[data-drop]', out).forEach((x) => { x.onclick = () => drop([x.dataset.drop, x.dataset.name]); });
-    if (!r) {
-      $$('[data-addr]', out).forEach((x) => { x.onclick = () => addrFind(x); });
-      return;
-    }
-    // 여기 10분 더 있음(이슈 #206): 뒤 도착 시각을 다시 계산(TMAP 다시 안 부름), 약속에 늦게 되는 줄만 빨강
-    $$('[data-more]', out).forEach((x) => {
-      x.onclick = async () => {
-        const i = +x.dataset.more;
-        x.disabled = true;
-        const res = await safe('route_shift', { stops: JSON.stringify(r.stops.map((z) => ({ arrive: z.arrive, legMin: z.legMin, stay: z.stay || r.stayMin, fixed: z.fixed || '' }))), from: i, extra: 10, stayMin: r.stayMin, returnLegMin: r.returnLegMin || 0 });
-        x.disabled = false;
-        if (res.__error) { toast(res.__error); return; }
-        res.stops.forEach((z, j) => {
-          const st = r.stops[j];
-          Object.assign(st, { arrive: z.arrive, stay: z.stay, wait: z.wait || undefined, late: z.late || undefined });
-          const at = $('[data-at="' + j + '"]', out);
-          if (at) at.textContent = z.arrive;
-          const fx = $('[data-fx="' + j + '"]', out);
-          if (fx) fx.innerHTML = fxHtml(st);
-        });
-        if (res.returnAt) { r.returnAt = res.returnAt; headPaint(); }
-        const late = r.stops.filter((z) => z.late).length;
-        toast(shortName(r.stops[i].client) + '에 10분 더 있는 것으로 뒤 도착 시각을 다시 계산했습니다' + (late ? ' · 늦는 약속 ' + late + '곳' : '') + '.');
-      };
-    });
-    $$('[data-addr]', out).forEach((x) => { x.onclick = () => addrFind(x); });
-    // 주차: 건물 주차 가능 여부·가까운 주차장(누를 때만 찾는다)
-    $$('[data-park]', out).forEach((x) => {
-      x.onclick = async () => {
-        const box = x.closest('.body').querySelector('.parkbox');
-        if (!box.hidden) { box.hidden = true; return; }
-        box.hidden = false;
-        box.innerHTML = '<div class="sk-wrap" role="status"><i class="sk" style="height:64px"></i>' + waitHtml('가까운 주차장 찾는 중') + '</div>';
-        const p = await safe('visit_list', { parking: 'Y', name: x.dataset.park, lat: x.dataset.lat, lon: x.dataset.lon });
-        if (p.__error) { box.innerHTML = '<span class="mu">' + esc(p.__error) + '</span>'; return; }
-        const tag = '<span class="tg ' + (p.building === '가능' ? 'gn' : p.building === '불가' ? 'rd' : '') + '">' + esc(p.building) + '</span>';
-        const opener = (id, inner) => (id ? '<button class="lotb" data-poi="' + esc(id) + '" aria-expanded="false">' + inner + '<span class="chev" aria-hidden="true">›</span></button>' : '<div class="lotb">' + inner + '</div>');
-        box.innerHTML = '<div class="lot">' + opener(p.buildingId, '<span><b>건물 주차</b></span>' + tag) + '</div><div class="poid" hidden></div>' +
-          (p.lots.length ? p.lots.map((l) => '<div class="lot">' + opener(l.id, '<span>' + esc(l.name) + '<br><span class="mu">' + esc(l.meters < 1000 ? l.meters + 'm' : (l.meters / 1000).toFixed(1) + 'km') + (l.address ? ' · ' + esc(l.address) : '') + '</span></span>') +
-            '<a class="bt sm bo" target="_blank" rel="noopener" href="' + esc(l.mapUrl) + '">' + IC.nav + '길안내</a></div><div class="poid" hidden></div>').join('')
-            : '<span class="mu">1km 안에 등록된 주차장이 없습니다.</span>') + '<span class="mu">' + esc(p.note) + ' 이름을 누르면 자세히 볼 수 있습니다. 길안내는 카카오맵으로 열립니다.</span>';
-        $$('[data-poi]', box).forEach((pb) => { pb.onclick = () => poiDetail(pb); });
-      };
+    $$('.rl .g[data-k]', out).forEach((g) => {
+      const open = () => { const x = (S.routeRowsNow || [])[+g.dataset.k]; if (x) routeSheet(x); };
+      g.onclick = open;
+      g.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
     });
     const dropFar = $('[data-dropfar]', out);
     // 추천 안 하는 곳 모두 빼기: 그 자리에서 바로 다시 짠다(이슈 #173)
-    if (dropFar) {
+    if (dropFar && r) {
       dropFar.onclick = async () => {
-        const n = drop([].concat(...r.stops.filter((x) => x.notToday).map((x) => [x.input || x.client, x.client])), true) || 1;
+        const n = routeDrop([].concat(...r.stops.filter((x) => x.notToday).map((x) => [x.input || x.client, x.client])), true) || 1;
         const before = r.totalKm;
         const r2 = await planRoute(false);
         if (!r2 || r2.__error) return;
@@ -2859,6 +2935,7 @@ function dateInText_(text, base, opts) {
     S.routeBusy = auto ? 'auto' : 'busy';
     S.routeErr = '';
     headPaint();
+    listPaint(); // 도착 시각 자리를 회색 빈칸으로(이슈 #419)
     routeBar();
     // 홈에서 같은 조건으로 미리 계산 중이면(이슈 #419) 그 답을 같이 기다린다. 미리 계산이 놓쳤으면 그때 직접 묻는다(앱스 스크립트로도 넘어감)
     const pre = S.routePre && S.routePre.sig === sig ? S.routePre.p : null;
@@ -2870,10 +2947,11 @@ function dateInText_(text, base, opts) {
     if (seq !== S.routeSeq || !$('#mOut')) return r; // 그사이 화면을 다시 그렸다
     S.routeBusy = '';
     if (r.__error) {
-      // 실패: 고른 곳(S.must)은 그대로, 이전 결과도 그대로 두고 고정 버튼은 '다시 시도'
+      // 실패: 고른 곳(S.must)은 그대로, 이전 결과도 그대로 두고 목록 아래 '도착 시각을 계산하지 못했습니다 · 다시 계산'(이슈 #419)
       S.routeErr = r.__error;
       headPaint();
-      routeBar('fail', r.__error);
+      listPaint();
+      routeBar();
       return r;
     }
     routeKeep(sig, r);
