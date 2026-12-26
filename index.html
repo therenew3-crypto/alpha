@@ -637,7 +637,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = 'f820473'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = 'a53991c'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -740,12 +740,24 @@ const GPT_URL = "";
     if (!(typeof API_URL === 'string' && API_URL)) return slow('서버주소 없음');
     if (!params.token || params.pin) return slow('PIN 로그인');
     if (params._fresh && (!CALC_OPS[op] || CALC_STALE_OK[op])) return slow('낡은 사본 뒤 새로 계산'); // 이슈 #157. 빠른 서버가 계산하는 화면은 빠른 서버가 먼저 새로 계산(이슈 #280)
+    // 빠른 서버가 'DB 낡음'으로 먼저 준 답 뒤의 새로 계산은 빠른 서버도 'DB 낡음'으로 넘기므로 바로 앱스 스크립트(PR 402 리뷰 L2, visit_list와 같게)
+    if (params._fresh && dbStaleTake(op, params)) return slow('DB 낡음 뒤 새로 계산');
     // 빠른 서버의 오류 답(fast:true, 제품 검색 못 찾음 — 앱스 스크립트와 같은 답)은 그대로 쓴다(이슈 #280 12-25 후속: 같은 검색을 앱스 스크립트에 다시 묻지 않게)
     return fastCall(op, params, lf && !params._fresh).then((r) => (r.ok || r.fast ? r : slow('놓침:' + r.why)));
   }
   // 낡은 사본(이슈 #157): 서버가 계산 시각(stale)을 붙여 준 사본은 화면이 '○분 전 자료'로 먼저 보이고 새로 계산을 부탁한다.
   // 표시는 저장하지 않게(JSON에 안 나오게) 숨은 속성으로 붙인다. 로그인 응답의 홈(home)에도 같이
-  function markStale(r) {
+  // 빠른 서버가 'DB 낡음'(staleWhy)으로 먼저 준 답을 기억했다가(10분) 그 화면의 새로 계산(_fresh)은 바로 앱스 스크립트로 보낸다(PR 402 리뷰 L2)
+  const dbStaleAt = {};
+  const dbStaleKey = (op, p) => op + '|' + JSON.stringify(Object.keys(p || {}).filter((k) => ['_fresh', '_bg', '_w', '_f'].indexOf(k) < 0).sort().map((k) => [k, p[k]]));
+  function dbStaleTake(op, p) {
+    const k = dbStaleKey(op, p);
+    const at = dbStaleAt[k];
+    delete dbStaleAt[k];
+    return !!at && Date.now() - at < 600000;
+  }
+  function markStale(r, op, params) {
+    if (r.staleWhy === 'DB 낡음' && op) dbStaleAt[dbStaleKey(op, params)] = Date.now();
     const mark = (o) => { if (o && typeof o === 'object' && !o.__stale) Object.defineProperty(o, '__stale', { value: Number(r.stale) }); };
     if (r.stale) { mark(r.data); mark(r.data.home); }
     if (r.last && r.data && typeof r.data === 'object' && !r.data.__last) Object.defineProperty(r.data, '__last', { value: true }); // 빠른 서버의 지난 답(이슈 #280 12-25)
@@ -768,7 +780,7 @@ const GPT_URL = "";
     return fetch(API_URL + '/app/q?op=' + encodeURIComponent(op) + '&fe=1' + (last ? '&last=1' : '') + (tw ? '&w=' + TMAP_WAIT : ''), {
       method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(params), signal: ctl ? ctl.signal : undefined,
     }).then((r) => r.json())
-      .then((r) => { fastDown = false; return r && r.ok && r.data ? markStale(r) : r && r.fast && r.ok === false && r.error && r.error.code ? r : { ok: false, why: (r && r.why) || '답 형식' }; })
+      .then((r) => { fastDown = false; return r && r.ok && r.data ? markStale(r, op, params) : r && r.fast && r.ok === false && r.error && r.error.code ? r : { ok: false, why: (r && r.why) || '답 형식' }; })
       .catch((e) => { fastDown = true; return { ok: false, why: e && e.name === 'AbortError' ? (tw ? '5초 넘김' : '2.5초 넘김') : '연결 실패' }; })
       .finally(() => clearTimeout(t));
   }
