@@ -637,7 +637,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '3a1da7e'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = 'dfe57c8'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -712,7 +712,8 @@ const GPT_URL = "";
     if (bar) busy(1, op, quiet);
     if (S.lastWait) { p._w = S.lastWait; S.lastWait = ''; }
     const t0 = Date.now();
-    inflight[k] = callServer(op, p, why, lf).then((r) => { S.lastWait = op + ':' + Math.min(Date.now() - t0, 9999999); if (fpWait && r && r.ok && /_(create|save|update|ack)$/.test(op)) setTimeout(fpFlush, 300); return r; }).finally(() => { delete inflight[k]; if (bar) busy(-1, op, quiet); });
+    // 뒤에서 받은 요청(_bg)의 대기는 사람이 기다린 시간이 아니라 남기지 않는다(이슈 #404 리뷰 H1: 제안서 미리 받기가 휴대폰 대기를 덮어썼다)
+    inflight[k] = callServer(op, p, why, lf).then((r) => { if (!bg) S.lastWait = op + ':' + Math.min(Date.now() - t0, 9999999); if (fpWait && r && r.ok && /_(create|save|update|ack)$/.test(op)) setTimeout(fpFlush, 300); return r; }).finally(() => { delete inflight[k]; if (bar) busy(-1, op, quiet); });
     return inflight[k];
   }
   // 빠른 조회 서버(이슈 #24): 미리 계산해 둔 화면(로그인 첫 화면·홈·내 거래처·특판 목록)은 Cloudflare 사본에 먼저 묻는다.
@@ -2659,7 +2660,10 @@ function dateInText_(text, base, opts) {
     if (c.__error) return screenShell(errCard(c.__error));
     if (c.needChoice) return screenShell('<b class="hd">어느 거래처인가요?</b>' + c.candidates.map((n) => '<button class="row lk" data-go="visit" data-arg="' + esc(n) + '"><span>' + esc(n) + '</span></button>').join(''));
     rememberClient(c.name);
-    let h = '<div class="row">' + tagHtml(c.tag) + '<span class="mu">' + esc([c.since ? '거래 ' + c.since : '', c.lastVisit ? '마지막 방문 ' + c.lastVisit : '방문 기록 없음'].filter(Boolean).join(' · ')) + '</span></div>';
+    // 예전 거래처 코드(이슈 #404): 맨 위 한 줄과 '지금 거래처 열기'(작은 글자 단추, 강조는 아래 '제안서 열기' 하나 그대로)
+    // 예전 코드에는 '끊긴 거래처' 같은 챙길 거래처 꼬리표를 달지 않는다
+    let h = c.oldCode ? '<div class="row" id="vOld"><span class="mu sm">' + esc(c.oldCode.text) + '</span><button class="lnk sm" data-go="visit" data-arg="' + esc(c.oldCode.current) + '">지금 거래처 열기</button></div>' : '';
+    h += '<div class="row">' + tagHtml(c.oldCode ? '' : c.tag) + '<span class="mu">' + esc([c.since ? '거래 ' + c.since : '', c.lastVisit ? '마지막 방문 ' + c.lastVisit : '방문 기록 없음'].filter(Boolean).join(' · ')) + '</span></div>';
     // 방문 기록은 화면 맨 아래(360px에서 1,600px 아래)까지 내려가야 했다 → 이름 줄 오른쪽에 작은 보조 버튼(강조는 아래 '제안서 열기' 하나)
     h += '<div class="row vhd"><b class="hd">' + esc(c.name) + '</b><button class="bt sm bo" id="vRec" data-go="record" data-arg="' + esc(c.name) + '">방문 기록</button></div>' + clientHead(c) + beforeGoHtml(c);
     // 원장 카드(이슈 #120): 대표자명(사업자 등록 기준)이 있으면 첫 줄, 홈페이지 원장 이름과 같으면 '일치'. 둘 다 없을 때만 기록 안내
@@ -2721,6 +2725,7 @@ function dateInText_(text, base, opts) {
     if (c.topProducts) h += '<details class="cd"><summary>' + cardLabel('자주 사는 품목') + '</summary><span>' + esc(c.topProducts) + '</span></details>';
     if (c.kind && c.kindSure) h += '<details class="fixd" id="kdFix"><summary class="mu sm">거래처 정보 고치기</summary>' + kindLine + '</details>';
     screenShell(h);
+    kitPrefetch(c.name); // 제안서 재료를 뒤에서 미리 받아 둔다(이슈 #404 4번): '제안서 열기'를 누르면 바로 그린다
     if (c.history) paintTimeline(c, c.history, 'all');
     wireBeforeGo(c);
     const dSave = async (wrong, extra) => {
@@ -3394,6 +3399,33 @@ function dateInText_(text, base, opts) {
   }
 
   /* ---------- 5. 제안 보내기 ---------- */
+  /* 제안서 재료 미리 받기(이슈 #404 4번): 거래처 화면을 그린 뒤 잠깐(KIT_PRE_WAIT) 머물면 sales_kit을 한 번 받아 둔다(보는 사람·거래처별, KIT_PRE_MS 동안).
+     '제안서 열기'를 누르면 받아 둔 것(또는 받는 중인 것)을 쓴다. 로그인 때 받은 「설정」 '제안서 미리 받기 끔'=Y(S.rep.kitPreOff)면 하지 않는다 */
+  const KIT_PRE_WAIT = 800;
+  const KIT_PRE_MS = 5 * 60000;
+  let kitPre = null;
+  const kitWho = () => ((S.rep && (S.rep.id || S.rep.name)) || '') + ':' + (S.viewAs || '');
+  const kitFresh = (name) => kitPre && kitPre.name === name && kitPre.who === kitWho() && Date.now() - kitPre.at < KIT_PRE_MS;
+  function kitPrefetch(name) {
+    // 서버에 묻는 실제 화면(KEY 있음)만: 검증판은 같은 페이지 안 계산이라 기다림이 없고, 뒤에서 부르면 저장 중인 표(Db)를 건드린다
+    if (typeof KEY !== 'string' || !name || (S.rep && S.rep.kitPreOff) || offOp('sales_kit') || kitFresh(name)) return;
+    const my = paintSeq;
+    setTimeout(() => {
+      if (my !== paintSeq || S.tab !== 'visit' || S.arg !== name || kitFresh(name)) return; // 그새 다른 화면으로 옮겼으면 받지 않는다
+      // _bg: 뒤에서 받는 요청(막대 없음·감사로그 '뒤에서'·휴대폰 대기 안 남김) — 일일 보고 '만든 제안 자료'·시험 집계 '직접 누른 수'에 세지 않는다(리뷰 H1)
+      const p = runOp('sales_kit', { client: name, kind: '제안서', _bg: 1 }).catch((e) => ({ __error: e.message.replace(/^[A-Z_]+: /, '') }));
+      kitPre = { name: name, who: kitWho(), at: Date.now(), p: p };
+      p.then((r) => { if (r && r.__error && kitPre && kitPre.p === p) kitPre = null; }); // 실패는 남기지 않는다(누르면 다시 받음)
+    }, KIT_PRE_WAIT);
+  }
+  // 받아 둔 것으로 열면 {kit, pre: true}. 누른 뒤 제품 목록까지의 대기는 renderProposal이 'sales_kit_open:밀리초'로 다음 요청에 실어 보낸다
+  async function kitGet(name) {
+    if (!kitFresh(name)) return { kit: await safe('sales_kit', { client: name, kind: '제안서' }), pre: false };
+    const my = paintSeq;
+    const r = await kitPre.p;
+    if (my !== paintSeq) return new Promise(() => {}); // 늦게 온 조회 버리기(safe와 같은 규칙)
+    return { kit: r, pre: true };
+  }
   async function renderProposal() {
     const name = S.arg;
     if (!name) {
@@ -3401,7 +3433,9 @@ function dateInText_(text, base, opts) {
       $('#pGo').onclick = () => go('proposal', $('#pClient').value.trim());
       return;
     }
-    const kit = await safe('sales_kit', { client: name, kind: '제안서' });
+    const t0 = Date.now();
+    const got = await kitGet(name);
+    const kit = got.kit;
     if (kit.__error) return screenShell(errCard(kit.__error));
     if (kit.needChoice) return screenShell('<b class="hd">어느 거래처인가요?</b>' + kit.candidates.map((n) => '<button class="row lk" data-go="proposal" data-arg="' + esc(n) + '"><span>' + esc(n) + '</span></button>').join(''));
     const c = kit.client;
@@ -3430,7 +3464,8 @@ function dateInText_(text, base, opts) {
     const message = () => {
       const list = chosen();
       // 인사는 품명 없이 짧게. 새 거래처(주문 1~2회)는 '평소 써 주셔서' 대신 '지난번 주문 감사합니다'(이슈 #128)
-      const hello = c.stage === '새 거래처' ? '지난번 주문 감사합니다.' : c.topProducts || list.some((o) => o.reorder) ? '평소 저희 제품 써 주셔서 감사합니다.' : '';
+      // 인사는 서버가 준 거래처 상태(거래처 화면과 같은 꼬리표, 이슈 #404 3번)로: 끊긴 거래처면 '오랜만에 연락드립니다'
+      const hello = c.tag === 'DORMANT' ? '오랜만에 연락드립니다.' : c.tag === 'NEW' ? '지난번 주문 감사합니다.' : c.topProducts || list.some((o) => o.reorder) ? '평소 저희 제품 써 주셔서 감사합니다.' : '';
       const lines = ['원장님, 리뉴메디칼' + (rep ? ' ' + rep : '') + '입니다.' + (hello ? ' ' + hello : '')];
       if (list.length) {
         lines.push((list.some((o) => o.reorder) ? '쓰고 계신 제품' : '함께 쓰시면 좋은 제품') + ' 구성과 가격 정리해 드립니다.', '');
@@ -3453,7 +3488,7 @@ function dateInText_(text, base, opts) {
     const paint = () => {
       const list = chosen();
       const title = list.length ? titleOf(list) : '맞춤 제품 제안';
-      let h = '<div class="row">' + tagHtml(c.missingGroups ? 'GROWTH' : '') + '<span class="mu">' + esc([c.stage || '', c.region || ''].filter(Boolean).join(' · ')) + '</span></div><b class="hd">' + esc(c.name) + ' 제안</b>';
+      let h = '<div class="row">' + tagHtml(c.tag || '') + '<span class="mu">' + esc([c.tagLabel || '', c.region || ''].filter(Boolean).join(' · ')) + '</span></div><b class="hd">' + esc(c.name) + ' 제안</b>';
       h += '<div class="pk"><div class="pkh"><span class="lb red">리뉴메디칼 · 제안서</span><b>' + esc(title) + (list.length ? ' <span class="mu">' + list.length + '종</span>' : '') + '</b></div><div class="pkb">' +
         groupsOf(list).map((g) => (g.one ? '' : '<span class="lb">' + esc(g.title) + '</span>') + g.items.map((o) => rowHtml(o, g.one)).join('')).join('') +
         (list.length ? (kit.offerNote ? '<span class="mu">' + esc(kit.offerNote) + '</span>' : '') : '<span class="mu">추천할 함께 쓰는 제품이 아직 없습니다</span>') +
@@ -3474,6 +3509,8 @@ function dateInText_(text, base, opts) {
       };
     };
     paint();
+    // 받아 둔 재료로 연 제안서: 요청이 뒤에서 나가 감사로그에 대기가 없으므로, 누른 뒤 제품 목록까지를 다음 요청의 휴대폰 대기('sales_kit_open:ms')로 남긴다(리뷰 H1, 이슈 #404 휴대폰 대기 전/후)
+    if (got.pre && S) S.lastWait = 'sales_kit_open:' + Math.min(Date.now() - t0, 9999999);
   }
 
   /* ---------- 6. 내 거래처 정리(주간) ---------- */
@@ -3701,8 +3738,11 @@ function dateInText_(text, base, opts) {
     const phoneHit = (m) => byPhone && m && m[p4] && (digits.length <= 4 ? m[p4].slice(-digits.length) === digits : digits.slice(-4) === m[p4]);
     const out = [];
     const seen = {};
-    const view = (name, rep, region, m) => (m ? { name: name, rep: m[col(idx, 'rep')], mine: true, region: region, lastOrder: m[col(idx, 'lastOrder')], orderCount: m[col(idx, 'orderCount')], thisYearText: m[col(idx, 'thisYearText')] }
-      : { name: name, rep: rep, mine: false, region: region });
+    const oc = col(names, 'old'); // 예전 거래처 코드면 지금 거래처 이름(이슈 #404)
+    const oldOf = {};
+    if (names && oc >= 0) names.rows.forEach((r) => { if (r[oc]) oldOf[normQ(r[0])] = r[oc]; });
+    const view = (name, rep, region, m) => Object.assign(m ? { name: name, rep: m[col(idx, 'rep')], mine: true, region: region, lastOrder: m[col(idx, 'lastOrder')], orderCount: m[col(idx, 'orderCount')], thisYearText: m[col(idx, 'thisYearText')] }
+      : { name: name, rep: rep, mine: false, region: region }, oldOf[normQ(name)] ? { old: oldOf[normQ(name)] } : {});
     if (names) names.rows.forEach((r) => {
       const k = normQ(r[0]);
       regionOf[k] = r[2];
@@ -3717,7 +3757,13 @@ function dateInText_(text, base, opts) {
       const hit = (nq && k.indexOf(nq) >= 0) || phoneHit(m);
       if (hit) { seen[k] = 1; out.push(view(m[col(idx, 'name')], '', regionOf[k] || '', m)); }
     });
-    return out.sort((a, b) => (b.mine - a.mine) || ((b.orderCount || 0) - (a.orderCount || 0)) || ((b.lastOrder || '') < (a.lastOrder || '') ? -1 : 1)).slice(0, 30);
+    out.sort((a, b) => (b.mine - a.mine) || ((b.orderCount || 0) - (a.orderCount || 0)) || ((b.lastOrder || '') < (a.lastOrder || '') ? -1 : 1));
+    // 예전 코드는 지금 거래처가 목록에 있으면 그 바로 아래(서버 OldCode.under와 같은 순서)
+    const at = {};
+    out.forEach((o) => { if (!o.old) at[normQ(o.name)] = true; });
+    const kids = {};
+    const top = out.filter((o) => { const k = o.old ? normQ(o.old) : ''; if (k && at[k]) { (kids[k] = kids[k] || []).push(o); return false; } return true; });
+    return [].concat(...top.map((o) => [o].concat(o.old ? [] : kids[normQ(o.name)] || []))).slice(0, 30);
   }
   function wireClientSearch() {
     const q = $('#csQ');
@@ -3728,7 +3774,8 @@ function dateInText_(text, base, opts) {
     let prodBusy = false;
     const rowsHtml = (r) => r.items.map((it) => '<button class="row lk" data-go="visit" data-arg="' + esc(it.name) + '"><span>' + esc(it.name) + '<br><span class="mu sm">' +
       esc(r.by === 'product' ? [it.product, it.lastDate ? '마지막 ' + it.lastDate + (it.lastQty ? ' · ' + it.lastQty + '개' : '') : '', it.count ? it.count + '번' : '', it.rep ? '담당 ' + it.rep : ''].filter(Boolean).join(' · ')
-        : it.mine ? [it.region, it.lastOrder ? '최근 주문 ' + it.lastOrder : '', it.orderCount ? '주문 ' + it.orderCount + '번' : '', it.rep ? '담당 ' + it.rep : ''].filter(Boolean).join(' · ') : '담당 ' + (it.rep || '없음')) + '</span></span></button>').join('');
+        : it.old ? '예전 코드 · 지금 거래처 ' + it.old // 지금은 쓰지 않는 거래처 코드(이슈 #404): 배지 없이 작은 글씨
+          : it.mine ? [it.region, it.lastOrder ? '최근 주문 ' + it.lastOrder : '', it.orderCount ? '주문 ' + it.orderCount + '번' : '', it.rep ? '담당 ' + it.rep : ''].filter(Boolean).join(' · ') : '담당 ' + (it.rep || '없음')) + '</span></span></button>').join('');
     const paint = (r, text) => {
       const out = $('#csOut');
       if (!out) return;
