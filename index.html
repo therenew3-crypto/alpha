@@ -704,6 +704,21 @@ button.trit{border:0;background:none;padding:0;width:100%;text-align:left;color:
 .rundo{position:fixed;left:50%;transform:translateX(-50%);width:calc(100% - 32px);max-width:540px;z-index:16;box-sizing:border-box;display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:52px;padding:4px 6px 4px 16px;border-radius:10px;background:var(--ink);color:var(--bg);font-size:15px}
 .rundo[hidden]{display:none}.rundo .lnk{flex:none;min-height:44px;padding:0 12px;font-weight:700;color:light-dark(#9EEEE6,#014249);text-decoration:none}
 .rbar .bt:disabled{background:var(--bg2);color:var(--ink);opacity:1;cursor:default}
+/* 미수 탭(이슈 #421): 세 칸 고르기·합계 한 줄·묶음 머리·줄(이름·금액 / 회색 줄). 빨강은 .rqred 한 줄만 */
+.rqs{display:flex;background:var(--bg2);border-radius:12px;padding:3px;gap:0}
+.rqs button{flex:1;border:0;background:none;font:inherit;font-size:15px;min-height:40px;border-radius:10px;color:var(--mut)}
+.rqs button[aria-selected=true]{background:var(--card);font-weight:700;color:var(--ink);box-shadow:0 1px 2px rgba(15,27,45,.08)}
+.rqt{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.rqt b{font-size:22px}
+.rqh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:6px;font-size:15px}
+.rqc{padding:0 16px;gap:0}
+.rqi{display:flex;flex-direction:column;gap:2px;padding:12px 0;border-top:1px solid var(--line);word-break:keep-all}.rqi:first-child{border-top:0}
+.rqr{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:16px;font-weight:700}
+.rqn{font:inherit;font-weight:700;color:var(--ink);background:none;border:0;padding:0;text-align:left;flex:1;min-width:0;min-height:0}
+.rqr .num{white-space:nowrap}
+.rqd summary{list-style:none;display:flex;flex-direction:column;gap:2px;cursor:pointer}.rqd summary::-webkit-details-marker{display:none}
+.rqd[open] summary{margin-bottom:6px}
+.rqred{color:var(--redt)!important}
+#nav.six{grid-template-columns:repeat(6,1fr)}#nav.six button .pill{width:46px}
 
 </style>
 </head>
@@ -733,9 +748,10 @@ button.trit{border:0;background:none;padding:0;width:100%;text-align:left;color:
   <section id="pane-screen"></section>
   <nav id="nav" role="tablist" aria-label="화면">
     <button data-tab="today" aria-selected="true"><span class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span>홈</button>
-    <button data-tab="stock"><span class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg><span class="nb" id="spBadge" hidden></span></span>특판·재고</button>
+    <button data-tab="stock"><span class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg><span class="nb" id="spBadge" hidden></span></span><span id="stockLb">특판·재고</span></button>
     <button data-tab="route"><span class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H16a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7.5"/></svg></span>동선</button>
     <button data-tab="portfolio"><span class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V7l6-4 6 4v14"/><path d="M15 11h6v10H3M8 9h2M8 13h2M8 17h2"/></svg></span>거래처</button>
+    <button data-tab="recv" hidden><span class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg></span>미수</button>
     <button data-tab="more"><span class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></span>더보기</button>
   </nav>
 </div>
@@ -753,7 +769,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = 'e4592f9'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '70f8716'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -1445,7 +1461,7 @@ function dateInText_(text, base, opts) {
   // 거래처 줄: 줄 전체를 누르면 방문 브리핑, 끝에 ›(대표 12-17, 이슈 #62)
   const briefRow = (client, inner, tag, cls) => '<button class="row lk' + (cls || '') + '" data-go="visit" data-arg="' + esc(client) + '"><span>' + inner + '</span><span class="rowr">' + (tag || '') + '<span class="mu" aria-hidden="true">›</span></span></button>';
   const SCREEN_WAIT = { today: '오늘 일정 정리하는 중', route: '오늘 동선 준비하는 중', visit: '거래처 정보 모으는 중', record: '방문 기록 여는 중', proposal: '제안 자료 만드는 중', portfolio: '내 거래처 관리 상태 보는 중',
-    more: '메뉴 여는 중', area: '지역 거래처 고르는 중', status: '자료 상태 확인하는 중', diagnosis: '거래처 진단하는 중', stock: '재고 화면 여는 중', ship: '배송 조회 여는 중', special: '특판 자세히 여는 중', kakao: '카톡 붙여넣기 여는 중', trail: '다녀온 곳 정리하는 중', pin: 'PIN 바꾸기 여는 중', board: '담당자 실적 정리하는 중', report: '알파 업무 보고 정리하는 중', notice: '알파 이용 안내 여는 중', bell: '알림 여는 중', split: '방문 보고 나누는 중', collect: '미수 회수 계획 여는 중', shipcheck: '발송 확인 목록 여는 중', order: '주문 요청 여는 중' };
+    more: '메뉴 여는 중', area: '지역 거래처 고르는 중', status: '자료 상태 확인하는 중', diagnosis: '거래처 진단하는 중', stock: '재고 화면 여는 중', ship: '배송 조회 여는 중', special: '특판 자세히 여는 중', kakao: '카톡 붙여넣기 여는 중', trail: '다녀온 곳 정리하는 중', pin: 'PIN 바꾸기 여는 중', board: '담당자 실적 정리하는 중', report: '알파 업무 보고 정리하는 중', notice: '알파 이용 안내 여는 중', bell: '알림 여는 중', split: '방문 보고 나누는 중', collect: '미수 회수 계획 여는 중', recv: '미수 나누는 중', shipcheck: '발송 확인 목록 여는 중', order: '주문 요청 여는 중' };
   const skel = (n, label) => '<div class="sk-wrap" role="status" aria-label="' + esc(label || '준비하는 중') + '"><i class="sk sk-h"></i>' + '<i class="sk sk-c"></i>'.repeat(n || 3) + waitHtml(label || '준비하는 중') + '</div>';
   // S.quiet(이슈 #236): 자료가 바뀌어 지금 화면만 조용히 다시 받을 때. 보던 화면을 자리 표시로 바꾸지 않는다
   function withLoading(fn, label) {
@@ -6482,7 +6498,51 @@ function dateInText_(text, base, opts) {
     };
   }
 
-  const SCREENS_RAW = { today: renderToday, route: renderRoute, visit: renderVisit, record: renderRecord, proposal: renderProposal, portfolio: renderPortfolio, more: renderMore, area: renderArea, status: renderStatus, diagnosis: renderDiagnosis, stock: renderStock, ship: renderShip, special: renderSpecial, kakao: renderKakao, trail: renderTrail, pin: renderPin, board: renderBoardRep, report: renderReport, notice: renderNotice, bell: renderBell, split: renderSplit, collect: renderCollect, shipcheck: renderShipCheck, order: renderOrder };
+  /* 미수 탭(이슈 #421): 일반(장기·단기) / CB / 회수 불가. 세 칸 고르기 → 합계 한 줄 → 묶음마다 이름·금액·회색 줄. 강조(빨강)는 장기 입금 줄과 확인이 필요한 곳 한 줄만.
+     CB 금액은 '쓴 금액'(미수 아님), 줄을 누르면 최근 주문 품목. 거래처 이름을 누르면 거래처 화면. 「설정」 '미수 탭 끔'=Y면 하단 탭이 없다 */
+  const RECV_SEGS = ['일반', 'CB', '회수 불가'];
+  async function renderRecv() {
+    const d = await safe('recv_tab', {});
+    if (d.__error) return screenShell(errCard(d.__error));
+    const seg = RECV_SEGS.indexOf(S.recvSeg) >= 0 ? S.recvSeg : '일반';
+    const ln = (l) => '<span class="mu sm' + (l.red ? ' rqred' : '') + '">' + esc(l.text) + '</span>';
+    const row = (x) => '<div class="rqi"><span class="rqr"><button class="rqn" data-go="visit" data-arg="' + esc(x.client) + '">' + esc(x.client) + '</button><b class="num">' + esc(x.amountText) + '</b></span>' +
+      (x.rep ? '<span class="mu sm">' + esc(x.rep) + '</span>' : '') + (x.lines || []).map(ln).join('') + '</div>';
+    const more = (g) => (g.more ? '<span class="mu sm rqi">' + esc('그 밖에 ' + g.more + '곳(금액 큰 순으로 ' + g.items.length + '곳만)') + '</span>' : '');
+    const sec = (title, g, sub, body) => '<div class="rqh"><b>' + esc(title) + '</b><span class="mu">' + esc(sub) + '</span></div>' +
+      '<div class="cd rqc">' + (g.count ? body + more(g) : '<span class="mu sm rqi">없습니다</span>') + '</div>';
+    const grp = (title, g) => sec(title, g, g.count + '곳 · ' + g.totalText, g.items.map(row).join(''));
+    let top = '';
+    let h = '';
+    if (seg === '일반') {
+      top = [d.general.totalText, d.general.count + '곳' + (d.asOf ? ' · ' + d.asOf.slice(5) + ' 기준' : '')];
+      h += grp('장기', d.general.long) + grp('단기', d.general.short);
+    } else if (seg === 'CB') {
+      top = [d.cb.count + '곳', '물건값으로 상환받는 계정'];
+      const cbRow = (x) => '<details class="rqi rqd"><summary><span class="rqr"><span class="rqn">' + esc(x.client) + '</span><b class="num">' + esc(x.usedText) + '</b></span>' +
+        (x.rep ? '<span class="mu sm">' + esc(x.rep) + '</span>' : '') + '<span class="mu sm">' + esc([x.line, x.general].filter(Boolean).join(' · ')) + '</span></summary>' +
+        (x.orders.length ? x.orders.map((o) => '<span class="sm">' + esc(o.date.slice(5) + ' · ' + o.amountText) + '</span><span class="mu sm">' + esc(o.items.join(', ') + (o.more ? ' 외 ' + o.more + '개' : '')) + '</span>').join('') : '<span class="mu sm">주문 내역 없음</span>') +
+        '<button class="lk sm" data-go="visit" data-arg="' + esc(x.client) + '">거래처 화면 열기</button></details>';
+      const cg = (title, g) => sec(title, g, g.count + '곳', g.items.map(cbRow).join(''));
+      h += cg('60일 넘게 주문 없음', d.cb.idle) + cg('주문 중', d.cb.active);
+      if (d.cb.missing) h += '<p class="mu sm">쓴 금액은 다음 매출 반영 뒤에 나옵니다.</p>';
+      if (d.cb.recv) h += '<p class="mu sm">' + esc('「미수」에 잡힌 CB 계정 ' + d.cb.recv.count + '곳 · ' + d.cb.recv.totalText + ' (일반 미수 합계 밖)') + '</p>';
+      h += '<p class="mu sm">금액은 쓴 금액(패키지C를 뺀 매출 × 1.1)입니다. 미수가 아닙니다.</p>';
+    } else {
+      top = [d.bad.totalText, d.bad.count + '곳'];
+      if (d.bad.set) h += grp('회수 불가로 정한 곳', d.bad.set);
+      h += grp('확인이 필요한 곳', d.bad.check);
+      if (!d.bad.set) h += '<p class="mu sm">회수 불가로 정하는 것은 본부장·관리자입니다. 담당 거래처 중 확인이 필요한 곳만 보입니다.</p>';
+    }
+    if (d.nameCheck && d.nameCheck.count && seg !== 'CB') h += '<details class="cd" id="rtName"><summary class="row"><span>' + esc('이름 확인 ' + d.nameCheck.count + '곳 · ' + d.nameCheck.totalText + ' (세 칸 밖)') + '</span>' + CHEV + '</summary>' + d.nameCheck.items.map(row).join('') + '</details>';
+    if (d.sum && !d.sum.ok) h += '<p class="mu sm">' + esc('나눈 합이 「미수」 합계(' + d.sum.totalText + ')와 다릅니다. 관리자 확인이 필요합니다.') + '</p>';
+    const segs = '<div class="rqs" role="tablist">' + RECV_SEGS.map((x) => '<button role="tab" aria-selected="' + (x === seg) + '" data-rseg="' + esc(x) + '">' + esc(x) + '</button>').join('') + '</div>';
+    screenShell('<b class="hd">미수</b>' + segs + '<div class="rqt"><b class="num">' + esc(top[0]) + '</b><span class="mu">' + esc(top[1]) + '</span></div>' + h +
+      (seg === '일반' ? '<p class="mu sm">' + esc(d.rule) + '</p>' : ''));
+    $$('[data-rseg]').forEach((b) => { b.onclick = () => { S.recvSeg = b.dataset.rseg; renderRecv(); }; });
+  }
+
+  const SCREENS_RAW = { today: renderToday, route: renderRoute, visit: renderVisit, record: renderRecord, proposal: renderProposal, portfolio: renderPortfolio, more: renderMore, area: renderArea, status: renderStatus, diagnosis: renderDiagnosis, stock: renderStock, ship: renderShip, special: renderSpecial, kakao: renderKakao, trail: renderTrail, pin: renderPin, board: renderBoardRep, report: renderReport, notice: renderNotice, bell: renderBell, split: renderSplit, collect: renderCollect, shipcheck: renderShipCheck, order: renderOrder, recv: renderRecv };
   const SCREENS = {};
   // 본부장·관리자가 초기화 PIN 그대로면 어느 화면을 눌러도 PIN 바꾸기부터(이슈 #71). 다른 사원 화면 보기 중에도 같다
   function pinMust() { return !!(S.rep && S.rep.pinMustChange); }
@@ -6583,7 +6643,11 @@ function dateInText_(text, base, opts) {
     $('#main').hidden = false;
     $('#who').textContent = S.rep.name + ' ' + S.rep.role;
     // 물류 계정(이슈 #239): 홈(발송 확인)·특판·재고·더보기만
-    $$('#nav button').forEach((b) => { b.hidden = S.rep.role === '물류' && (b.dataset.tab === 'route' || b.dataset.tab === 'portfolio'); });
+    // 미수 탭(이슈 #421): 로그인 답 recvTab(「설정」 '미수 탭 끔'이 아니면 true)일 때만 여섯 칸, '특판·재고'는 '재고'로 줄인다
+    const six = !!S.rep.recvTab && S.rep.role !== '물류';
+    $$('#nav button').forEach((b) => { b.hidden = (S.rep.role === '물류' && (b.dataset.tab === 'route' || b.dataset.tab === 'portfolio')) || (b.dataset.tab === 'recv' && !six); });
+    $('#nav').classList.toggle('six', six);
+    if ($('#stockLb')) $('#stockLb').textContent = six ? '재고' : '특판·재고';
     setupViewAs();
     // 새로고침 전 보던 화면(이슈 #74). 로그인이 풀려 다시 들어온 같은 사람이면 그때 보던 화면
     const was = (stored('alphaHashFor') || '').split('\n');
