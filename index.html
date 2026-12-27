@@ -707,7 +707,7 @@ button.trit{border:0;background:none;padding:0;width:100%;text-align:left;color:
 /* 미수 탭(이슈 #421): 세 칸 고르기·합계 한 줄·묶음 머리·줄(이름·금액 / 회색 줄). 빨강은 .rqred 한 줄만 */
 .rqs{display:flex;background:var(--bg2);border-radius:12px;padding:3px;gap:0}
 .rqs button{flex:1;border:0;background:none;font:inherit;font-size:15px;min-height:40px;border-radius:10px;color:var(--mut)}
-.rqs button[aria-selected=true]{background:var(--card);font-weight:700;color:var(--ink);box-shadow:0 1px 2px rgba(15,27,45,.08)}
+.rqs button[aria-selected=true],.rqs button[aria-pressed=true]{background:var(--card);font-weight:700;color:var(--ink);box-shadow:0 1px 2px rgba(15,27,45,.08)}
 .rqt{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.rqt b{font-size:22px}
 .rqh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:6px;font-size:15px}
 .rqc{padding:0 16px;gap:0}
@@ -718,6 +718,16 @@ button.trit{border:0;background:none;padding:0;width:100%;text-align:left;color:
 .rqd summary{list-style:none;display:flex;flex-direction:column;gap:2px;cursor:pointer}.rqd summary::-webkit-details-marker{display:none}
 .rqd[open] summary{margin-bottom:6px}
 .rqred{color:var(--redt)!important}
+/* 검색·필터·내 담당(이슈 #456 A): 범위 고르기는 세 칸과 같은 모양(작게), 찾기 칸 + 필터 버튼 한 줄, 필터 창 칩 */
+.rqm button{font-size:14px;min-height:36px}
+.rqf{display:flex;gap:8px;align-items:stretch}.rqf input{flex:1;min-width:0}.rqf .bt{min-height:46px;white-space:nowrap;flex:none}
+.rqmore{text-align:left;color:var(--ink);background:none;border:0;border-top:1px solid var(--line);font:inherit;width:100%;cursor:pointer}
+.rqfs .rqcl{display:block;margin:14px 0 6px;color:var(--mut)}
+.rqfs select{width:100%;border:1.5px solid var(--line);border-radius:var(--r-sm);padding:10px 12px;font:inherit;font-size:16px;background:var(--card);color:var(--ink)}
+.rqch{display:flex;flex-wrap:wrap;gap:6px}
+.rqch button{border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;font:inherit;font-size:15px;min-height:40px;padding:0 14px}
+.rqch button[aria-pressed=true]{border-color:var(--ink);font-weight:700}
+.rqfa{display:flex;gap:8px;margin-top:18px}.rqfa .bt{flex:1}
 #nav.six{grid-template-columns:repeat(6,1fr)}#nav.six button .pill{width:46px}
 /* 동선 새 화면(이슈 #438): 목록 위 찾기 칸·다른 지역 추천 칩·출발 버튼 두 줄·출발 뒤 두 버튼·들를 곳 추가 전체 화면 */
 .rfind{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:0 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);font:inherit;font-size:16px;color:var(--mut);text-align:left;cursor:pointer}
@@ -808,7 +818,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '8ba1190'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '88b97c3'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -7080,9 +7090,90 @@ function dateTaskText_(text, base) {
     paintRecv(d);
     S.recvLast = d;
   }
+  /* 검색·필터·내 담당(이슈 #456 A): 서버가 내려 준 전체 줄(d.rows)을 휴대폰에서 거른다(서버에 다시 묻지 않음). 화면에는 묶음마다 60곳씩 이어 그린다.
+     고른 '본부 전체/내 담당'은 이 기기에 기억(alphaRecvMine). 서버가 예전 답(rows 없음)이면 예전처럼 앞 60곳만 */
+  const RECV_PAGE = 60;
+  const RECV_F0 = { rep: '', len: '', plan: '', paid: '', sort: 'amt' };
+  const RECV_PAID = { 90: '90일 넘음', 180: '6개월 넘음', 365: '1년 넘음', none: '기록 없음' };
+  const RECV_SORT = { amt: '금액 큰 순', old: '마지막 입금 오래된 순', name: '이름순' };
+  const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+  // 이름 찾기: 띄어쓰기·'치과'·(C)·괄호·점은 무시, 초성만 적으면 초성으로
+  const recvNorm = (v) => String(v || '').toLowerCase().replace(/\(c\)/g, '').replace(/치과/g, '').replace(/[\s()[\]·.,\-_*]/g, '');
+  const recvCho = (v) => Array.from(v).map((c) => { const k = c.charCodeAt(0) - 0xac00; return k >= 0 && k < 11172 ? CHO[Math.floor(k / 588)] : c; }).join('');
+  const choOnly = (q) => /^[ㄱ-ㅎ]+$/.test(q);
+  function recvHit(name, q) {
+    if (!q) return true;
+    const n = recvNorm(name);
+    return n.indexOf(q) >= 0 || (choOnly(q) && recvCho(n).indexOf(q) >= 0);
+  }
+  // 금액 짧은 글(서버 wonShort_와 같은 모양: 1만 원 미만 원 단위, 만 원 반올림, 억)
+  function wonShortJs(n) {
+    const v = Math.round(Number(n) || 0);
+    const sign = v < 0 ? '-' : '';
+    const a = Math.abs(v);
+    if (a < 10000) return sign + a.toLocaleString('ko-KR') + '원';
+    const man = Math.round(a / 10000);
+    const eok = Math.floor(man / 10000);
+    const rest = man % 10000;
+    if (eok === 0) return sign + rest.toLocaleString('ko-KR') + '만 원';
+    return sign + eok + '억' + (rest ? ' ' + rest.toLocaleString('ko-KR') + '만' : '') + ' 원';
+  }
+  const recvF = () => Object.assign({}, RECV_F0, S.recvF || {});
+  const recvFCount = (f) => ['rep', 'len', 'plan', 'paid'].filter((k) => f[k] !== '').length;
+  const recvMineOn = (d) => !!(d.mine && (S.recvMine === undefined ? (S.recvMine = !!lsGet('alphaRecvMine', false)) : S.recvMine));
+  /** d.rows 배열 → 줄 객체(한 번만) */
+  function recvRows(d) {
+    if (!d.rows || !d.rows.list) return null;
+    if (d.__rows) return d.__rows;
+    const k = d.rows.keys;
+    const at = {};
+    k.forEach((x, i) => { at[x] = i; });
+    d.__rows = d.rows.list.map((a) => ({ client: a[at.client], rep: a[at.r] >= 0 ? d.rows.reps[a[at.r]] : undefined, amount: a[at.amount], g: a[at.g], d: a[at.d], p: a[at.p], rd: a[at.rd], m: a[at.m], l: a[at.l] || [], n: recvNorm(a[at.client]) }));
+    d.__rows.forEach((x) => { x.c = recvCho(x.n); });
+    return d.__rows;
+  }
+  /** 거르기: 내 담당·검색·필터 → 정렬. 일반 칸이면 g 0·1, 회수 불가 칸이면 2·3 */
+  function recvPick(d, seg) {
+    const f = recvF();
+    const q = recvNorm(S.recvQ || '');
+    const cho = choOnly(q);
+    const gs = seg === '일반' ? [0, 1] : [2, 3];
+    const mine = recvMineOn(d);
+    const paid = f.paid === 'none' ? (x) => x.d === null : f.paid ? (x) => x.d === null || x.d > Number(f.paid) : null;
+    let l = recvRows(d).filter((x) => gs.indexOf(x.g) >= 0 && (!mine || x.m) && (!q || x.n.indexOf(q) >= 0 || (cho && x.c.indexOf(q) >= 0)) &&
+      (f.rep === '' || (x.rep || '-') === f.rep) && (seg !== '일반' || !f.len || x.g === (f.len === '장기' ? 0 : 1)) &&
+      (f.plan === '' || (f.plan === 'Y' ? x.p : !x.p)) && (!paid || paid(x)));
+    if (f.sort === 'old') l = l.slice().sort((a, b) => (b.d === null ? 1e9 : b.d) - (a.d === null ? 1e9 : a.d) || b.amount - a.amount);
+    else if (f.sort === 'name') l = l.slice().sort((a, b) => a.client.localeCompare(b.client, 'ko'));
+    return { list: l, filtered: !!q || recvFCount(f) > 0 };
+  }
   function paintRecv(d) {
     if (d.__error) return screenShell(errCard(d.__error));
     const seg = RECV_SEGS.indexOf(S.recvSeg) >= 0 ? S.recvSeg : '일반';
+    const rows = recvRows(d);
+    const segs = '<div class="rqs" role="tablist">' + RECV_SEGS.map((x) => '<button role="tab" aria-selected="' + (x === seg) + '" data-rseg="' + esc(x) + '">' + esc(x) + '</button>').join('') + '</div>';
+    const mineOn = recvMineOn(d);
+    const scope = d.mine ? '<div class="rqs rqm" role="group" aria-label="보는 범위">' + [['', '본부 전체'], ['1', '내 담당']].map((x) => '<button aria-pressed="' + (!!x[0] === mineOn) + '" data-rmine="' + x[0] + '">' + esc(x[1]) + '</button>').join('') + '</div>' : '';
+    const fc = recvFCount(recvF());
+    const find = rows || seg === 'CB' ? '<div class="rqf"><input id="rqQ" type="search" enterkeyhint="search" autocomplete="off" placeholder="거래처 이름 찾기" aria-label="거래처 이름 찾기" value="' + esc(S.recvQ || '') + '">' +
+      (rows && seg !== 'CB' ? '<button class="bt bo" id="rqFb" aria-haspopup="dialog">' + esc(fc ? '필터 ' + fc : '필터') + '</button>' : '') + '</div>' : '';
+    screenShell('<b class="hd">미수</b>' + segs + scope + find + '<div id="rqBody"></div>');
+    recvBody(d);
+    $$('[data-rseg]').forEach((b) => { b.onclick = () => { S.recvSeg = b.dataset.rseg; S.recvShow = {}; if (S.recvLast === d) paintRecv(d); else renderRecv(); }; }); // 칸 바꾸기는 받은 답으로 다시 그림(이슈 #446)
+    $$('[data-rmine]').forEach((b) => { b.onclick = () => { S.recvMine = !!b.dataset.rmine; lsSet('alphaRecvMine', S.recvMine); S.recvShow = {}; paintRecv(d); }; });
+    const qi = $('#rqQ');
+    if (qi) qi.oninput = () => { S.recvQ = qi.value; S.recvShow = {}; recvBody(d); };
+    if ($('#rqFb')) $('#rqFb').onclick = () => recvFilterSheet(d);
+  }
+  /** 합계 한 줄 + 묶음들(검색 칸은 그대로 두고 이 칸만 다시 그려 입력이 끊기지 않게) */
+  function recvBody(d) {
+    const box = $('#rqBody');
+    if (!box) return;
+    const seg = RECV_SEGS.indexOf(S.recvSeg) >= 0 ? S.recvSeg : '일반';
+    const rows = recvRows(d);
+    const mineOn = recvMineOn(d);
+    const q = recvNorm(S.recvQ || '');
+    const show = (S.recvShow = S.recvShow || {});
     const ln = (l) => '<span class="mu sm' + (l.red ? ' rqred' : '') + '">' + esc(l.text) + '</span>';
     const row = (x) => '<div class="rqi"><span class="rqr"><button class="rqn" data-go="visit" data-arg="' + esc(x.client) + '">' + esc(x.client) + '</button><b class="num">' + esc(x.amountText) + '</b></span>' +
       (x.rep ? '<span class="mu sm">' + esc(x.rep) + '</span>' : '') + (x.lines || []).map(ln).join('') + '</div>';
@@ -7090,34 +7181,109 @@ function dateTaskText_(text, base) {
     const sec = (title, g, sub, body) => '<div class="rqh"><b>' + esc(title) + '</b><span class="mu">' + esc(sub) + '</span></div>' +
       '<div class="cd rqc">' + (g.count ? body + more(g) : '<span class="mu sm rqi">없습니다</span>') + '</div>';
     const grp = (title, g) => sec(title, g, g.count + '곳 · ' + g.totalText, g.items.map(row).join(''));
+    // 전체 줄로 그리는 묶음: 60곳씩, 아래 '더 보기'
+    const toRow = (x) => ({ client: x.client, rep: x.rep, amountText: wonShortJs(x.amount), lines: x.l.map((t, i) => ({ text: t, red: i === 0 && !!x.rd })) });
+    const lsec = (key, title, l) => {
+      const n = show[key] || RECV_PAGE;
+      const tot = l.reduce((s, x) => s + x.amount, 0);
+      return '<div class="rqh"><b>' + esc(title) + '</b><span class="mu">' + esc(l.length + '곳 · ' + wonShortJs(tot)) + '</span></div>' +
+        '<div class="cd rqc">' + (l.length ? l.slice(0, n).map((x) => row(toRow(x))).join('') +
+          (l.length > n ? '<button class="lk sm rqi rqmore" data-rmore="' + esc(key) + '">' + esc('더 보기 (' + (l.length - n) + '곳 남음)') + '</button>' : '') : '<span class="mu sm rqi">없습니다</span>') + '</div>';
+    };
+    const none = '<div class="cd rqc"><span class="mu rqi">찾는 거래처가 없습니다</span><button class="bt bo" data-rclear="1">모두 지우기</button></div>';
+    const asOf = d.asOf ? ' · ' + d.asOf.slice(5) + ' 기준' : '';
     let top = '';
     let h = '';
-    if (seg === '일반') {
-      top = [d.general.totalText, d.general.count + '곳' + (d.asOf ? ' · ' + d.asOf.slice(5) + ' 기준' : '')];
-      h += grp('장기', d.general.long) + grp('단기', d.general.short);
-    } else if (seg === 'CB') {
-      top = [d.cb.count + '곳', '물건값으로 상환받는 계정'];
+    if (seg === 'CB') {
+      const cb = mineOn && d.mine ? d.mine.cb : d.cb;
       const cbRow = (x) => '<details class="rqi rqd"><summary><span class="rqr"><span class="rqn">' + esc(x.client) + '</span><b class="num">' + esc(x.usedText) + '</b></span>' +
         (x.rep ? '<span class="mu sm">' + esc(x.rep) + '</span>' : '') + '<span class="mu sm">' + esc([x.line, x.general].filter(Boolean).join(' · ')) + '</span></summary>' +
         (x.orders.length ? x.orders.map((o) => '<span class="sm">' + esc(o.date.slice(5) + ' · ' + o.amountText) + '</span><span class="mu sm">' + esc(o.items.join(', ') + (o.more ? ' 외 ' + o.more + '개' : '')) + '</span>').join('') : '<span class="mu sm">주문 내역 없음</span>') +
         '<button class="lk sm" data-go="visit" data-arg="' + esc(x.client) + '">거래처 화면 열기</button></details>';
-      const cg = (title, g) => sec(title, g, g.count + '곳', g.items.map(cbRow).join(''));
-      h += cg('60일 넘게 주문 없음', d.cb.idle) + cg('주문 중', d.cb.active);
-      if (d.cb.missing) h += '<p class="mu sm">쓴 금액은 다음 매출 반영 뒤에 나옵니다.</p>';
-      if (d.cb.recv) h += '<p class="mu sm">' + esc('「미수」에 잡힌 CB 계정 ' + d.cb.recv.count + '곳 · ' + d.cb.recv.totalText + ' (일반 미수 합계 밖)') + '</p>';
+      const hit = (g) => (q ? Object.assign({}, g, { items: g.items.filter((x) => recvHit(x.client, q)), more: 0 }) : g);
+      const cg = (title, g0) => { const g = hit(g0); return sec(title, Object.assign({}, g, { count: q ? g.items.length : g.count }), (q ? g.items.length : g.count) + '곳', g.items.map(cbRow).join('')); };
+      top = [cb.count + '곳', '물건값으로 상환받는 계정'];
+      if (q) { const n = hit(cb.idle).items.length + hit(cb.active).items.length; top = ['거른 ' + n + '곳', '물건값으로 상환받는 계정']; }
+      h += q && !(hit(cb.idle).items.length + hit(cb.active).items.length) ? none : cg('60일 넘게 주문 없음', cb.idle) + cg('주문 중', cb.active);
+      if (cb.missing) h += '<p class="mu sm">쓴 금액은 다음 매출 반영 뒤에 나옵니다.</p>';
+      if (d.cb.recv && !mineOn) h += '<p class="mu sm">' + esc('「미수」에 잡힌 CB 계정 ' + d.cb.recv.count + '곳 · ' + d.cb.recv.totalText + ' (일반 미수 합계 밖)') + '</p>';
       h += '<p class="mu sm">금액은 쓴 금액(패키지C를 뺀 매출 × 1.1)입니다. 미수가 아닙니다.</p>';
+    } else if (rows) {
+      const pk = recvPick(d, seg);
+      const l = pk.list;
+      const tot = l.reduce((s, x) => s + x.amount, 0);
+      top = pk.filtered ? [wonShortJs(tot), '거른 ' + l.length + '곳' + asOf] : [wonShortJs(tot), l.length + '곳' + asOf];
+      const f = recvF();
+      if (!l.length && pk.filtered) h += none;
+      else if (seg === '일반') {
+        if (f.len !== '단기') h += lsec('long', '장기', l.filter((x) => x.g === 0));
+        if (f.len !== '장기') h += lsec('short', '단기', l.filter((x) => x.g === 1));
+      } else {
+        if (d.bad.set) h += lsec('set', '회수 불가로 정한 곳', l.filter((x) => x.g === 3));
+        h += lsec('check', '확인이 필요한 곳', l.filter((x) => x.g === 2));
+        if (!d.bad.set) h += '<p class="mu sm">회수 불가로 정하는 것은 본부장·관리자입니다. 담당 거래처 중 확인이 필요한 곳만 보입니다.</p>';
+      }
+    } else if (seg === '일반') {
+      top = [d.general.totalText, d.general.count + '곳' + asOf];
+      h += grp('장기', d.general.long) + grp('단기', d.general.short);
     } else {
       top = [d.bad.totalText, d.bad.count + '곳'];
       if (d.bad.set) h += grp('회수 불가로 정한 곳', d.bad.set);
       h += grp('확인이 필요한 곳', d.bad.check);
       if (!d.bad.set) h += '<p class="mu sm">회수 불가로 정하는 것은 본부장·관리자입니다. 담당 거래처 중 확인이 필요한 곳만 보입니다.</p>';
     }
-    if (d.nameCheck && d.nameCheck.count && seg !== 'CB') h += '<details class="cd" id="rtName"><summary class="row"><span>' + esc('이름 확인 ' + d.nameCheck.count + '곳 · ' + d.nameCheck.totalText + ' (세 칸 밖)') + '</span>' + CHEV + '</summary>' + d.nameCheck.items.map(row).join('') + '</details>';
+    if (d.nameCheck && d.nameCheck.count && seg !== 'CB' && !mineOn) h += '<details class="cd" id="rtName"><summary class="row"><span>' + esc('이름 확인 ' + d.nameCheck.count + '곳 · ' + d.nameCheck.totalText + ' (세 칸 밖)') + '</span>' + CHEV + '</summary>' + d.nameCheck.items.map(row).join('') + '</details>';
     if (d.sum && !d.sum.ok) h += '<p class="mu sm">' + esc('나눈 합이 「미수」 합계(' + d.sum.totalText + ')와 다릅니다. 관리자 확인이 필요합니다.') + '</p>';
-    const segs = '<div class="rqs" role="tablist">' + RECV_SEGS.map((x) => '<button role="tab" aria-selected="' + (x === seg) + '" data-rseg="' + esc(x) + '">' + esc(x) + '</button>').join('') + '</div>';
-    screenShell('<b class="hd">미수</b>' + segs + '<div class="rqt"><b class="num">' + esc(top[0]) + '</b><span class="mu">' + esc(top[1]) + '</span></div>' + h +
-      (seg === '일반' ? '<p class="mu sm">' + esc(d.rule) + '</p>' : ''));
-    $$('[data-rseg]').forEach((b) => { b.onclick = () => { S.recvSeg = b.dataset.rseg; if (S.recvLast === d) paintRecv(d); else renderRecv(); }; }); // 칸 바꾸기는 받은 답으로 다시 그림(이슈 #446)
+    box.innerHTML = '<div class="rqt"><b class="num">' + esc(top[0]) + '</b><span class="mu">' + esc(top[1]) + '</span></div>' + h + (seg === '일반' ? '<p class="mu sm">' + esc(d.rule) + '</p>' : '');
+    wireGo(box);
+    $$('[data-rmore]', box).forEach((b) => { b.onclick = () => { show[b.dataset.rmore] = (show[b.dataset.rmore] || RECV_PAGE) + RECV_PAGE; recvBody(d); }; });
+    $$('[data-rclear]', box).forEach((b) => { b.onclick = () => recvClear(d); });
+  }
+  function recvClear(d) {
+    S.recvQ = '';
+    S.recvF = Object.assign({}, RECV_F0);
+    S.recvShow = {};
+    paintRecv(d);
+  }
+  /** 필터 창(아래에서 올라옴): 담당(본부장·관리자) / 장기·단기 / 회수 계획 / 마지막 입금 / 정렬. 누르면 바로 거르고 뒤 화면도 바로 바뀐다 */
+  function recvFilterSheet(d) {
+    if ($('.rsheet.rqfs')) return;
+    const ov = document.createElement('div');
+    ov.className = 'rsheet rqfs';
+    const reps = (d.rows.reps || []).slice().sort((a, b) => a.localeCompare(b, 'ko'));
+    const draw = () => {
+      const f = recvF();
+      const chips = (key, opts) => '<div class="rqch">' + opts.map((o) => '<button aria-pressed="' + (f[key] === o[0]) + '" data-fk="' + key + '" data-fv="' + esc(o[0]) + '">' + esc(o[1]) + '</button>').join('') + '</div>';
+      const part = (t, body) => '<b class="sm rqcl">' + esc(t) + '</b>' + body;
+      ov.innerHTML = '<div class="dim" data-close="1"></div><div class="sh" role="dialog" aria-modal="true" aria-labelledby="rqFT"><h2 id="rqFT">필터</h2>' +
+        (reps.length ? part('담당', '<select id="rqRep" aria-label="담당"><option value="">모든 담당</option>' + reps.map((r) => '<option value="' + esc(r || '-') + '"' + (f.rep === (r || '-') ? ' selected' : '') + '>' + esc(r || '담당 없음') + '</option>').join('') + '</select>') : '') +
+        part('장기·단기', chips('len', [['', '모두'], ['장기', '장기'], ['단기', '단기']])) +
+        part('회수 계획', chips('plan', [['', '모두'], ['Y', '있음'], ['N', '없음']])) +
+        part('마지막 입금', chips('paid', [['', '모두']].concat(Object.keys(RECV_PAID).map((k) => [k, RECV_PAID[k]])))) +
+        part('정렬', chips('sort', Object.keys(RECV_SORT).map((k) => [k, RECV_SORT[k]]))) +
+        '<div class="rqfa"><button class="bt bo" data-fclear="1">모두 지우기</button><button class="bt" data-close="1">닫기</button></div></div>';
+      $$('[data-close]', ov).forEach((x) => { x.onclick = close; });
+      $$('[data-fk]', ov).forEach((b) => { b.onclick = () => { S.recvF = Object.assign(recvF(), { [b.dataset.fk]: b.dataset.fv }); apply(); }; });
+      if ($('#rqRep', ov)) $('#rqRep', ov).onchange = (e) => { S.recvF = Object.assign(recvF(), { rep: e.target.value }); apply(); };
+      $('[data-fclear]', ov).onclick = () => { S.recvF = Object.assign({}, RECV_F0); apply(); };
+    };
+    const apply = () => {
+      S.recvShow = {};
+      recvBody(d);
+      const fc = recvFCount(recvF());
+      if ($('#rqFb')) $('#rqFb').textContent = fc ? '필터 ' + fc : '필터';
+      const focusKey = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.fk + '|' + document.activeElement.dataset.fv : '';
+      draw();
+      const back = focusKey && $$('[data-fk]', ov).find((x) => x.dataset.fk + '|' + x.dataset.fv === focusKey);
+      if (back) back.focus();
+    };
+    const close = () => { ov.remove(); document.removeEventListener('keydown', esc_); if ($('#rqFb')) $('#rqFb').focus(); };
+    const esc_ = (e) => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', esc_);
+    draw();
+    ($('#pane-screen') || document.body).appendChild(ov);
+    const first = $('[data-fk]', ov);
+    if (first) first.focus();
   }
 
   const SCREENS_RAW = { today: renderToday, route: renderRoute, visit: renderVisit, record: renderRecord, proposal: renderProposal, portfolio: renderPortfolio, more: renderMore, area: renderArea, status: renderStatus, diagnosis: renderDiagnosis, stock: renderStock, ship: renderShip, special: renderSpecial, kakao: renderKakao, trail: renderTrail, pin: renderPin, board: renderBoardRep, report: renderReport, notice: renderNotice, bell: renderBell, split: renderSplit, collect: renderCollect, shipcheck: renderShipCheck, order: renderOrder, recv: renderRecv };
