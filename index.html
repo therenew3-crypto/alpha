@@ -768,6 +768,12 @@ button.fli{cursor:pointer}
 #topCard>summary{display:flex;justify-content:space-between;align-items:center;min-height:44px}
 /* 이슈 #396 13번: 다녀온 곳 방문 줄을 누르면 그 자리에서 일지 글 전체 */
 .trfull{padding:0 0 4px 52px;display:flex;flex-direction:column;align-items:flex-start;gap:4px;font-size:14px;line-height:1.5}.trfull[hidden]{display:none}
+/* 분류 바꾸기(이슈 #456 B): 줄 오른쪽 작은 ⋯, 창의 사유 칸, 되돌리기 줄(5초) */
+.rqk{border:0;background:none;color:var(--mut);font:inherit;font-size:18px;line-height:1;min-width:32px;min-height:32px;padding:0 0 0 6px;flex:none;cursor:pointer}
+.rqks input{width:100%;box-sizing:border-box;margin-top:14px;border:1.5px solid var(--line);border-radius:var(--r-sm);padding:12px 14px;font:inherit;font-size:16px;background:var(--card);color:var(--ink)}
+.rqks .rqch button[aria-checked=true]{border-color:var(--ink);font-weight:700}
+#rqUndo{position:fixed;left:12px;right:12px;bottom:calc(92px + env(safe-area-inset-bottom));max-width:576px;margin:0 auto;background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;z-index:21;font-size:15px}
+#rqUndo[hidden]{display:none}#rqUndo .lnk{color:var(--bg);text-decoration:underline}
 
 </style>
 </head>
@@ -818,7 +824,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '88b97c3'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '42039aa'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -880,7 +886,7 @@ const GPT_URL = "";
   // 저장하는 기능(Router ROUTES의 POST·readOnly 아님과 같게, test/hold446.test.js가 맞춰 본다): 이 기기에서 마지막으로 저장한 시각을 남겨
   // 빠른 서버의 사본 먼저(hold, 이슈 #446 2단계)를 그 사본 뒤에 저장했으면 쓰지 않는다(본인이 방금 저장한 것이 빠진 사본을 '새것'처럼 두지 않게)
   const SAVED_OPS = { journal_create: 1, order_create: 1, schedule_create: 1, swap_create: 1, lead_create: 1, order_update: 1, swap_update: 1, journal_ack: 1, pin_change: 1, director_note: 1, client_kind: 1, match_add: 1, notice_ack: 1,
-    contact_log: 1, client_assign: 1, client_triage: 1, sub_save: 1, sub_update: 1, collect_save: 1, recv_check_save: 1, ship_check_save: 1, special_save: 1, suggest_act: 1, client_address: 1, client_pref: 1, reps_reload: 1 };
+    contact_log: 1, client_assign: 1, client_triage: 1, sub_save: 1, sub_update: 1, collect_save: 1, recv_check_save: 1, recv_class_save: 1, ship_check_save: 1, special_save: 1, suggest_act: 1, client_address: 1, client_pref: 1, reps_reload: 1 };
   const SAVED_KEY = 'alphaSavedAt';
   const savedAt = () => { try { return Number(localStorage.getItem(SAVED_KEY)) || 0; } catch { return 0; } };
   const savedNow = () => { try { localStorage.setItem(SAVED_KEY, String(Date.now())); } catch { /* 저장이 막힌 브라우저 */ } };
@@ -1530,7 +1536,7 @@ function dateTaskText_(text, base) {
   function go(tab, arg) { S.arg = arg || ''; setTab(tab); window.scrollTo(0, 0); }
   // 저장하는 기능(ROUTES에서 POST이면서 readOnly가 아닌 것). 시험(test/viewas253.test.js)이 ROUTES와 같은지 본다: 새 저장 기능을 빠뜨리면 CI 실패
   const WRITE_OPS = ['journal_create', 'order_create', 'schedule_create', 'swap_create', 'lead_create', 'order_update', 'swap_update', 'journal_ack', 'pin_change', 'director_note', 'client_kind', 'notice_ack',
-    'contact_log', 'client_assign', 'client_triage', 'sub_save', 'sub_update', 'collect_save', 'recv_check_save', 'ship_check_save', 'special_save', 'suggest_act', 'client_address', 'client_pref', 'reps_reload', 'match_add'];
+    'contact_log', 'client_assign', 'client_triage', 'sub_save', 'sub_update', 'collect_save', 'recv_check_save', 'recv_class_save', 'ship_check_save', 'special_save', 'suggest_act', 'client_address', 'client_pref', 'reps_reload', 'match_add'];
   // 준비 중인 기능(이슈 #258): 로그인(me)이 준 pending { 기능: 안내 문구 }. 이 기능을 부르는 자리는 숨기지 않고 회색으로 두고 한 줄 안내만(눌러도 저장되지 않음).
   // 되는 것처럼 말하는 안내 글(예: '사무실에 접수합니다')에는 data-offhide를 붙이면 준비 중일 때 감춘다.
   // 저장 기능을 부르는 새 자리를 만들 때는 그 버튼·입력칸을 상자 하나로 묶고 offBox(상자, 기능)를 부른다(#252 '주문 요청' 화면도 이 도우미로)
@@ -1551,7 +1557,7 @@ function dateTaskText_(text, base) {
     if (!box.querySelector('.offl')) box.insertAdjacentHTML('beforeend', '<span class="offl" role="note">' + esc(offOp(op)) + '</span>');
     return true;
   }
-  const RECV_SAVES = { collect_save: 1, recv_check_save: 1 }; // 미수 탭 숫자·줄(회수 계획 약속·악성)을 바꾸는 저장(이슈 #446)
+  const RECV_SAVES = { collect_save: 1, recv_check_save: 1, recv_class_save: 1 }; // 미수 탭 숫자·줄(회수 계획 약속·악성)을 바꾸는 저장(이슈 #446)
   // 늦게 온 조회 버리기(이슈 #253): 부른 뒤 다른 화면으로 옮겼거나(탭·보는 사람·인자가 바뀌면 화면을 새로 그리므로 paintSeq가 바뀐다)
   // 같은 화면을 다시 그렸으면, 늦게 온 조회 결과로는 아무것도 그리지 않는다(끝나지 않는 약속을 돌려줘 뒤 코드가 멈춘다).
   // 모든 화면이 safe를 거치므로 화면마다 따로 막지 않아도 된다. 저장 결과는 화면을 옮겨도 그대로 돌려준다(저장 완료 알림)
@@ -7128,7 +7134,7 @@ function dateTaskText_(text, base) {
     const k = d.rows.keys;
     const at = {};
     k.forEach((x, i) => { at[x] = i; });
-    d.__rows = d.rows.list.map((a) => ({ client: a[at.client], rep: a[at.r] >= 0 ? d.rows.reps[a[at.r]] : undefined, amount: a[at.amount], g: a[at.g], d: a[at.d], p: a[at.p], rd: a[at.rd], m: a[at.m], l: a[at.l] || [], n: recvNorm(a[at.client]) }));
+    d.__rows = d.rows.list.map((a) => ({ client: a[at.client], rep: a[at.r] >= 0 ? d.rows.reps[a[at.r]] : undefined, amount: a[at.amount], g: a[at.g], d: a[at.d], p: a[at.p], rd: a[at.rd], m: a[at.m], l: a[at.l] || [], mk: at.mk === undefined ? '' : a[at.mk] || '', n: recvNorm(a[at.client]) }));
     d.__rows.forEach((x) => { x.c = recvCho(x.n); });
     return d.__rows;
   }
@@ -7183,11 +7189,13 @@ function dateTaskText_(text, base) {
     const grp = (title, g) => sec(title, g, g.count + '곳 · ' + g.totalText, g.items.map(row).join(''));
     // 전체 줄로 그리는 묶음: 60곳씩, 아래 '더 보기'
     const toRow = (x) => ({ client: x.client, rep: x.rep, amountText: wonShortJs(x.amount), lines: x.l.map((t, i) => ({ text: t, red: i === 0 && !!x.rd })) });
+    // 분류 바꾸기(이슈 #456 B): 줄 오른쪽 작은 '⋯' 하나(「설정」 끔·물류면 없음)
+    const rowL = (x, i) => { const v = toRow(x); return d.classOn ? row(v).replace('</b></span>', '</b><button class="rqk" data-rk="' + i + '" aria-label="' + esc(x.client + ' 분류 바꾸기') + '">⋯</button></span>') : row(v); };
     const lsec = (key, title, l) => {
       const n = show[key] || RECV_PAGE;
       const tot = l.reduce((s, x) => s + x.amount, 0);
       return '<div class="rqh"><b>' + esc(title) + '</b><span class="mu">' + esc(l.length + '곳 · ' + wonShortJs(tot)) + '</span></div>' +
-        '<div class="cd rqc">' + (l.length ? l.slice(0, n).map((x) => row(toRow(x))).join('') +
+        '<div class="cd rqc">' + (l.length ? l.slice(0, n).map((x) => rowL(x, rows.indexOf(x))).join('') +
           (l.length > n ? '<button class="lk sm rqi rqmore" data-rmore="' + esc(key) + '">' + esc('더 보기 (' + (l.length - n) + '곳 남음)') + '</button>' : '') : '<span class="mu sm rqi">없습니다</span>') + '</div>';
     };
     const none = '<div class="cd rqc"><span class="mu rqi">찾는 거래처가 없습니다</span><button class="bt bo" data-rclear="1">모두 지우기</button></div>';
@@ -7221,7 +7229,7 @@ function dateTaskText_(text, base) {
       } else {
         if (d.bad.set) h += lsec('set', '회수 불가로 정한 곳', l.filter((x) => x.g === 3));
         h += lsec('check', '확인이 필요한 곳', l.filter((x) => x.g === 2));
-        if (!d.bad.set) h += '<p class="mu sm">회수 불가로 정하는 것은 본부장·관리자입니다. 담당 거래처 중 확인이 필요한 곳만 보입니다.</p>';
+        if (!d.bad.set && !d.classOn) h += '<p class="mu sm">회수 불가로 정하는 것은 본부장·관리자입니다. 담당 거래처 중 확인이 필요한 곳만 보입니다.</p>';
       }
     } else if (seg === '일반') {
       top = [d.general.totalText, d.general.count + '곳' + asOf];
@@ -7238,7 +7246,71 @@ function dateTaskText_(text, base) {
     wireGo(box);
     $$('[data-rmore]', box).forEach((b) => { b.onclick = () => { show[b.dataset.rmore] = (show[b.dataset.rmore] || RECV_PAGE) + RECV_PAGE; recvBody(d); }; });
     $$('[data-rclear]', box).forEach((b) => { b.onclick = () => recvClear(d); });
+    $$('[data-rk]', box).forEach((b) => { b.onclick = () => recvClassSheet(d, rows[Number(b.dataset.rk)]); });
   }
+  /* 분류 바꾸기 창(이슈 #456 B): 장기 / 단기 / 회수 불가 / 자동 분류로 되돌리기 + 사유 한 칸(회수 불가는 꼭). 저장하면 줄이 바로 옮겨 가고
+     '회수 불가로 옮겼습니다 · 되돌리기'(5초). 보는 중에는 저장하지 않는다(지금 문구 그대로). 저장 뒤 새 답을 받아 다시 그린다 */
+  const RECV_KIND_G = { 장기: 0, 단기: 1, '회수 불가': 3 };
+  function recvClassSheet(d, x) {
+    if (!x) return;
+    if (viewing()) { toast('보는 중에는 바꿀 수 없습니다. 담당자 휴대폰에서 바꿔 주세요.'); return; }
+    if ($('.rsheet.rqks')) return;
+    const ov = document.createElement('div');
+    ov.className = 'rsheet rqks';
+    let pick = '';
+    const opts = [['장기', '장기'], ['단기', '단기'], ['회수 불가', '회수 불가']].concat(x.mk ? [['자동', '자동 분류로 되돌리기']] : []);
+    ov.innerHTML = '<div class="dim" data-close="1"></div><div class="sh" role="dialog" aria-modal="true" aria-labelledby="rqKT"><h2 id="rqKT">' + esc(x.client) + '</h2>' +
+      '<p class="mu sm">' + esc('분류 바꾸기 · 지금 ' + (['장기', '단기', '확인이 필요한 곳', '회수 불가'][x.g] || '') + (x.mk ? '(직접 정함)' : '')) + '</p>' +
+      '<div class="rqch" role="radiogroup" aria-label="분류">' + opts.map((o) => '<button role="radio" aria-checked="false" data-kk="' + esc(o[0]) + '">' + esc(o[1]) + '</button>').join('') + '</div>' +
+      '<input id="rqKR" maxlength="100" autocomplete="off" placeholder="사유(회수 불가는 꼭 적어 주세요)" aria-label="사유">' +
+      '<p class="mu sm" id="rqKE" role="alert" hidden></p>' +
+      '<div class="rqfa"><button class="bt bo" data-close="1">닫기</button><button class="bt" id="rqKS" disabled>저장</button></div></div>';
+    const close = () => { ov.parentNode && ov.parentNode.removeChild(ov); document.removeEventListener('keydown', esc_); };
+    const esc_ = (e) => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', esc_);
+    ($('#pane-screen') || document.body).appendChild(ov);
+    $$('[data-close]', ov).forEach((b) => { b.onclick = close; });
+    $$('[data-kk]', ov).forEach((b) => { b.onclick = () => { pick = b.dataset.kk; $$('[data-kk]', ov).forEach((y) => y.setAttribute('aria-checked', String(y === b))); $('#rqKS', ov).disabled = false; }; });
+    $('#rqKS', ov).onclick = async () => {
+      const reason = $('#rqKR', ov).value.trim();
+      const err = $('#rqKE', ov);
+      if (pick === '회수 불가' && !reason) { err.textContent = '회수 불가로 정할 때는 사유를 적어 주세요.'; err.hidden = false; $('#rqKR', ov).focus(); return; }
+      $('#rqKS', ov).disabled = true;
+      const ok = await recvClassApply(d, x, pick, reason, false, close);
+      if (!ok) $('#rqKS', ov).disabled = false;
+    };
+    $('[data-kk]', ov).focus();
+  }
+  /** 저장 → 줄을 바로 옮기고(받은 답 안에서) 되돌리기 5초 → 새 답으로 다시 그림 */
+  async function recvClassApply(d, x, kind, reason, isUndo, done) {
+    const r = await safe('recv_class_save', { client: x.client, kind: kind, reason: reason, owner: x.rep || '' });
+    if (r.__error) { toast(r.__error.message || '저장하지 못했습니다.'); return false; }
+    if (done) done();
+    const before = { g: x.g, mk: x.mk, l: x.l.slice(), rd: x.rd };
+    const hand = /^직접 정함/;
+    if (kind !== '자동') { x.g = RECV_KIND_G[kind]; x.mk = kind; x.l = x.l.filter((t) => !hand.test(t)).slice(0, 2).concat(r.line ? [r.line] : []); x.rd = 0; } else { x.mk = ''; x.l = x.l.filter((t) => !hand.test(t)); }
+    if ($('#rqBody')) recvBody(d);
+    if (!isUndo) recvUndoBar(r.note, async () => {
+      const u = r.undo || { kind: '자동', reason: '' };
+      Object.assign(x, before);
+      if ($('#rqBody')) recvBody(d);
+      await recvClassApply(d, x, u.kind, u.reason, true);
+    });
+    // 새 답(분류·합계·홈과 같은 기준)으로 다시: 화면을 옮겼으면 safe가 버린다
+    const d2 = await safe('recv_tab', { _fresh: 1 });
+    if (!d2.__error && $('#rqBody') && !$('.rsheet.rqks') && !$('.rsheet.rqfs')) { S.recvLast = d2; paintRecv(d2); }
+    return true;
+  }
+  function recvUndoBar(text, onUndo) {
+    let bar = $('#rqUndo');
+    if (!bar) { bar = document.createElement('div'); bar.id = 'rqUndo'; bar.setAttribute('role', 'status'); document.body.appendChild(bar); }
+    bar.innerHTML = '<span>' + esc(text) + '</span><button class="lnk" id="rqUndoB">되돌리기</button>';
+    bar.hidden = false;
+    clearTimeout(S.recvUndoT);
+    S.recvUndoT = setTimeout(() => { bar.hidden = true; }, 5000);
+    $('#rqUndoB').onclick = () => { bar.hidden = true; clearTimeout(S.recvUndoT); onUndo(); };
+  }
+
   function recvClear(d) {
     S.recvQ = '';
     S.recvF = Object.assign({}, RECV_F0);
