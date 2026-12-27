@@ -808,7 +808,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '479ffd3'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = 'adc4fac'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -898,13 +898,15 @@ const GPT_URL = "";
   const CALC_OPS = { ship_check: 1, data_status: 1, team: 1, portfolio: 1, product_list: 1, recv_check: 1, collect_list: 1, client: 1, products: 1, sales: 1, briefing: 1, client_names: 1, client_index: 1, visit_list: 1 }; // 빠른 서버가 직접 계산할 수 있는 화면(이슈 #280·#286, api-worker CALC와 같게. briefing: 홈 '새로 계산'도 빠른 서버가 먼저. 거래처 검색 목록도 낡으면 빠른 서버가 새로 계산, 이슈 #298)
   const CALC_STALE_OK = { visit_list: 1 }; // 빠른 서버가 낡은 사본으로 먼저 주는 화면(api-worker CALC_STALE_OK와 같게): 새로 계산(_fresh)은 빠른 서버가 'DB 낡음'으로 넘기므로 바로 앱스 스크립트(PR 367 리뷰)
   CALC_OPS.daily_report = 1; // 일일 보고(이슈 #280 HQ 12-25 2번): 보는 중·날짜가 붙어도 빠른 서버가 먼저 계산(못 하면 미리 계산한 사본, 그다음 앱스 스크립트)
+  FAST_OPS.recv_tab = 1; CALC_OPS.recv_tab = 1; // 미수 탭(이슈 #446 1단계): 빠른 서버가 미리 계산한 사본으로 바로(낡았으면 사본 먼저, 뒤에서 새로). 「설정」 '미수 탭 미리 계산 끔'이면 로그인 답 recvTabPreOff로 앱스 스크립트에 바로
   FAST_OPS.sales_kit = 1; CALC_OPS.sales_kit = 1; // 맞춤 영업 자료('제안' 화면, #298 HQ 12-26 01:30 2번): 앱스 스크립트 3.8~7.0초 → 빠른 서버가 먼저 계산(못 하면 앱스 스크립트)
   function callServer(op, params, why, lf, fo) {
     if (fo) return fastOnly(op, params);
     if (!FAST_OPS[op]) return slowCall(op, params); // team: 사본(board=Y·다녀온 곳 달력·하루 상세)이나 빠른 서버 계산(사원 고르기 target 등, 이슈 #280). 동선 점검(check=Y)도 빠른 서버가 먼저(TMAP 키가 없으면 넘긴다, #280 결정 12-25 18:15)
     // 거래처 화면(이슈 #280)은 이름만 준 것만 빠른 서버(DB 계산)로. 지난 일 더 보기·품목 등 조건이 붙으면 앱스 스크립트
     // 실적 카드·미수 확인·일일 보고(이슈 #280): 늘 부르는 조건 그대로일 때만 빠른 서버 사본으로(다른 사원 화면을 보는 중이면 빠른 서버가 앱스 스크립트로 넘긴다)
-    const FIXED = { sales: { period: 'this_month', daily: 'Y' }, recv_check: {}, daily_report: {} }[op];
+    if (op === 'recv_tab' && S.rep && S.rep.recvTabPreOff) return slowCall(op, params);
+    const FIXED = { sales: { period: 'this_month', daily: 'Y' }, recv_check: {}, daily_report: {}, recv_tab: {} }[op];
     // 빠른 서버가 계산할 수 있는 화면(미수 확인 정렬·담당 고르기, 실적 기간·사원 고르기, 이슈 #286)은 조건이 있어도 먼저 묻는다(계산 못 하는 조건이면 빠른 서버가 넘긴다)
     if (FIXED && !CALC_OPS[op] && (Object.keys(params).some((k) => ['token', '_w', '_bg', '_fresh'].indexOf(k) < 0 && FIXED[k] !== params[k]) || Object.keys(FIXED).some((k) => params[k] !== FIXED[k]))) return slowCall(op, params);
     if (op === 'client' && Object.keys(params).some((k) => ['token', 'viewAs', 'name', '_w', '_bg', '_fresh'].indexOf(k) < 0)) return slowCall(op, params);
@@ -1522,6 +1524,7 @@ function dateTaskText_(text, base) {
     if (!box.querySelector('.offl')) box.insertAdjacentHTML('beforeend', '<span class="offl" role="note">' + esc(offOp(op)) + '</span>');
     return true;
   }
+  const RECV_SAVES = { collect_save: 1, recv_check_save: 1 }; // 미수 탭 숫자·줄(회수 계획 약속·악성)을 바꾸는 저장(이슈 #446)
   // 늦게 온 조회 버리기(이슈 #253): 부른 뒤 다른 화면으로 옮겼거나(탭·보는 사람·인자가 바뀌면 화면을 새로 그리므로 paintSeq가 바뀐다)
   // 같은 화면을 다시 그렸으면, 늦게 온 조회 결과로는 아무것도 그리지 않는다(끝나지 않는 약속을 돌려줘 뒤 코드가 멈춘다).
   // 모든 화면이 safe를 거치므로 화면마다 따로 막지 않아도 된다. 저장 결과는 화면을 옮겨도 그대로 돌려준다(저장 완료 알림)
@@ -1530,6 +1533,7 @@ function dateTaskText_(text, base) {
     const my = paintSeq;
     let r;
     try { r = await runOp(op, input || {}); } catch (e) { r = { __error: e.message.replace(/^[A-Z_]+: /, '') }; }
+    if (RECV_SAVES[op] && r && !r.__error) S.recvSavedAt = Date.now(); // 미수 탭에 보이는 것을 저장함(이슈 #446): 미수 탭이 낡은 사본을 그리지 않게
     if (my !== paintSeq && WRITE_OPS.indexOf(op) < 0) return new Promise(() => {});
     return r;
   }
@@ -1568,6 +1572,11 @@ function dateTaskText_(text, base) {
     lsSet('alphaLastKeys', idx);
   }
   const agoText = (at) => { const m = Math.floor((Date.now() - at) / 60000); return m < 1 ? '방금' : m < 60 ? m + '분 전' : m < 1440 ? Math.floor(m / 60) + '시간 전' : Math.floor(m / 1440) + '일 전'; };
+  // 맨 위 한 줄(이슈 #445, 대표 12-27 15:42): '8분 전 자료 · 데이터 기준 12-24'는 계산 시각과 매출 마지막 날을 둘 다 '자료'라 불러 헷갈렸다.
+  // 평소·새로 받는 동안은 매출 기준일만 '매출 12-24(목)까지 반영'(· 새로 고치는 중), 새로 고치기에 실패했을 때만 언제 계산한 값인지(○분 전 계산) 알린다. 기준일 값은 그대로
+  const asOfLine = (asOf) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(asOf || '')); return m ? '매출 ' + m[2] + '-' + m[3] + '(' + '일월화수목금토'[new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()] + ')까지 반영' : ''; };
+  const refreshNote = (asOf) => [asOfLine(asOf), '새로 고치는 중'].filter(Boolean).map(esc).join(' · ') + WAVE;
+  const failNote = (at, asOf, err) => esc([agoText(at) + ' 계산', asOfLine(asOf), '새 자료를 받지 못했습니다(' + err + ')'].filter(Boolean).join(' · '));
   function staleNote(html) {
     let el = $('#stale');
     if (!el) {
@@ -1589,8 +1598,8 @@ function dateTaskText_(text, base) {
     const old = lsGet(lastKey(op, input), null);
     const has = !!(old && old.at && old.data);
     // 기기 사본에 자료 기준일이 있으면 맨 위 한 줄에 함께(이슈 #361: 예전 홈을 먼저 보일 때 몇 일 자료인지 바로 보이게)
-    const asOf = has && old.data.dataAsOf ? ' · 데이터 기준 ' + esc(String(old.data.dataAsOf).slice(5)) : '';
-    if (has && !quiet) { paint(old.data); staleNote(esc(agoText(old.at)) + ' 자료' + asOf + ' · 새로 불러오는 중' + WAVE); }
+    const asOf = has ? old.data.dataAsOf : '';
+    if (has && !quiet) { paint(old.data); staleNote(refreshNote(asOf)); }
     else if (early && !quiet) { const h = early(); if (h) screenShell(h); }
     // _lf(이슈 #280 12-25): 빠른 서버가 계산을 놓치면 오늘 계산해 둔 지난 답을 낡은 자료로 먼저 받는다(아래 __stale 처리로 새로 계산)
     let d = await (fresh ? fresh() : safe(op, Object.assign({}, input, has || quiet ? { _bg: 1 } : {}, { _lf: 1 }))); // 기기 사본이 보이면 뒤에서 받기(막대 없음, 이슈 #170)
@@ -1601,20 +1610,20 @@ function dateTaskText_(text, base) {
       // 기기 사본이 이미 보이면 빠른 서버의 지난 답(__last)으로 바꿔 그리지 않는다(기기 사본이 더 새것일 수 있다, 이슈 #280 12-25)
       if (!quiet && !(has && d.__last)) {
         if (!(has && a0 && scr().contains(a0) && /^(INPUT|TEXTAREA|SELECT)$/.test(a0.tagName) && a0.value)) paint(d);
-        staleNote(esc(agoText(d.__stale)) + ' 자료' + (d.dataAsOf ? ' · 데이터 기준 ' + esc(String(d.dataAsOf).slice(5)) : '') + ' · 새로 불러오는 중' + WAVE);
+        staleNote(refreshNote(d.dataAsOf));
       }
       d = await safe(op, Object.assign({}, input, { _fresh: 1 }));
       if (my !== paintSeq) return;
     }
     if (d.__error && quiet) return; // 조용히 받다가 실패하면 보던 화면 그대로
-    if (d.__error && has) { staleNote(esc(agoText(old.at)) + ' 자료' + asOf + ' · 새 자료를 받지 못했습니다(' + esc(d.__error) + ')'); return; }
+    if (d.__error && has) { staleNote(failNote(old.at, asOf, d.__error)); return; }
     if (!d.__error) lastPut(op, input, d);
     // 새 자료를 그렸으면(같으면 그대로) 받은 자료를 돌려준다(홈 여는 시간 재기, 이슈 #361)
     if (has && JSON.stringify(old.data) === JSON.stringify(d)) { staleDone(); return d; }
     // 고르거나 적는 중이면 화면을 갑자기 바꾸지 않고 눌러서 바꾸게 한다
     const a = document.activeElement;
     if ((has || quiet) && a && scr().contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.value) {
-      const el = staleNote((has ? esc(agoText(old.at)) + ' 자료' + asOf + ' · ' : '') + '<button class="lnk" id="staleGo">새 자료로 바꾸기</button>');
+      const el = staleNote((has && asOfLine(asOf) ? esc(asOfLine(asOf)) + ' · ' : '') + '<button class="lnk" id="staleGo">새 자료로 바꾸기</button>');
       if (el) $('#staleGo').onclick = () => { paint(d); staleDone(); };
       return; // 아직 새 자료를 그리지 않았다: 홈 여는 시간을 재지 않는다(이슈 #361)
     }
@@ -2125,10 +2134,10 @@ function dateTaskText_(text, base) {
     // 빠른 서버가 낡은 사본(__stale)을 먼저 주면(이슈 #280) 맨 위 한 줄에 몇 분 전 자료인지 보이고 뒤에서 새로 받는다
     if (r.__error || !r.__stale) return;
     const my = paintSeq;
-    staleNote(esc(agoText(r.__stale)) + ' 자료 · 새로 불러오는 중' + WAVE);
+    staleNote(refreshNote(r.dataAsOf));
     const r2 = await safe('daily_report', { _fresh: 1 });
     if (my !== paintSeq) return;
-    if (r2.__error) { staleNote(esc(agoText(r.__stale)) + ' 자료 · 새 자료를 받지 못했습니다(' + esc(r2.__error) + ')'); return; }
+    if (r2.__error) { staleNote(failNote(r.__stale, r.dataAsOf, r2.__error)); return; }
     paintReport(r2);
   }
   function paintReport(r) {
@@ -5478,7 +5487,7 @@ function dateTaskText_(text, base) {
     if (mm && my === paintSeq && $('#perf')) repaint(mm);
     const s2 = fresh ? await fresh : null;
     if (!fresh || my !== paintSeq || !$('#perf')) return;
-    if (!s2 || s2.__error || !s2.amountText) { old = agoText(s.__stale) + ' 자료'; repaint(mm); return; }
+    if (!s2 || s2.__error || !s2.amountText) { old = agoText(s.__stale) + ' 계산'; repaint(mm); return; }
     s = s2;
     repaint(mm);
   }
@@ -5566,10 +5575,10 @@ function dateTaskText_(text, base) {
     const my = paintSeq;
     if (!r.__error && r.__stale) {
       paintArea(r);
-      staleNote(esc(agoText(r.__stale)) + ' 자료 · 새로 불러오는 중' + WAVE);
+      staleNote(refreshNote(r.dataAsOf));
       const r2 = await safe('visit_list', Object.assign({ region: region }, extra, { _fresh: 1 }));
       if (my !== paintSeq || S.arg !== region || !$('#aOut')) return; // 그사이 다른 지역·화면으로 옮김
-      if (r2.__error) { staleNote(esc(agoText(r.__stale)) + ' 자료 · 새 자료를 받지 못했습니다(' + esc(r2.__error) + ')'); return; }
+      if (r2.__error) { staleNote(failNote(r.__stale, r.dataAsOf, r2.__error)); return; }
       paintArea(r2);
       staleDone();
       return;
@@ -5655,10 +5664,10 @@ function dateTaskText_(text, base) {
     await areaFill(st);
     // 빠른 서버가 낡은 사본으로 먼저 준 답(__stale)이면 목록(더 보기)만 새로 받아 바꾼다(고른 곳·순서는 그대로)
     if (r.__stale && S.area === st) {
-      staleNote(esc(agoText(r.__stale)) + ' 자료 · 새로 불러오는 중' + WAVE);
+      staleNote(refreshNote(r.dataAsOf));
       const r2 = await safe('visit_list', { region: region, limit: 120, _fresh: 1 });
       if (S.area !== st) return;
-      if (r2.__error || !r2.rec) { staleNote(esc(agoText(r.__stale)) + ' 자료 · 새 자료를 받지 못했습니다(' + esc(r2.__error || '추천 없음') + ')'); return; }
+      if (r2.__error || !r2.rec) { staleNote(failNote(r.__stale, r.dataAsOf, r2.__error || '추천 없음')); return; }
       ['mine', 'mineCount', 'open', 'openCount', 'othersCount'].forEach((k) => { st.r[k] = r2[k]; });
       areaPaint(st);
       staleDone();
@@ -7017,8 +7026,32 @@ function dateTaskText_(text, base) {
   /* 미수 탭(이슈 #421): 일반(장기·단기) / CB / 회수 불가. 세 칸 고르기 → 합계 한 줄 → 묶음마다 이름·금액·회색 줄. 강조(빨강)는 장기 입금 줄과 확인이 필요한 곳 한 줄만.
      CB 금액은 '쓴 금액'(미수 아님), 줄을 누르면 최근 주문 품목. 거래처 이름을 누르면 거래처 화면. 「설정」 '미수 탭 끔'=Y면 하단 탭이 없다 */
   const RECV_SEGS = ['일반', 'CB', '회수 불가'];
+  // 빠른 서버의 미리 계산(이슈 #446 1단계): 낡은 사본(__stale)이면 먼저 그리고 뒤에서 새로 받아 바꾼다. 다만 이 기기에서 그 사본 뒤에
+  // 회수 계획·미수 확인을 저장했으면(S.recvSavedAt) 저장한 것이 빠진 사본을 그리지 않고 새 답을 기다린다(저장 직후 내 변경이 보이게)
   async function renderRecv() {
-    const d = await safe('recv_tab', {});
+    const my = paintSeq;
+    let d = await safe('recv_tab', {});
+    const mine = !d.__error && d.__stale && S.recvSavedAt && S.recvSavedAt >= d.__stale;
+    if (!d.__error && d.__stale && !mine) {
+      paintRecv(d);
+      staleNote(refreshNote()); // 미수 기준일은 맨 위 합계 줄에 있다(매출 기준일 아님)
+    }
+    if (!d.__error && d.__stale) {
+      const d2 = await safe('recv_tab', { _fresh: 1 });
+      if (my !== paintSeq) return;
+      // 새로 받기 실패: 낡은 사본에 계산 시각·실패를 알린다. 방금 저장했으면(mine) 그린 뒤 저장한 것이 아직 안 보일 수 있다고 함께 알린다(리뷰 M2)
+      if (d2.__error) {
+        if (mine) paintRecv(d);
+        staleNote(failNote(d.__stale, '', d2.__error) + (mine ? ' · 방금 저장한 내용은 다시 열면 보입니다' : ''));
+        if (mine) S.recvLast = d;
+        return;
+      }
+      d = d2;
+    }
+    paintRecv(d);
+    S.recvLast = d;
+  }
+  function paintRecv(d) {
     if (d.__error) return screenShell(errCard(d.__error));
     const seg = RECV_SEGS.indexOf(S.recvSeg) >= 0 ? S.recvSeg : '일반';
     const ln = (l) => '<span class="mu sm' + (l.red ? ' rqred' : '') + '">' + esc(l.text) + '</span>';
@@ -7055,7 +7088,7 @@ function dateTaskText_(text, base) {
     const segs = '<div class="rqs" role="tablist">' + RECV_SEGS.map((x) => '<button role="tab" aria-selected="' + (x === seg) + '" data-rseg="' + esc(x) + '">' + esc(x) + '</button>').join('') + '</div>';
     screenShell('<b class="hd">미수</b>' + segs + '<div class="rqt"><b class="num">' + esc(top[0]) + '</b><span class="mu">' + esc(top[1]) + '</span></div>' + h +
       (seg === '일반' ? '<p class="mu sm">' + esc(d.rule) + '</p>' : ''));
-    $$('[data-rseg]').forEach((b) => { b.onclick = () => { S.recvSeg = b.dataset.rseg; renderRecv(); }; });
+    $$('[data-rseg]').forEach((b) => { b.onclick = () => { S.recvSeg = b.dataset.rseg; if (S.recvLast === d) paintRecv(d); else renderRecv(); }; }); // 칸 바꾸기는 받은 답으로 다시 그림(이슈 #446)
   }
 
   const SCREENS_RAW = { today: renderToday, route: renderRoute, visit: renderVisit, record: renderRecord, proposal: renderProposal, portfolio: renderPortfolio, more: renderMore, area: renderArea, status: renderStatus, diagnosis: renderDiagnosis, stock: renderStock, ship: renderShip, special: renderSpecial, kakao: renderKakao, trail: renderTrail, pin: renderPin, board: renderBoardRep, report: renderReport, notice: renderNotice, bell: renderBell, split: renderSplit, collect: renderCollect, shipcheck: renderShipCheck, order: renderOrder, recv: renderRecv };
