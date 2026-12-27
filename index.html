@@ -808,7 +808,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '0543cbe'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = 'f507690'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -952,16 +952,17 @@ const GPT_URL = "";
   }
   // 사본 먼저(hold, 이슈 #446 2단계): 빠른 서버가 '하루 종일 미리 계산한 답'으로 준 낡은 사본(hold = 서버 시각)은 낡은 표시 없이 그리고 새로 계산(_fresh)을 맡기지 않는다.
   // 다만 이 기기에서 그 사본 시각(stale) 뒤에 저장했으면(2분 여유, 기기 시계 차이는 hold로 맞춤) 예전처럼 낡은 사본으로 보고 새로 받는다. 「설정」 '미리 계산 먼저 끔'이면(로그인 답 preHoldOff) 예전처럼
-  function heldOk(r) {
+  function heldOk(r, op) {
     if (!r.hold || !r.stale) return false;
     if ((r.data && r.data.preHoldOff) || (S.rep && S.rep.preHoldOff)) return false;
+    if (op === 'visit_list' && S.rep && S.rep.routeHoldOff) return false; // 동선 후보 미리 계산 끔(이슈 #446 3단계, 로그인 답 routeHoldOff): 예전처럼 낡은 사본 뒤 새로 받기
     const at = savedAt();
     return !(at && at + (Number(r.hold) - Date.now()) >= Number(r.stale) - 120000);
   }
   function markStale(r, op, params) {
     if (r.staleWhy === 'DB 낡음' && op) dbStaleAt[dbStaleKey(op, params)] = Date.now();
     const mark = (o) => { if (o && typeof o === 'object' && !o.__stale) Object.defineProperty(o, '__stale', { value: Number(r.stale) }); };
-    if (r.stale && !heldOk(r)) { mark(r.data); mark(r.data.home); }
+    if (r.stale && !heldOk(r, op)) { mark(r.data); mark(r.data.home); }
     if (r.last && r.data && typeof r.data === 'object' && !r.data.__last) Object.defineProperty(r.data, '__last', { value: true }); // 빠른 서버의 지난 답(이슈 #280 12-25)
     return r;
   }
