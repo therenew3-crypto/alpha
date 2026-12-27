@@ -808,7 +808,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = 'cbeb11e'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '479ffd3'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -6217,6 +6217,28 @@ function dateTaskText_(text, base) {
     else if (r.fuzzy && !local.length) out.insertAdjacentHTML('afterbegin', '<span class="note">' + esc(r.message) + '</span>');
     if ((r.byCategory || r.byMatch) && !local.length) out.insertAdjacentHTML('afterbegin', '<span class="mu" id="sCat">' + esc(r.message) + '</span>'); // 대분류·품목 매칭표로 찾음(이슈 #291)
     if (r.specLine) out.insertAdjacentHTML('afterbegin', '<span class="mu" id="sSpec">사양 ' + esc(r.specLine) + '</span>'); // 제품사양(출처 표기, 이슈 #45)
+    if (r.materials && r.materials.length) paintMats(out, q, r.materials, r.materialsMore); // 검수된 제품 자료(이슈 #392)
+  }
+  /* 검수된 제품 자료 한 줄(이슈 #392): 서버가 RA 검수 끝 + 알파 표시 '예'만 준다. 카탈로그 → 사용설명서 순 처음 3개, 나머지는 'n개 더'를 눌러서 */
+  function paintMats(out, q, mats, more) {
+    const seen = {};
+    const link = (m) => {
+      const t = m.type || '자료';
+      seen[t] = (seen[t] || 0) + 1;
+      return '<a class="lnk" target="_blank" rel="noopener" title="' + esc(m.title) + '" href="' + esc(m.url) + '">' + esc(t + (seen[t] > 1 ? ' ' + seen[t] : '')) + '</a>';
+    };
+    const html = '<span class="mu" id="sMat">자료 ' + mats.map(link).join(' · ') + (more ? ' · <button class="lnk" id="sMatMore">' + more + '개 더</button>' : '') + '</span>';
+    const spec = out.querySelector('#sSpec');
+    if (spec) spec.insertAdjacentHTML('afterend', html); else out.insertAdjacentHTML('afterbegin', html);
+    const b = out.querySelector('#sMatMore');
+    if (b) b.onclick = async () => {
+      b.disabled = true;
+      const r = await safe('materials', { q: q, more: 'Y' });
+      const list = r.__error ? [] : (r.items || []).filter((x) => x.source === '검수 자료' && x.url);
+      if (!list.length) { b.disabled = false; toast(r.__error || '자료를 더 받지 못했습니다.'); return; }
+      const box = out.querySelector('#sMat');
+      if (box) box.outerHTML = '<div class="mu" id="sMat">자료<br>' + list.map((m) => '<a class="lnk" target="_blank" rel="noopener" href="' + esc(m.url) + '">' + esc((m.type ? m.type + ' · ' : '') + m.title) + '</a>').join('<br>') + '</div>';
+    };
   }
 
   /* ---------- 11-1. 특판 상세: 포스터·조건·파트너 공급가·재고 → 카톡 안내문 복사, 주문 요청, 권할 거래처 ---------- */
