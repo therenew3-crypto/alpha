@@ -750,6 +750,14 @@ button.fli{cursor:pointer}
 .fli .bt{flex:none;min-width:72px;min-height:44px;margin:0}
 .rffoot{padding:10px 16px calc(12px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
 .rffoot .bt{width:100%;min-height:54px;margin:0;font-size:17px}
+/* 이슈 #396 6번: 동선 줄 메뉴(routeSheet) 안 약속 시간 바꾸기 칸 */
+.schb{display:flex;flex-direction:column;gap:8px;padding:4px 0 12px}.schb[hidden]{display:none}.schb input{min-height:44px}
+/* 이슈 #396 7번: 홈 맨 위 새로 맡은 거래처 한 줄(보내지 못한 기록 줄과 같은 모양) */
+#hNewOwn{justify-content:flex-start;gap:10px;font-size:13.5px;margin-bottom:-4px}#hNewOwn .lnk{font-size:13.5px}#hNewOwnL[hidden]{display:none}
+/* 이슈 #396 12번: 자주 사는 품목 접힌 카드의 꺾쇠 */
+#topCard>summary{display:flex;justify-content:space-between;align-items:center;min-height:44px}
+/* 이슈 #396 13번: 다녀온 곳 방문 줄을 누르면 그 자리에서 일지 글 전체 */
+.trfull{padding:0 0 4px 52px;display:flex;flex-direction:column;align-items:flex-start;gap:4px;font-size:14px;line-height:1.5}.trfull[hidden]{display:none}
 
 </style>
 </head>
@@ -800,7 +808,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '148cdc1'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = 'cbeb11e'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -1379,6 +1387,49 @@ function dateInText_(text, base, opts) {
   return '';
 }
 
+/**
+ * 말하듯 친 제품 검색어 → 찾을 말(이슈 #396 11번): '리뉴오스 0.5 몇개 있어' → '리뉴오스 0.5', '리뉴오스재고 얼마야?' → '리뉴오스'.
+ * 묻는 말(몇 개·있어·재고·얼마·가격·좀·알려 줘 등) 낱말과 물음표·느낌표만 뺀다. 낱말 끝에 붙은 묻는 말은 앞이 두 글자 이상 남을 때만 뗀다.
+ * 다 빼고 남는 것이 없으면 원래 말 그대로(예: '재고'만 쳤으면 '재고'). 서버 제품 검색과 휴대폰 목록 찾기가 같은 함수를 쓴다.
+ */
+const SPEECH_FILLER_ = /^(몇|몇개|개|개나|있어|있어요|있나|있나요|있니|있냐|있는지|있음|있을까|있을까요|재고|재고는|재고가|재고량|얼마|얼마야|얼마예요|얼마에요|얼마지|얼마나|얼만지|가격|가격은|가격이|단가|단가는|좀|알려|알려줘|알려주세요|줘|주세요|찾아|찾아줘|보여줘|확인|확인해줘|해줘|남았어|남았나|남은|수량|수량은|요)$/;
+const SPEECH_TAIL_ = /(재고량|재고는|재고가|재고|가격은|가격|단가|몇개|몇|있어요|있어|있나요|있나|얼마예요|얼마에요|얼마야|얼마)$/;
+function speechQuery_(q) {
+  const s = String(q === null || q === undefined ? '' : q).replace(/[?？!！~]+/g, ' ').trim();
+  if (!s) return '';
+  const keep = s.split(/\s+/).filter((w) => !SPEECH_FILLER_.test(w)).map((w) => {
+    let x = w;
+    for (let i = 0; i < 3; i++) {
+      const m = SPEECH_TAIL_.exec(x);
+      if (!m || x.length - m[0].length < 2) break;
+      x = x.slice(0, x.length - m[0].length);
+    }
+    return x;
+  }).filter(Boolean);
+  return keep.length ? keep.join(' ') : s;
+}
+
+/**
+ * 글에서 날짜를 읽은 문장 → '다음 할 일' 칸에 미리 채울 말(이슈 #396 14번).
+ * '다음주 화요일에 견적서 갖다 드리기로 함' → '견적서 갖다 드리기로 함'. 날짜 말(요일·월일·내일·모레와 뒤 '에·까지·쯤')만 빼고 60자까지.
+ * 문장은 줄바꿈·마침표·물음표·느낌표·쉼표로 나누고, dateInText_(strict)가 같은 날을 읽는 첫 문장을 쓴다. 못 찾거나 두 글자 미만이면 ''.
+ */
+function dateTaskText_(text, base) {
+  const t = String(text === null || text === undefined ? '' : text);
+  const want = dateInText_(t, base, { strict: true });
+  if (!want) return '';
+  const seg = t.split(/[\n.!?。]+|,\s*/).map((x) => x.trim()).filter(Boolean).find((x) => dateInText_(x, base, { strict: true }) === want);
+  if (!seg) return '';
+  const out = seg
+    .replace(/(다음\s*주|이번\s*주)?\s*[일월화수목금토]요일\s*(에|까지|쯤|중)?/g, ' ')
+    .replace(/\d{1,2}\s*월\s*\d{1,2}\s*일\s*(에|까지|쯤|중)?/g, ' ')
+    .replace(/(^|[^\d.])\d{1,2}\s*\/\s*\d{1,2}(?![\d/])\s*(에|까지|쯤|중)?/g, '$1 ')
+    .replace(/(내일|모레)\s*(에|까지|쯤|중)?/g, ' ')
+    .replace(/\s+/g, ' ').trim();
+  if (out.length < 2) return '';
+  return out.length > 60 ? out.slice(0, 60) + '…' : out;
+}
+
 /* eslint no-unused-vars: ["error", { "varsIgnorePattern": "^(SUB|SCREENS|dropCopies|navTabFor)$" }] -- 화면 앞뒤 코드(검증판 app.js, 웹앱 host.js)와 같은 블록에 합쳐져 거기서 쓴다 */
   /* 바깥(host)에서 받는 것: $ $$ esc S toast setTab runOp isMgr askAlpha(text) aiOn() moreAdmin() keepToken(token) fmtDate_ now_ parseDate_ */
   /* ==========================================================================
@@ -1386,8 +1437,8 @@ function dateInText_(text, base, opts) {
      모든 숫자·목록은 서버 기능(apps-script/src) 결과를 그대로 그린다. AI가 필요한 곳(말로 정리)만 Claude를 부른다.
      실제 파일럿에서는 같은 화면을 앱스 스크립트 웹앱이 띄우고, AI 부분은 ChatGPT로 넘긴다.
      ========================================================================== */
-  const TAG_CLASS = { OLD: 'rd', DORMANT: 'gy', NEW: 'bl', GROWTH: 'gn', CORE: '' };
-  const TAG_LABEL = { OLD: '매출 감소', DORMANT: '끊긴 거래처', NEW: '새 거래처', GROWTH: '더 팔 제품 있음', CORE: '꾸준히 주문' };
+  const TAG_CLASS = { OLD: 'rd', DORMANT: 'gy', NEW: 'bl', GROWTH: 'gn', CORE: '', GAP: 'rd' };
+  const TAG_LABEL = { OLD: '매출 감소', DORMANT: '끊긴 거래처', NEW: '새 거래처', GROWTH: '더 팔 제품 있음', CORE: '꾸준히 주문', GAP: '주문 끊김' }; // GAP: 이슈 #396 9번(거래처 화면)
   const tagHtml = (t) => (t ? '<span class="tg ' + (TAG_CLASS[t] || '') + '">' + esc(TAG_LABEL[t] || t) + '</span>' : '');
   const scr = () => $('#pane-screen');
   // 하단 탭 밝히기: 여러 탭에서 여는 화면(FOLLOW: 브리핑·방문 기록·다녀온 곳·지역 리스트·제안)은 그 화면을 연 탭을 그대로 밝힌다
@@ -1426,6 +1477,8 @@ function dateInText_(text, base, opts) {
   // 물류 계정(이슈 #239): 발송 확인과 재고만. 관리자가 물류 계정을 보는 중이어도 그 사람 화면 그대로(이슈 #253)
   const isLogi = () => !!S.rep && (S.rep.role === '물류' || (viewing() && viewedRole() === '물류'));
   const viewing = () => !!(isMgr() && S.viewAs); // 보는 중(읽기 전용). 보는 중 표시는 맨 위 한 줄 하나뿐(바깥 코드, 이슈 #242)
+  // 이슈 #396 6~15번 화면 보완: 로그인 답(me)의 fixOff(「설정」 '화면 보완 끔' 번호)에 있으면 예전 화면 그대로
+  const fixOn = (n) => !((S.rep && S.rep.fixOff) || []).some((x) => Number(x) === n);
 
   function screenShell(html) {
     S.painted = paintSeq;
@@ -1679,6 +1732,29 @@ function dateInText_(text, base, opts) {
     const n = unsentList().filter((x) => !recSending[x.body.reqId]).length; // 보내는 중인 기록은 세지 않는다(PR 401 리뷰 L3)
     return n ? '<div class="row sm" id="hUnsent"><span class="mu">보내지 못한 기록 ' + n + '건</span><button class="lnk" id="hResend">다시 보내기</button></div>' : '';
   }
+  /* 새로 맡은 거래처(이슈 #396 7번): 본부장·관리자가 최근 7일 안에 배정한 곳이 있으면 홈 맨 위 작은 한 줄. '보기'를 누르면 그 자리에 이름 목록(누르면 거래처 화면).
+     한 번 연 배정은 이 휴대폰에서 다시 띄우지 않는다(보는 중에는 기억하지 않음). 배지·카드 없이 글자 한 줄 */
+  const ownSeenKey = () => 'alphaOwnSeen:' + ((S.rep && (S.rep.id || S.rep.name)) || '');
+  const ownKey = (c) => c.client + '|' + c.at;
+  function homeNewOwned(b) {
+    const no = b && b.newOwned;
+    if (!no || !fixOn(7)) return '';
+    const seen = viewing() ? [] : lsGet(ownSeenKey(), []);
+    const fresh = (no.clients || []).filter((c) => seen.indexOf(ownKey(c)) < 0);
+    if (!fresh.length) return '';
+    return '<div class="row sm" id="hNewOwn"><span class="mu">새로 맡은 거래처 ' + fresh.length + '곳</span><button class="lnk" id="hNewOwnB" aria-expanded="false" aria-controls="hNewOwnL">보기</button></div>' +
+      '<div class="list" id="hNewOwnL" hidden>' + fresh.map((c) => '<button class="row lk" data-go="visit" data-arg="' + esc(c.client) + '"><span>' + esc(c.client) + '<br><span class="mu sm">' + esc([c.at.slice(5, 10) + ' 배정', c.by ? c.by + ' 님' : '', c.former ? '전 담당 ' + c.former : ''].filter(Boolean).join(' · ')) + '</span></span><span class="mu" aria-hidden="true">›</span></button>').join('') + '</div>';
+  }
+  function wireNewOwned(b) {
+    const btn = $('#hNewOwnB');
+    if (!btn) return;
+    btn.onclick = () => {
+      const l = $('#hNewOwnL');
+      l.hidden = !l.hidden;
+      btn.setAttribute('aria-expanded', String(!l.hidden));
+      if (!l.hidden && !viewing()) lsSet(ownSeenKey(), (b.newOwned.clients || []).map(ownKey).concat(lsGet(ownSeenKey(), [])).filter((x, i, a) => a.indexOf(x) === i).slice(0, 50));
+    };
+  }
   function paintToday(b) {
     if (b.__error) { screenShell(homeUnsent() + errCard(b.__error)); return wireUnsent(); } // 연결이 끊겨 홈을 못 받아도 남은 기록 한 줄은 보인다
 
@@ -1694,7 +1770,7 @@ function dateInText_(text, base, opts) {
     // 앱 알림(이슈 #357): 서버가 bell을 주면(「설정」 '앱 알림 끔'이 아니면) 날짜 줄 오른쪽에 작은 종과 읽지 않은 수. 공지 줄·새 문의·주문 처리 소식 카드는 홈에서 뺀다
     const bell = b.bell && b.bell.items ? b.bell : null;
     S.bell = bell;
-    let h = homeUnsent() + '<div class="hello">' + (bell ? '<div class="row"><span class="mu">' + esc(b.date) + '</span>' + bellBtn(bell) + '</div>' : '<span class="mu">' + esc(b.date) + '</span>') + '<b class="hd">' + esc((isMgr() && S.viewAs) || S.rep.name) + ' 님,<br>오늘 할 일을 정리했습니다</b>' +
+    let h = homeUnsent() + homeNewOwned(b) + '<div class="hello">' + (bell ? '<div class="row"><span class="mu">' + esc(b.date) + '</span>' + bellBtn(bell) + '</div>' : '<span class="mu">' + esc(b.date) + '</span>') + '<b class="hd">' + esc((isMgr() && S.viewAs) || S.rep.name) + ' 님,<br>오늘 할 일을 정리했습니다</b>' +
       (fcItems.length ? '<div class="fcn">' + fcItems.map((x, i) => '<button class="lnk" data-fc="' + i + '">' + esc(x.title) + ' ›</button>').join('') + '</div>' : '') + '<div id="fcList" hidden></div></div>';
     spBadge(b.specialCount || 0);
     if (S.rep && S.rep.defaultPin && !S.viewAs && !lsGet(PIN_ASK(), '')) {
@@ -1776,6 +1852,7 @@ function dateInText_(text, base, opts) {
     });
     if (r90) recv90Wire(r90);
     wireUnsent();
+    wireNewOwned(b);
     if ($('#pinLater')) $('#pinLater').onclick = () => { lsSet(PIN_ASK(), fmtDate_(now_())); $('#pinAsk').style.display = 'none'; };
     if ($('#rBasis')) $('#rBasis').onclick = () => { const o = $('#rHelp').hidden; $('#rHelp').hidden = !o; $('#rBasis').setAttribute('aria-expanded', String(o)); };
     if ($('#pinNow')) $('#pinNow').addEventListener('click', () => lsSet(PIN_ASK(), fmtDate_(now_())));
@@ -2523,6 +2600,8 @@ function dateInText_(text, base, opts) {
       const r = await runOp('schedule_create', { date: 'today', time: time, client: client });
       if (r.needChoice) { $('#qOut').textContent = '어느 거래처인지 골라 다시 넣어 주세요: ' + r.candidates.join(', '); return; }
       $('#qOut').textContent = (r.message || '오늘 일정에 넣었습니다.') + (r.note ? ' ' + r.note : '');
+      // 방금 넣은 약속도 동선 줄 메뉴에서 바로 바꾸거나 취소할 수 있게(이슈 #396 6번)
+      if (r.item && r.item.id && S.routeB) { (S.routeB.schedule = S.routeB.schedule || []).push({ id: r.item.id, time: r.item.time, client: r.item.clientName, title: r.item.title, status: r.item.status }); if (S.routePaint) S.routePaint(); }
     } catch (e) { $('#qOut').textContent = '일정을 넣지 못했습니다(동선에는 넣었습니다). ' + e.message.replace(/^[A-Z_]+: /, ''); }
   }
   /** 홈에서 뒤로 동선 미리 계산(이슈 #406 좌표 미리 받기 → #419): 동선 탭이 열 때 보낼 조건 그대로(같은 목록·출발·시간) 빠른 서버에만 묻고(_fo),
@@ -2722,6 +2801,8 @@ function dateInText_(text, base, opts) {
         if (r.back && r.returnAt) parts.push((start || '출발지') + ' 복귀 ' + r.returnAt);
         if (r.engine === '추정') parts.push('추정 시각'); // TMAP 하루 한도를 넘으면 직선거리로 추정
       }
+      // 첫 약속까지 오래 기다리는 동선(이슈 #396 8번): 서버가 낸 늦은 출발 시각(약속 시각 − 앞 구간 이동, 10분 단위)
+      if (r.lateStart && fixOn(8)) parts.push(r.lateStart + '에 출발해도 됩니다');
     }
     sum.textContent = parts.join(' · ');
   }
@@ -3104,6 +3185,71 @@ function dateInText_(text, base, opts) {
     });
   }
   const km1 = (v) => (v === null || v === undefined ? '' : (Math.round(v * 10) / 10) + 'km');
+  /* 약속 시간 바꾸기·취소(이슈 #396 6번): 오늘 일정(브리핑 schedule)에 있는 거래처 줄의 메뉴(routeSheet) 안 '약속 시간 바꾸기'·'약속 취소'. 같은 거래처 약속이 여럿이면 지금 고정된 시각의 것.
+     약속이 아닌 줄·보는 중·「설정」 '화면 보완 끔'=6이면 없다. 저장은 schedule_create(id) — 새 일정을 만들지 않는다 */
+  const nk = (v) => String(v || '').replace(/\s+/g, '');
+  function schedFor(name, at) {
+    const list = ((S.routeB && S.routeB.schedule) || []).filter((s) => s.id && s.status !== '취소' && nk(s.client) === nk(name));
+    return list.find((s) => at && s.time === at) || list.find((s) => s.time) || list[0] || null;
+  }
+  /** 줄 메뉴의 약속 항목(.shi 두 개 + 시각 칸). 약속인 줄에만 */
+  function schedActs(x) {
+    if (viewing() || !fixOn(6) || x.unknown) return '';
+    const s = schedFor(x.client, x.fixed || x.passed);
+    if (!s) return '';
+    return '<button class="shi" data-sct="' + esc(s.id) + '" aria-expanded="false">약속 시간 바꾸기</button>' +
+      '<div class="schb" data-id="' + esc(s.id) + '" hidden><input type="time" aria-label="' + esc(x.client) + ' 새 약속 시각" value="' + esc(s.time || '') + '"><button class="bt" data-schs="1">이 시각으로 바꾸기</button></div>' +
+      '<button class="shi rd" data-scx="' + esc(s.id) + '">약속 취소</button>';
+  }
+  /** 브리핑 사본의 일정 한 건을 고친다(다시 받기 전까지 화면이 새 값을 쓰게) */
+  function schedPatch(id, patch) {
+    ((S.routeB && S.routeB.schedule) || []).forEach((s) => { if (s.id === id) Object.assign(s, patch); });
+    const old = lsGet(lastKey('briefing', {}), null);
+    if (old && old.data && old.data.schedule) { old.data.schedule.forEach((s) => { if (s.id === id) Object.assign(s, patch); }); lsSet(lastKey('briefing', {}), old); }
+  }
+  /** 줄 메뉴의 약속 항목 연결(이슈 #396 6번). close: 메뉴 닫기 */
+  function schedWire(ov, x, close) {
+    const tg = $('[data-sct]', ov);
+    if (!tg) return;
+    const box = $('.schb', ov);
+    tg.onclick = () => { box.hidden = !box.hidden; tg.setAttribute('aria-expanded', String(!box.hidden)); if (!box.hidden) $('input', box).focus(); };
+    // 시간 바꾸기: 시각을 고르고 '이 시각으로 바꾸기' → 일정 시간을 바꾸고 이 화면의 고정 시각·이유 줄도 같게, 아래 버튼이 '다시 짜기'
+    $('[data-schs]', box).onclick = async (e) => {
+      const b = e.currentTarget;
+      const t = $('input', box).value;
+      if (!t) { toast('바꿀 시간을 넣어 주세요.'); return; }
+      b.disabled = true;
+      const res = await safe('schedule_create', { id: box.dataset.id, time: t });
+      b.disabled = false;
+      if (res.__error) { toast(res.__error); return; }
+      close();
+      schedPatch(box.dataset.id, { time: t });
+      const n = x.name || x.client;
+      const all = timesGet();
+      all[n] = Object.assign({}, all[n] || {}, { t: t });
+      timesSet(all);
+      Object.keys(S.routeWhy).forEach((k) => {
+        if (nk(k) === nk(n) || nk(k) === nk(x.client)) S.routeWhy[k] = String(S.routeWhy[k]).replace(/^\d{1,2}:\d{2} 약속/, t + ' 약속').replace(/^약속 \d{1,2}:\d{2}/, '약속 ' + t);
+      });
+      S.routeTouched = true;
+      toast(res.message + ' 아래 다시 짜기를 누르면 새 시각으로 순서를 맞춥니다.');
+      if (S.routePaint) S.routePaint();
+      routeStale(true);
+    };
+    // 약속 취소: 한 번 더 눌러 확인 → 일정 '취소', 동선에서도 뺀다(main의 routeDrop — 오늘 일정에서 온 곳이라 다시 열어도 넣지 않음)
+    const cx = $('[data-scx]', ov);
+    cx.onclick = async () => {
+      if (cx.textContent !== '취소 확인') { cx.textContent = '취소 확인'; toast('한 번 더 누르면 ' + shortName(x.client) + ' 약속을 취소합니다.'); return; }
+      cx.disabled = true;
+      const res = await safe('schedule_create', { id: cx.dataset.scx, cancel: 'Y' });
+      cx.disabled = false;
+      if (res.__error) { toast(res.__error); return; }
+      close();
+      schedPatch(cx.dataset.scx, { status: '취소' });
+      toast(res.message);
+      routeDrop([x.name, x.client]);
+    };
+  }
   /** 목록에서 빼기(오늘 일정에서 온 곳은 다시 열어도 다시 넣지 않게 기억). 뺀 수를 돌려준다 */
   function routeDrop(names, quiet) {
     const keys = names.map((n) => String(n).replace(/\s+/g, ''));
@@ -3136,7 +3282,7 @@ function dateInText_(text, base, opts) {
       (x.phone ? '<a class="shi" href="tel:' + esc(String(x.phone).replace(/[^\d+]/g, '')) + '">전화</a>' : '') +
       (x.unknown ? '' : '<button class="shi" data-go="visit" data-arg="' + esc(x.client) + '">거래처 보기</button>') +
       (x.lat && !noPlace ? '<button class="shi" data-park="1">주차장 찾기</button><div class="parkbox" hidden></div>' : '') +
-      (x.arrive && r && r.fixedApplied && si >= 0 ? '<button class="shi" data-more="' + si + '">10분 더 있음</button>' : '') +
+      (x.arrive && r && r.fixedApplied && si >= 0 ? '<button class="shi" data-more="' + si + '">10분 더 있음</button>' : '') + schedActs(x) +
       '<button class="shi rd" data-drop="' + esc(x.name) + '" data-name="' + esc(x.client) + '">동선에서 빼기</button></div>';
     const close = () => { ov.remove(); document.removeEventListener('keydown', esc_); };
     const esc_ = (e) => { if (e.key === 'Escape') close(); };
@@ -3149,6 +3295,7 @@ function dateInText_(text, base, opts) {
     if ($('[data-addr]', ov)) $('[data-addr]', ov).onclick = (e) => { const b = e.currentTarget; close(); addrFind(b); };
     if ($('[data-more]', ov)) $('[data-more]', ov).onclick = (e) => { close(); routeMore(+e.currentTarget.dataset.more); };
     if ($('[data-park]', ov)) $('[data-park]', ov).onclick = () => routePark($('.parkbox', ov), x);
+    schedWire(ov, x, close);
     const first = $('.shi', ov);
     if (first) first.focus();
   }
@@ -3499,7 +3646,7 @@ function dateInText_(text, base, opts) {
     const hosp = !c.kind || c.kind === '치과·병원';
     const kindRow = c.kind ? '<div id="kdRow" class="btns2" hidden>' + ['치과·병원', '대리점·업체', '기타'].map((k) => '<button class="bt sm' + (k === c.kind ? '' : ' bo') + '" data-kind="' + esc(k) + '">' + esc(k) + '</button>').join('') + '</div>' : '';
     const kindLine = c.kind ? '<span class="mu sm kdl">거래처 유형: ' + esc(c.kind) + ' · <button class="lnk sm" id="kdTg">바꾸기</button></span>' + kindRow : '';
-    let h = visitTop(c) + beforeGoHtml(c);
+    let h = visitTop(c) + apptLine(c) + beforeGoHtml(c);
     if (c.note) h += errCard(c.note);
     h += dealHtml(c);
     // 다시 살 때가 된 품목(이슈 #184 → #405): 품목마다 한 칸. 이름과 1회 금액, 아래 'n일마다 주문 · 마지막 MM-DD'
@@ -3549,7 +3696,9 @@ function dateInText_(text, base, opts) {
     // 지난 일(이슈 #405): 처음 7건, '7건 더 보기'마다 7건씩. '품목으로 찾기'는 '주문'을 골랐을 때만
     if (c.history) h += '<div class="cd" id="tlCard">' + cardLabel('지난 일') + '<div class="btns" id="tlChips">' + TL_CHIPS.map((x, i) => '<button class="chip' + (i ? '' : ' on') + '" data-tl="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>' +
       '<div class="csb" id="tlFind" hidden><input id="tlQ" type="search" enterkeyhint="search" placeholder="품목으로 찾기(산 적 있나)" aria-label="품목으로 찾기"><div id="tlPq"></div></div><div id="tlBox"></div></div>';
-    if (c.topProducts) h += '<details class="cd"><summary>' + cardLabel('자주 사는 품목') + '</summary><span>' + esc(c.topProducts) + '</span></details>';
+    // 접힌 카드에 펼침 표시(이슈 #396 12번: 빈 카드처럼 보였다) — 이름표 오른쪽 작은 꺾쇠, 펼치면 돌아간다(다른 접힌 카드와 같은 CHEV)
+    if (c.topProducts) h += fixOn(12) ? '<details class="cd" id="topCard"><summary class="row">' + cardLabel('자주 사는 품목') + CHEV + '</summary><span>' + esc(c.topProducts) + '</span></details>'
+      : '<details class="cd"><summary>' + cardLabel('자주 사는 품목') + '</summary><span>' + esc(c.topProducts) + '</span></details>';
     h += fixHtml(c, hosp, c.kind && c.kindSure ? kindLine : '');
     screenShell(oldTop + '<div class="vsc">' + h + '</div>');
     kitPrefetch(c.name); // 제안서 재료를 뒤에서 미리 받아 둔다(이슈 #404 4번): '제안서 열기'를 누르면 바로 그린다
@@ -3680,6 +3829,18 @@ function dateInText_(text, base, opts) {
     return head.length >= 4 && all.indexOf(head) >= 0;
   }
   /* 머리(이슈 #405): 이름, 지역·담당 한 줄, 바로 아래 '전화' '길 찾기' '방문 기록' 세 버튼(있는 것만). 주소 전체는 아래 연락처 */
+  /* 오늘 약속 한 줄(이슈 #396 6번): 홈이 받아 둔 오늘 브리핑(기기 사본)의 일정에 이 거래처가 있으면 이름 아래 작은 회색 줄.
+     바꾸기·취소는 동선 줄을 눌러 여는 메뉴(누르면 동선 화면). 새로 묻지 않는다(사본이 없거나 오늘 것이 아니면 그리지 않음) */
+  function apptLine(c) {
+    if (!fixOn(6)) return '';
+    const old = lsGet(lastKey('briefing', {}), null);
+    const b = old && old.at && old.data && !old.data.__error && fmtDate_(new Date(old.at), 'yyyy-MM-dd') === fmtDate_(now_(), 'yyyy-MM-dd') ? old.data : S.routeB;
+    const k = String(c.name || '').replace(/\s+/g, '');
+    const list = ((b && b.schedule) || []).filter((x) => x.status !== '취소' && String(x.client || '').replace(/\s+/g, '') === k);
+    if (!list.length) return '';
+    const text = list.map((x) => [x.time, x.title && x.title !== c.name + ' 방문' ? x.title : ''].filter(Boolean).join(' ') || '시간 없음').join(', ');
+    return '<div class="row" id="vAppt"><span class="mu sm">' + esc('오늘 약속 ' + text) + '</span>' + (viewing() ? '' : '<button class="lnk sm" data-go="route">시간 바꾸기·취소</button>') + '</div>';
+  }
   function visitTop(c) {
     const tel = String(c.phone || '').replace(/[^0-9+]/g, '');
     const sub = [c.region, c.rep ? '담당 ' + c.rep : '', c.formerRep ? '전 담당 ' + c.formerRep : ''].filter(Boolean).join(' · ');
@@ -3696,7 +3857,8 @@ function dateInText_(text, base, opts) {
     const b = c.beforeGo || {};
     const rv = b.receivable;
     const rows = [];
-    if (c.lastOrder) rows.push(['최근 주문', esc(ymdShort(c.lastOrder) + (c.avgOrderGapDays ? ' · 평소 ' + c.avgOrderGapDays + '일마다' : ''))]);
+    // 주문 끊김(이슈 #396 9번): 평소 간격의 3배·60일 넘게 주문이 없으면 그 줄 끝에 빨간 'n일째 주문 없음'(경고라 빨강, 배지 없이 글자)
+    if (c.lastOrder) rows.push(['최근 주문', esc(ymdShort(c.lastOrder) + (c.avgOrderGapDays ? ' · 평소 ' + c.avgOrderGapDays + '일마다' : '')) + (c.orderGap && fixOn(9) ? ' <b class="redt" id="vGap">' + esc(c.orderGap.days + '일째 주문 없음') + '</b>' : '')]);
     if (c.firstOrder) rows.push(['첫 주문', esc(ymdShort(c.firstOrder))]);
     if (c.lastVisit) rows.push(['최근 방문', esc(ymdShort(c.lastVisit))]);
     // 최근 출고 송장(이슈 #239): '송장 로젠택배 …(조회)' 또는 '발송 확인 중', 빨강은 미발송·2영업일 넘음만
@@ -3990,10 +4152,14 @@ function dateInText_(text, base, opts) {
   }
   function saveRecord(body, out, text) {
     const sched = body.nextDate ? '다음 일정 ' + fmtDate_(parseDate_(body.nextDate), 'MM-dd') : '';
+    // 저장이 끝났는데 다음 일정이 없으면(이슈 #396 15번) '일지 저장 · 등록됨' 줄은 빼고 제목 '저장했습니다'만. 지난 할 일을 끝냈으면 그 수만 작은 글자로
+    const doneN = String(body.doneIds || '').split(',').filter(Boolean).length;
+    const rowOf = (tag) => (tag === '등록됨' && !sched && fixOn(15) ? (doneN ? '<span class="mu sm" id="dDoneN">' + esc('지난 할 일 ' + doneN + '건 끝냄') + '</span>' : '')
+      : '<div class="row"><span>' + esc(['일지 저장', sched].filter(Boolean).join(' · ')) + '</span><span class="tg">' + esc(tag) + '</span></div>');
     // 한 줄(이슈 #355: '자동으로 한 일' 여러 줄 대신)과 버튼 두 개. 강조는 하나: 저장 뒤 '단톡방 보고 문구 복사', 보내지 못했으면 '다시 보내기'
     const paint = (label, tag, name, extra, main) => {
       if ($('#rOrg')) $('#rOrg').classList.add('bo');
-      out.innerHTML = '<div class="cd">' + cardLabel(label) + '<div class="row"><span>' + esc(['일지 저장', sched].filter(Boolean).join(' · ')) + '</span><span class="tg">' + esc(tag) + '</span></div>' + (extra || '') +
+      out.innerHTML = '<div class="cd">' + cardLabel(label) + rowOf(tag) + (extra || '') +
         '<div class="btns2"><button class="bt bo" data-go="visit" data-arg="' + esc(name) + '">거래처로 돌아가기</button>' + (main || '') + '</div></div>';
       $$('[data-go]', out).forEach((b) => { b.onclick = () => go(b.dataset.go, b.dataset.arg); });
     };
@@ -4235,6 +4401,9 @@ function dateInText_(text, base, opts) {
     // 카톡 가져오기와 같은 함수(dateInText_, FormRules.js)를 엄격하게(strict): '지난 화요일'·'재고 1/2'·지난 월·일처럼 애매하면 비워 둔다(PR #400 리뷰 2)
     let readDate = '';
     if (!draft.nextDate) { readDate = dateInText_(text, now_(), { strict: true }); draft.nextDate = readDate; }
+    // 날짜를 읽은 문장을 '다음 할 일'에도(이슈 #396 14번): 비어 있을 때만, 사람이 고치거나 지운다. 그래야 그날 홈에 '후속 연락' 대신 할 일이 보이고 다음 날에도 이어서 남는다
+    let readTask = '';
+    if (readDate && !String(draft.nextAction || '').trim() && fixOn(14)) { readTask = dateTaskText_(text, now_()); draft.nextAction = readTask; }
     // 어느 거래처로 저장되는지 먼저 보인다(첫 사용 점검): '새봄'처럼 일부만 적어도 맞는 곳을 그 이름으로 저장. 점수가 같은 곳이 여럿이면 저장할 때 고른다
     // 고르는 규칙은 서버 Q.resolveClient와 같은 pickClient_(apps-script/src/NameMatch.js): 카드에 보인 거래처 = 서버가 저장할 거래처(PR #336 리뷰)
     const names = clGet('client_names');
@@ -4261,7 +4430,7 @@ function dateInText_(text, base, opts) {
       '<textarea id="dContent" rows="3">' + esc(draft.content) + '</textarea>' +
       '<label class="mu">다음 할 일(있으면)<input id="dNext" placeholder="예: 견적 보내기" value="' + esc(draft.nextAction) + '"></label>' +
       '<label class="mu">다음 연락일(넣으면 일정에도 들어갑니다)<input id="dDate" type="date" value="' + esc(draft.nextDate) + '"></label>' +
-      (readDate ? '<span class="mu sm" id="dDateNote">' + esc('다음 연락일 ' + fmtDate_(parseDate_(readDate), 'MM-dd(E)') + ' · 글에서 읽었습니다. 틀리면 고치거나 지우세요.') + '</span>' : '') +
+      (readDate ? '<span class="mu sm" id="dDateNote">' + esc('다음 연락일 ' + fmtDate_(parseDate_(readDate), 'MM-dd(E)') + (readTask ? '·할 일' : '') + ' · 글에서 읽었습니다. 틀리면 고치거나 지우세요.') + '</span>' : '') +
       (draft.reason ? '<span class="mu">감소 사유: ' + esc(draft.reason) + '</span>' : '') +
       '<div id="dDone"></div>' +
       '<div class="btns2"><button class="bt bo" id="dCancel">고치기</button><button class="bt" id="dSave">이대로 저장</button></div></div>';
@@ -5752,6 +5921,8 @@ function dateInText_(text, base, opts) {
   }
   const normQ = (s) => String(s === null || s === undefined ? '' : s).toLowerCase().replace(/주식회사|\(주\)|㈜|\(유\)|유한회사/g, '').replace(/[\s()[\]{}\-_.,·/]/g, '');
   function plistFind(q, list) {
+    // 말하듯 친 검색어(이슈 #396 11번): 서버와 같은 speechQuery_(FormRules.js)로 묻는 말을 빼고 찾는다
+    if (fixOn(11) && typeof speechQuery_ === 'function') q = speechQuery_(q) || q;
     const nq = normQ(q);
     if (!nq) return [];
     const K = list.cols.indexOf('keys');
@@ -6546,8 +6717,11 @@ function dateInText_(text, base, opts) {
     const shift = (n) => { const d = parseDate_(day); d.setDate(d.getDate() + n); return ymd(d); };
     const reps = (t.reps || []).filter((r) => !who || r.rep === who);
     // 방문 줄은 누르면 그 거래처 화면(지난 일에 일지 전체, #298 7번: 여기 글은 첫 줄 40자뿐이라 일지를 끝까지 볼 길이 없었다)
-    const line = (x) => (trailVisit(x) ? '<button class="trit" data-go="visit" data-arg="' + esc(x.place) + '">' : '<div class="trit">') + '<span class="mu num">' + esc(x.time) + '</span><span>' + esc(x.kind === '방문' ? x.place : x.kind + (x.place ? ' · ' + x.place : '')) +
-      (x.memo || x.with || x.note ? '<br><span class="mu">' + esc([x.memo ? '“' + x.memo + '”' : '', x.with ? x.with + ' 동행' : '', x.note].filter(Boolean).join(' · ')) + '</span>' : '') + '</span>' + (trailVisit(x) ? '</button>' : '</div>');
+    // 이슈 #396 13번: 거래처 화면 맨 위로 가서 다시 내려 읽어야 했다 → 글이 잘린 방문(full)은 누르면 그 자리에서 글 전체를 펼치고, 그 아래 '거래처 화면' 작은 글자 단추
+    const inPlace = (x) => trailVisit(x) && x.full && fixOn(13);
+    const line = (x) => (inPlace(x) ? '<button class="trit" data-trf="1" data-arg="' + esc(x.place) + '" aria-expanded="false">' : trailVisit(x) ? '<button class="trit" data-go="visit" data-arg="' + esc(x.place) + '">' : '<div class="trit">') + '<span class="mu num">' + esc(x.time) + '</span><span>' + esc(x.kind === '방문' ? x.place : x.kind + (x.place ? ' · ' + x.place : '')) +
+      (x.memo || x.with || x.note ? '<br><span class="mu">' + esc([x.memo ? '“' + x.memo + '”' : '', x.with ? x.with + ' 동행' : '', x.note].filter(Boolean).join(' · ')) + '</span>' : '') + '</span>' + (trailVisit(x) ? '</button>' : '</div>') +
+      (inPlace(x) ? '<div class="trfull" hidden><span class="pre">' + esc(x.full) + '</span><button class="lnk sm" data-go="visit" data-arg="' + esc(x.place) + '">거래처 화면</button></div>' : '');
     let h = '<div class="btns2"><button class="bt sm bo" data-sh="-1">‹ 전날</button><b class="num" style="text-align:center;align-self:center">' + esc(t.label) + '</b><button class="bt sm bo" data-sh="1"' + (shift(1) > ymd(now_()) ? ' disabled' : '') + '>다음 날 ›</button></div>';
     h += '<div class="cd"><div class="list">' + (reps.length ? reps.map((r) => {
       const k = day + '|' + r.rep;
@@ -6561,6 +6735,9 @@ function dateInText_(text, base, opts) {
     if (nr.length && !t.restDay) h += '<span class="mu sm">보고 없음: ' + esc(nr.join(', ')) + '</span>';
     box.innerHTML = h;
     wireGo(box);
+    $$('[data-trf]', box).forEach((b) => {
+      b.onclick = () => { const f = b.nextElementSibling; f.hidden = !f.hidden; b.setAttribute('aria-expanded', String(!f.hidden)); };
+    });
     $$('.trrow', box).forEach((b) => {
       b.onclick = () => {
         const body = b.nextElementSibling;
