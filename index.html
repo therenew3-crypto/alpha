@@ -808,7 +808,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = 'c28d5f6'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '8ba1190'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -2653,7 +2653,7 @@ function dateTaskText_(text, base) {
     const n = lsGet(ck, 0);
     if (n >= ROUTE_PRE_MAX) return;
     lsSet(ck, n + 1);
-    const once = () => runOp('visit_list', Object.assign({ _bg: 1, _fo: 1 }, params)).then((r) => { routeKeep(sig, r); return r; }, (e) => ({ __error: e.message.replace(/^[A-Z_]+: /, '') }));
+    const once = () => runOp('visit_list', Object.assign({ _bg: 1, _fo: 1 }, params)).then((r) => { if (!r.quick) routeKeep(sig, r); return r; }, (e) => ({ __error: e.message.replace(/^[A-Z_]+: /, '') }));
     // pre.p는 지금 묻는 중인 요청 하나(동선 탭은 이것만 같이 기다린다: 다시 묻기 전 3초를 기다리게 하지 않는다)
     const pre = { sig: sig, p: null };
     const done = () => { if (S.routePre === pre) S.routePre = null; };
@@ -3598,6 +3598,8 @@ function dateTaskText_(text, base) {
    * 동선 계산(visit_list must = 화면 목록 그대로). auto: 화면을 열 때 저절로(목록·길 안내·추가·빼기는 계산 중에도 그대로 쓴다).
    * 같은 조건 계산이 이미 돌고 있으면 그 답을 같이 쓴다(다시 그려도 TMAP을 두 번 부르지 않게). 답이 늦게 와 목록이 그사이 바뀌었으면 결과는 보이고 '다시 짜기'가 남는다.
    */
+  const ROUTE_QUICK_MS = 4000; // 추정 답 뒤 다시 묻는 간격(빠른 서버가 뒤에서 TMAP을 받는 시간)
+  const ROUTE_QUICK_MAX = 3;
   async function planRoute(auto) {
     if (!S.must.length) { toast('들를 곳을 한 곳 이상 넣어 주세요.'); return; }
     const sent = S.must.slice();
@@ -3627,9 +3629,18 @@ function dateTaskText_(text, base) {
       routeBar();
       return r;
     }
-    routeKeep(sig, r);
+    if (!r.quick) routeKeep(sig, r);
     routeShow(r, sent, auto);
     if (JSON.stringify(routeParams()) !== sig) { S.routeDirty = true; headPaint(); listPaint(); routeBar(); } // 계산 중에 목록·시간을 바꿨으면 다시 짜기가 남는다
+    // 기다리지 않는 동선(이슈 #455): 빠른 서버가 추정 시각으로 먼저 답했으면(quick) 뒤에서 실제 순서·도착 시각을 받아 온다(같은 조건·화면 그대로일 때만, 출발했거나 줄을 고쳤으면 그대로)
+    if (S.routeQuickSig !== sig) { S.routeQuickSig = sig; S.routeQuick = 0; } // 조건이 바뀌면 다시 묻기 횟수도 처음부터(리뷰 L3)
+    if (r.quick && (S.routeQuick || 0) < ROUTE_QUICK_MAX) {
+      S.routeQuick = (S.routeQuick || 0) + 1;
+      setTimeout(() => {
+        if (seq !== S.routeSeq || !$('#mOut') || S.routeBusy || S.routeOn || S.routeDirty || JSON.stringify(routeParams()) !== sig) return;
+        planRoute(true);
+      }, ROUTE_QUICK_MS);
+    } else if (!r.quick) S.routeQuick = 0;
     return r;
   }
 
