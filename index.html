@@ -808,7 +808,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = 'adc4fac'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '0543cbe'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -867,6 +867,13 @@ const GPT_URL = "";
   // 같은 요청이 아직 답을 기다리는 중이면 새로 보내지 않고 그 답을 함께 쓴다(이슈 #29: 로그인 요청이 두 번 나가던 것)
   const inflight = {};
   const SAVE_OPS = { journal_create: 1, schedule_create: 1, order_create: 1 };
+  // 저장하는 기능(Router ROUTES의 POST·readOnly 아님과 같게, test/hold446.test.js가 맞춰 본다): 이 기기에서 마지막으로 저장한 시각을 남겨
+  // 빠른 서버의 사본 먼저(hold, 이슈 #446 2단계)를 그 사본 뒤에 저장했으면 쓰지 않는다(본인이 방금 저장한 것이 빠진 사본을 '새것'처럼 두지 않게)
+  const SAVED_OPS = { journal_create: 1, order_create: 1, schedule_create: 1, swap_create: 1, lead_create: 1, order_update: 1, swap_update: 1, journal_ack: 1, pin_change: 1, director_note: 1, client_kind: 1, match_add: 1, notice_ack: 1,
+    contact_log: 1, client_assign: 1, client_triage: 1, sub_save: 1, sub_update: 1, collect_save: 1, recv_check_save: 1, ship_check_save: 1, special_save: 1, suggest_act: 1, client_address: 1, client_pref: 1, reps_reload: 1 };
+  const SAVED_KEY = 'alphaSavedAt';
+  const savedAt = () => { try { return Number(localStorage.getItem(SAVED_KEY)) || 0; } catch { return 0; } };
+  const savedNow = () => { try { localStorage.setItem(SAVED_KEY, String(Date.now())); } catch { /* 저장이 막힌 브라우저 */ } };
   function call(op, params, why) {
     const quiet = isQuiet(op, params);
     const p = Object.assign({}, params || {});
@@ -888,7 +895,8 @@ const GPT_URL = "";
     if (S.lastWait) { p._w = S.lastWait; S.lastWait = ''; }
     const t0 = Date.now();
     // 뒤에서 받은 요청(_bg)의 대기는 사람이 기다린 시간이 아니라 남기지 않는다(이슈 #404 리뷰 H1: 제안서 미리 받기가 휴대폰 대기를 덮어썼다)
-    inflight[k] = callServer(op, p, why, lf, fo).then((r) => { if (!bg) S.lastWait = op + ':' + Math.min(Date.now() - t0, 9999999); if (fpWait && r && r.ok && /_(create|save|update|ack)$/.test(op)) setTimeout(fpFlush, 300); return r; }).finally(() => { delete inflight[k]; if (bar) busy(-1, op, quiet); });
+    if (SAVED_OPS[op]) savedNow(); // 보내기 전에도 남긴다(답을 못 받아도 저장됐을 수 있다)
+    inflight[k] = callServer(op, p, why, lf, fo).then((r) => { if (SAVED_OPS[op] && r && r.ok) savedNow(); if (!bg) S.lastWait = op + ':' + Math.min(Date.now() - t0, 9999999); if (fpWait && r && r.ok && /_(create|save|update|ack)$/.test(op)) setTimeout(fpFlush, 300); return r; }).finally(() => { delete inflight[k]; if (bar) busy(-1, op, quiet); });
     return inflight[k];
   }
   // 빠른 조회 서버(이슈 #24): 미리 계산해 둔 화면(로그인 첫 화면·홈·내 거래처·특판 목록)은 Cloudflare 사본에 먼저 묻는다.
@@ -942,10 +950,18 @@ const GPT_URL = "";
     delete dbStaleAt[k];
     return !!at && Date.now() - at < 600000;
   }
+  // 사본 먼저(hold, 이슈 #446 2단계): 빠른 서버가 '하루 종일 미리 계산한 답'으로 준 낡은 사본(hold = 서버 시각)은 낡은 표시 없이 그리고 새로 계산(_fresh)을 맡기지 않는다.
+  // 다만 이 기기에서 그 사본 시각(stale) 뒤에 저장했으면(2분 여유, 기기 시계 차이는 hold로 맞춤) 예전처럼 낡은 사본으로 보고 새로 받는다. 「설정」 '미리 계산 먼저 끔'이면(로그인 답 preHoldOff) 예전처럼
+  function heldOk(r) {
+    if (!r.hold || !r.stale) return false;
+    if ((r.data && r.data.preHoldOff) || (S.rep && S.rep.preHoldOff)) return false;
+    const at = savedAt();
+    return !(at && at + (Number(r.hold) - Date.now()) >= Number(r.stale) - 120000);
+  }
   function markStale(r, op, params) {
     if (r.staleWhy === 'DB 낡음' && op) dbStaleAt[dbStaleKey(op, params)] = Date.now();
     const mark = (o) => { if (o && typeof o === 'object' && !o.__stale) Object.defineProperty(o, '__stale', { value: Number(r.stale) }); };
-    if (r.stale) { mark(r.data); mark(r.data.home); }
+    if (r.stale && !heldOk(r)) { mark(r.data); mark(r.data.home); }
     if (r.last && r.data && typeof r.data === 'object' && !r.data.__last) Object.defineProperty(r.data, '__last', { value: true }); // 빠른 서버의 지난 답(이슈 #280 12-25)
     return r;
   }
