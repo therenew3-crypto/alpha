@@ -808,7 +808,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = 'f507690'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '18dfbec'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -1889,14 +1889,15 @@ function dateTaskText_(text, base) {
     routePre(b); // 동선 탭을 열기 전에 오늘 동선을 빠른 서버에서 미리 계산해 둔다(이슈 #406 → #419)
   }
 
-  /* 홈 미수 카드(이슈 #437, 대표 12-27 09:47 '얼마인지 먼저, 화살표를 누르면 자세히'): 제목 '90일 넘은 미수 · 합계 · 곳 수',
+  /* 홈 미수 카드(이슈 #437, 대표 12-27 09:47 '얼마인지 먼저, 화살표를 누르면 자세히'): 제목 '장기 미수 · 합계 · 곳 수'(미수 탭 '일반 · 장기'와 같은 줄, 예전 기준이면 '90일 넘은 미수'),
      줄 = 이름 / 마지막 입금 n일 전 / 금액 ›(금액 큰 순서), 처음 5곳 + 'n곳 더 보기'. 금액은 홈 응답에 실려 와 줄마다 따로 묻지 않는다 */
   const R90_FIRST = 5;
   function recv90Html(r, collectLine, all) {
     const rows = all ? r.items : r.items.slice(0, R90_FIRST);
     return '<div class="cd" id="recvCard">' + cardLabel(r.title) + '<div class="list" id="r90List">' + rows.map((x, i) => '<button class="row lk r9" data-r9="' + i + '"><span>' + esc(x.client) + '<br><span class="mu">' +
       esc(x.daysSincePaid !== null && x.daysSincePaid !== undefined ? '마지막 입금 ' + x.daysSincePaid + '일 전' : '입금 기록 없음') + '</span></span><b class="num">' + esc(x.amountText) + ' <span class="mu" aria-hidden="true">›</span></b></button>').join('') + '</div>' +
-      (!all && r.items.length > R90_FIRST ? '<button class="lnk" id="r90More">' + (r.items.length - R90_FIRST) + '곳 더 보기</button>' : '') +
+      (!all && r.items.length > R90_FIRST ? '<button class="lnk" id="r90More">' + ((r.count || r.items.length) - R90_FIRST) + '곳 더 보기</button>' : '') +
+      (all && r.count > r.items.length ? '<span class="mu">나머지 ' + (r.count - r.items.length) + '곳은 미수 탭에서</span>' : '') +
       (collectLine ? '<span class="mu" id="recvPlan">' + esc(collectLine) + '</span>' : '') + '</div>';
   }
   function recv90Wire(r) {
