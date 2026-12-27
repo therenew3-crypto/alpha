@@ -808,7 +808,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '18dfbec'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = 'c28d5f6'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -4777,7 +4777,7 @@ function dateTaskText_(text, base) {
     if (d.__error) return screenShell(errCard(d.__error));
     sc.d = d;
     const can = d.canAnswer && !(isMgr() && S.viewAs);
-    // 영업 확인(이슈 #437): 담당 영업은 줄 오른쪽 '상태 바꾸기'(완료 칸은 '바꾸기'). 관리자가 사원 화면을 보는 중에도 단추는 보이고, 누르면 '조회 중에는 저장하지 않습니다'
+    // 영업 확인(이슈 #437): 담당 영업은 줄 오른쪽 '상태 바꾸기'(완료 칸은 '바꾸기'). 관리자가 사원 화면을 보는 중에도 단추는 보이고, 누르면 '보는 중에는 바꿀 수 없습니다. 담당자 휴대폰에서 바꿔 주세요.'
     const repCan = !!d.repCan && !isLogi();
     const me = (S.viewAs && isMgr()) ? S.viewAs : S.rep && S.rep.name;
     const md = (t) => String(t || '').slice(5, 10);
@@ -4832,7 +4832,7 @@ function dateTaskText_(text, base) {
     $$('[data-sci]', scr()).forEach((b) => { b.onclick = () => shipSheet(list[+b.dataset.sci], can && sc.tab === 'open' && !list[+b.dataset.sci]._wait, d); });
     $$('[data-scp]', scr()).forEach((b) => {
       b.onclick = () => {
-        if (viewing()) { toast('조회 중에는 저장하지 않습니다.'); return; }
+        if (viewing()) { toast('보는 중에는 바꿀 수 없습니다. 담당자 휴대폰에서 바꿔 주세요.'); return; }
         repSheet(list[+b.dataset.scp], d);
       };
     });
@@ -4859,7 +4859,7 @@ function dateTaskText_(text, base) {
     $$('[data-x]', ov).forEach((x) => { x.onclick = close; });
     requestAnimationFrame(() => ov.classList.add('on'));
     const send = async (answer, memo, btn) => {
-      if (viewing()) { toast('조회 중에는 저장하지 않습니다.'); return; }
+      if (viewing()) { toast('보는 중에는 바꿀 수 없습니다. 담당자 휴대폰에서 바꿔 주세요.'); return; }
       if (btn) btn.disabled = true;
       const r = await safe('ship_check_save', { client: it.client, date: it.date, answer: answer, memo: memo || '' });
       if (btn) btn.disabled = false;
