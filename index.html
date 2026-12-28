@@ -853,7 +853,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '104e638'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = 'bbff600'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -1541,6 +1541,9 @@ function dateTaskText_(text, base) {
   // 물류 계정(이슈 #239): 발송 확인과 재고만. 관리자가 물류 계정을 보는 중이어도 그 사람 화면 그대로(이슈 #253)
   const isLogi = () => !!S.rep && (S.rep.role === '물류' || (viewing() && viewedRole() === '물류'));
   const viewing = () => !!(isMgr() && S.viewAs); // 보는 중(읽기 전용). 보는 중 표시는 맨 위 한 줄 하나뿐(바깥 코드, 이슈 #242)
+  // 보는 중 저장 막기(이슈 #462): 관리자가 영업·물류 화면을 보는 중이면 저장은 그 사원 자료로 되고(입력자 관리자) 막지 않는다. 본부장은 지금처럼 보기만.
+  // 기기에 남기는 값(최근 본 곳·동선 임시 목록 등)은 viewing() 그대로 사람별로 나눈다
+  const roView = () => viewing() && !(S.rep && S.rep.role === '관리자' && ['본부장', '관리자'].indexOf(viewedRole()) < 0 && !S.rep.viewSaveOff);
   // 이슈 #396 6~15번 화면 보완: 로그인 답(me)의 fixOff(「설정」 '화면 보완 끔' 번호)에 있으면 예전 화면 그대로
   const fixOn = (n) => !((S.rep && S.rep.fixOff) || []).some((x) => Number(x) === n);
 
@@ -2772,7 +2775,7 @@ function dateTaskText_(text, base) {
   }
   /** 일정에도 넣기(+ 추가에서 시간을 넣었을 때, 예전 '급한 일정 넣기'). 보는 중에는 넣지 않는다. 화면은 먼저 끝나고 서버 답은 뒤에서(이슈 #34) */
   async function schedQuick(client, time) {
-    if (viewing()) { $('#qOut').textContent = '보는 중에는 일정을 저장하지 않습니다(동선에만 넣었습니다).'; return; }
+    if (roView()) { $('#qOut').textContent = '보는 중에는 일정을 저장하지 않습니다(동선에만 넣었습니다).'; return; }
     $('#qOut').textContent = shortName(client) + ' ' + time + ' 오늘 일정에 넣는 중';
     try {
       const r = await runOp('schedule_create', { date: 'today', time: time, client: client });
@@ -4202,7 +4205,7 @@ function dateTaskText_(text, base) {
         '<div class="wfb" hidden>' + x.items.map((it) => '<div class="row"><span>' + esc(it.product) + (it.spec ? ' <span class="mu">' + esc(it.spec) + '</span>' : '') + '</span><span class="mu num">' + esc(it.amountText + qty(it.qty)) + '</span></div>').join('') + '</div>';
     }
     if (x.kind === 'visit') {
-      return '<div class="tlr tlh">' + d + '<span>방문(' + esc(x.src) + ')' + (x.rep ? ' <span class="vsb">' + esc(x.rep) + '</span>' : '') + (x.tags ? ' <span class="tg">' + esc(x.tags) + '</span>' : '') + '</span><em></em>' +
+      return '<div class="tlr tlh">' + d + '<span>방문(' + esc(x.src) + ')' + (x.rep ? ' <span class="vsb">' + esc(x.rep) + '</span>' : '') + (x.tags ? ' <span class="tg">' + esc(x.tags) + '</span>' : '') + (x.by ? ' <span class="mu sm">' + esc(x.by) + '</span>' : '') + '</span><em></em>' +
         '<small class="clamp2" role="button" tabindex="0">' + esc(x.text).replace(/\n/g, '<br>') + (x.next ? ' → ' + esc(x.next) : '') + '</small></div>';
     }
     if (x.kind === 'request') return '<div class="tlr tlh">' + d + '<span>주문 요청(' + esc(x.status) + ')</span><em></em><small>' + esc(x.items.map((it) => it.product + (it.spec ? ' ' + it.spec : '') + qty(it.qty)).join(', ')) + '</small></div>';
@@ -4274,13 +4277,13 @@ function dateTaskText_(text, base) {
     if (oneSave() && !viewing()) h += '<div class="row" id="rUnsent" hidden></div>';
     h += '<input id="rClient" placeholder="거래처 이름" value="' + esc(client) + '">';
     h += '<textarea id="rText" rows="4" placeholder="예: 원장님이 경쟁사 견본 써 봤는데 입자가 안 맞는대. 세트 가격이면 다시 쓰겠다고. 다음 주 화요일에 견적 드리기로."></textarea>';
-    h += '<div class="rin"><button class="sbt" id="rCap"' + (viewing() ? ' disabled' : '') + '>' + IMG_SM + '카톡 캡처 넣기</button>' +
+    h += '<div class="rin"><button class="sbt" id="rCap"' + (roView() ? ' disabled' : '') + '>' + IMG_SM + '카톡 캡처 넣기</button>' +
       (S.dict ? '<button class="sbt" id="rMic" aria-label="말로 입력"><i class="ico">' + MIC_SM + '</i><span id="rState">말로 하기</span></button>' : '') +
       '<span class="lvl sm" id="rLvl" hidden aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>' +
       '<input type="file" id="rCapIn" accept="image/*" multiple hidden></div>';
     h += '<span class="mu itm" id="rInterim" aria-live="polite"></span><div id="rFix"></div><div id="rCapOut"></div>';
     // 보는 중에는 읽기 전용(이슈 #130): 정리·저장·캡처 버튼을 막는다. 따로 안내 줄을 두지 않고 버튼 글자로(이슈 #242)
-    h += '<button class="bt" id="rOrg"' + (viewing() ? ' disabled' : '') + '>' + (viewing() ? '저장은 본인 화면에서' : S.sample ? '알파가 정리' : '정리해 보기') + '</button><div id="rOut"></div>';
+    h += '<button class="bt" id="rOrg"' + (roView() ? ' disabled' : '') + '>' + (roView() ? '저장은 본인 화면에서' : S.sample ? '알파가 정리' : '정리해 보기') + '</button><div id="rOut"></div>';
     screenShell(h);
     if (S.dict) {
       $('#rMic').onclick = () => {
@@ -4290,7 +4293,7 @@ function dateTaskText_(text, base) {
         S.dict.start().catch(() => toast('마이크를 쓸 수 없습니다. 적어 주세요.'));
       };
     }
-    $('#rCap').onclick = () => { if (!viewing()) $('#rCapIn').click(); };
+    $('#rCap').onclick = () => { if (!roView()) $('#rCapIn').click(); };
     $('#rText').addEventListener('focus', () => { $('#rOrg').hidden = false; });
     $('#rCapIn').onchange = (e) => { const f = Array.from(e.target.files || []); e.target.value = ''; if (f.length) captureRead(f); };
     $('#rOrg').onclick = organize;
@@ -4475,7 +4478,7 @@ function dateTaskText_(text, base) {
       '<label class="mu">다음 할 일<input class="cNext" value="' + esc(d.nextAction) + '"></label>' +
       '<label class="mu">다음 연락일<input class="cDate" type="date" value="' + esc(d.nextDate) + '"></label>' +
       (info.length ? '<span class="mu sm">' + esc(info.join(' · ')) + '</span>' : '') +
-      '<button class="bt cSave"' + (viewing() ? ' disabled' : '') + '>' + (viewing() ? '저장은 본인 화면에서' : '저장') + '</button><div class="cOut"></div></div>';
+      '<button class="bt cSave"' + (roView() ? ' disabled' : '') + '>' + (roView() ? '저장은 본인 화면에서' : '저장') + '</button><div class="cOut"></div></div>';
   }
   function wireDraft(out, d, i) {
     const card = out.querySelector('[data-cd="' + i + '"]');
@@ -4876,7 +4879,7 @@ function dateTaskText_(text, base) {
     if (d.__error) return screenShell(clientSearchHtml() + errCard(d.__error));
     rc.n = d.total;
     rc.who = rcWho();
-    const ro = isMgr() && S.viewAs; // 다른 사원 화면 보기 중에는 처리하지 않는다
+    const ro = roView(); // 다른 사원 화면 보기 중에는 처리하지 않는다
     let h = clientSearchHtml() + '<div class="btns rcs">' + [['amount', '금액 큰 순'], ['old', '오래된 순']].map((x) => '<button class="chip rcc' + (rc.sort === x[0] ? ' on' : '') + '" data-rcs="' + x[0] + '">' + x[1] + '</button>').join('') +
       (d.reps && d.reps.length > 1 ? '<select id="rcOwner" aria-label="담당"><option value="">담당 전체</option>' + d.reps.map((r) => '<option value="' + esc(r.rep) + '"' + (r.rep === rc.owner ? ' selected' : '') + '>' + esc(r.rep + ' ' + r.count) + '</option>').join('') + '</select>' : '') + '</div>';
     const one = (it, i) => {
@@ -4941,7 +4944,7 @@ function dateTaskText_(text, base) {
     const d = local && sc.d ? sc.d : await safe('ship_check', {});
     if (d.__error) return screenShell(errCard(d.__error));
     sc.d = d;
-    const can = d.canAnswer && !(isMgr() && S.viewAs);
+    const can = d.canAnswer && !roView();
     // 영업 확인(이슈 #437): 담당 영업은 줄 오른쪽 '상태 바꾸기'(완료 칸은 '바꾸기'). 관리자가 사원 화면을 보는 중에도 단추는 보이고, 누르면 '보는 중에는 바꿀 수 없습니다. 담당자 휴대폰에서 바꿔 주세요.'
     const repCan = !!d.repCan && !isLogi();
     const me = (S.viewAs && isMgr()) ? S.viewAs : S.rep && S.rep.name;
@@ -4997,7 +5000,7 @@ function dateTaskText_(text, base) {
     $$('[data-sci]', scr()).forEach((b) => { b.onclick = () => shipSheet(list[+b.dataset.sci], can && sc.tab === 'open' && !list[+b.dataset.sci]._wait, d); });
     $$('[data-scp]', scr()).forEach((b) => {
       b.onclick = () => {
-        if (viewing()) { toast('보는 중에는 바꿀 수 없습니다. 담당자 휴대폰에서 바꿔 주세요.'); return; }
+        if (roView()) { toast('보는 중에는 바꿀 수 없습니다. 담당자 휴대폰에서 바꿔 주세요.'); return; }
         repSheet(list[+b.dataset.scp], d);
       };
     });
@@ -5024,7 +5027,7 @@ function dateTaskText_(text, base) {
     $$('[data-x]', ov).forEach((x) => { x.onclick = close; });
     requestAnimationFrame(() => ov.classList.add('on'));
     const send = async (answer, memo, btn) => {
-      if (viewing()) { toast('보는 중에는 바꿀 수 없습니다. 담당자 휴대폰에서 바꿔 주세요.'); return; }
+      if (roView()) { toast('보는 중에는 바꿀 수 없습니다. 담당자 휴대폰에서 바꿔 주세요.'); return; }
       if (btn) btn.disabled = true;
       const r = await safe('ship_check_save', { client: it.client, date: it.date, answer: answer, memo: memo || '' });
       if (btn) btn.disabled = false;
@@ -5529,7 +5532,7 @@ function dateTaskText_(text, base) {
   }
   // 알파로 보낸 연락(이슈 #148): 복사·보냄을 남긴다. 보는 중(다른 사원 화면)에는 남기지 않는다. 실패해도 화면은 그대로
   function contactLog(client, how) {
-    if (isMgr() && S.viewAs) return;
+    if (roView()) return;
     safe('contact_log', { clients: client, how: how });
   }
   function wireSuggest(p) {
@@ -5578,7 +5581,7 @@ function dateTaskText_(text, base) {
         const items = r.items;
         out.innerHTML =
           items.map((it, j) => '<div class="kkc"><b>' + esc(it.client) + '</b>' + (it.text ? '<div class="kt"><div class="kb">' + esc(it.text).replace(/\n/g, '<br>') + '</div></div>' +
-            '<div class="btns2"><button class="bt bo" data-cp="' + j + '">복사</button><button class="bt bo" data-sent="' + j + '"' + (isMgr() && S.viewAs ? ' disabled' : '') + '>보냄</button></div>' : '<span class="mu">' + esc(it.reason) + '</span>') + '</div>').join('') +
+            '<div class="btns2"><button class="bt bo" data-cp="' + j + '">복사</button><button class="bt bo" data-sent="' + j + '"' + (roView() ? ' disabled' : '') + '>보냄</button></div>' : '<span class="mu">' + esc(it.reason) + '</span>') + '</div>').join('') +
           '<span class="mu sm">' + esc(r.note + ' 보낸 뒤 \'보냄\'을 누르면 연락 기록으로 남고 2주 동안 제안 맨 뒤로 갑니다.') + '</span>';
         $$('[data-cp]', out).forEach((c) => {
           c.onclick = async () => {
@@ -6182,7 +6185,7 @@ function dateTaskText_(text, base) {
       '<span class="mu sm">' + inc + '</span><div class="btns"><span class="odWB"><button class="chip odWait' + (wait ? ' on' : '') + '">' + (wait ? '입고 대기로 넣음' : '입고 대기로 넣기') + '</button></span><button class="chip odOther">다른 규격 보기</button></div><div class="odOthers"></div></div>' };
   }
   function renderOrder() {
-    if (viewing()) { screenShell('<b class="hd">주문 요청</b>' + errCard('보는 중에는 주문 요청을 넣을 수 없습니다. 내 화면으로 돌아와서 넣어 주세요.')); return; }
+    if (roView()) { screenShell('<b class="hd">주문 요청</b>' + errCard('보는 중에는 주문 요청을 넣을 수 없습니다. 내 화면으로 돌아와서 넣어 주세요.')); return; }
     const lines = [{ q: '', it: null, qty: 1 }];
     let h = '<b class="hd">주문 요청</b><div class="cd cpf" id="odForm">';
     h += '<label>거래처<input id="odClient" placeholder="거래처 이름" autocomplete="off" value="' + esc(S.arg || '') + '"></label><div id="odCSug" class="list" hidden></div>';
@@ -7391,7 +7394,7 @@ function dateTaskText_(text, base) {
   const RECV_KIND_G = { 장기: 0, 단기: 1, '회수 불가': 3 };
   function recvClassSheet(d, x) {
     if (!x) return;
-    if (viewing()) { toast('보는 중에는 바꿀 수 없습니다. 담당자 휴대폰에서 바꿔 주세요.'); return; }
+    if (roView()) { toast('보는 중에는 바꿀 수 없습니다. 담당자 휴대폰에서 바꿔 주세요.'); return; }
     if ($('.rsheet.rqks')) return;
     const ov = document.createElement('div');
     ov.className = 'rsheet rqks';
