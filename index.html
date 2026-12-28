@@ -853,7 +853,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '83d4d9a'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = 'a69d45e'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -2312,9 +2312,10 @@ function dateTaskText_(text, base) {
     const box = $('#reportHome');
     const r = await safe('daily_report', {});
     if (!box || !box.isConnected || r.__error) return;
-    box.outerHTML = '<button class="lnk rph" data-go="report">' + esc('알파 업무 보고 · ' + r.line) + ' ›</button>';
-    const b = $('.rph', scr());
-    if (b) b.onclick = () => go('report');
+    // 자료가 멈췄습니다(이슈 #289): 관리자에게만 같은 크기의 한 줄 더(누르면 자료 현황). 강조·카드 없이
+    const st = r.stalled && r.stalled.length ? '<button class="lnk rph" id="stallHome" data-go="status">' + esc('자료가 멈췄습니다 · ' + r.stalled.join(' · ')) + ' ›</button>' : '';
+    box.outerHTML = '<button class="lnk rph" data-go="report">' + esc('알파 업무 보고 · ' + r.line) + ' ›</button>' + st;
+    $$('.rph', scr()).forEach((b) => { b.onclick = () => go(b.dataset.go); });
   }
   async function renderReport() {
     const r = await safe('daily_report', {});
