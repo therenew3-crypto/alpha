@@ -376,9 +376,15 @@ body.mustOn #nav{display:none}
 .mycl{margin:2px 0 10px}.mycl>summary{list-style:none;cursor:pointer;padding:6px 0;min-height:32px}.mycl>summary::-webkit-details-marker{display:none}.mycl .o2,.mycl[open] .o1{display:none}.mycl[open] .o2{display:inline}
 
 /* 특판 순위(이슈 #35): 달 고르기는 작게 */
-.rkh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rkh{display:flex;align-items:center;justify-content:space-between;gap:8px}.rkh select{width:auto;flex:none}
 .rkh select,.rkl select{font-size:13px;padding:2px 6px;min-height:30px;border-radius:8px}
 .rkl{margin:6px 2px 0;display:flex;flex-wrap:wrap;align-items:center;gap:6px}.rkl select{width:auto;flex:none}
+/* 특판 순위 카드(이슈 #471) */
+.rkl2{display:flex;flex-direction:column;gap:10px;margin-top:6px}.rkr{display:flex;flex-direction:column;gap:3px}.rkr.rkme{border-top:1px dashed var(--line);padding-top:8px}
+.rkb{display:flex;align-items:baseline;gap:8px;width:100%;background:none;border:0;padding:0;text-align:left;color:inherit;font:inherit;min-height:32px}
+.rkn{flex:none;width:18px;color:var(--mut)}.rkp{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rkb b{flex:none}
+.rkbar{display:block;height:6px;border-radius:3px;background:color-mix(in srgb,var(--brand-lb) 30%,transparent)}.rkbar.on{background:var(--brand-lb)}
+.rki{display:flex;flex-direction:column;gap:2px;padding-left:26px}.rki .row span:first-child{min-width:0;overflow-wrap:anywhere}
 
 /* 팀 현황 담당자 카드(이슈 #43): 이름·상태 한 줄, 숫자 3개, 주의 이유 */
 .bdc{display:flex;flex-direction:column;gap:0}
@@ -894,7 +900,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '91f3ccc'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = 'b8f91a7'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   window.__alphaS = S; // E2E 검사용(홈 실적 1분 기억 비우기, 이슈 #470)
   const MGR_ROLES = ['본부장', '관리자'];
@@ -2409,29 +2415,41 @@ function dateTaskText_(text, base) {
   }
   /* 월별 특판 판매 순위(이슈 #35, 본부장·관리자): 달 고르기(최근 6개월) → 상위 5명, '전체 보기'로 모두. 기준(경영박사 매출·주문 요청 잠정)을 함께 적는다 */
   const monthSel = (months, i, id) => '<select id="' + id + '" aria-label="달 고르기">' + months.map((m, k) => '<option value="' + k + '"' + (k === i ? ' selected' : '') + '>' + esc(m.label) + '</option>').join('') + '</select>';
-  function paintRankBox(box, rk, i, all) {
-    if (!box) return;
+  /* 특판 순위 카드(이슈 #471): 모든 사원이 이름·금액·수량·거래처 수를 본다. 줄 = 순위·이름·금액, 아래 1위 대비 막대와 'n개 · 거래처 n곳'.
+     줄을 누르면 제품별 '수량 · 금액'(1위는 처음부터 펼침). 처음 3명, '전체 n명 보기'. 보는 사람이 3위 밖이면 본인 줄을 아래에 붙인다.
+     1위 막대만 진하게, 메달·배지·빨간색 없음. 본부장·관리자 팀 현황(spRankBox)과 특판·재고 탭(spRank)이 같은 모양을 쓴다 */
+  function paintRankBox(box, rk, i, all, open) {
+    if (!box || !box.isConnected || !rk || !rk.months || !rk.months[i]) return;
     const m = rk.months[i];
-    const rows = all ? m.rows : m.rows.slice(0, 5);
-    box.innerHTML = cardLabel('특판 판매 순위') + '<div class="rkh">' + monthSel(rk.months, i, 'rkMonth') + '<span class="mu">' + esc(m.basisText) + '</span></div>' +
-      (rows.length ? '<div class="list">' + rows.map((x) => '<div class="row"><span>' + esc(x.rank + '위 ' + x.rep) + '</span><span class="mu">' + esc(x.amountText + ' · ' + x.qty + '개 · 거래처 ' + x.clients) + '</span></div>').join('') + '</div>' : '<span class="mu">이 달 특판 판매가 없습니다.</span>') +
-      (!all && m.rows.length > 5 ? '<button class="lnk" id="rkAll">전체 ' + m.rows.length + '명 보기</button>' : '') +
-      (rk.codeNeeded && rk.codeNeeded.length ? '<span class="mu">' + esc('품목을 찾지 못해 빠진 특판: ' + rk.codeNeeded.join(', ') + ' — 「특판」 시트에 품목코드를 넣어 주세요.') + '</span>' : '');
+    const rows = m.rows || [];
+    const opened = open || (rows[0] ? { [rows[0].rep]: 1 } : {});
+    const me = (m.mine && m.mine.rep) || (typeof S.viewAs === 'string' && S.viewAs) || (S.rep && S.rep.name); // 보는 중이면 그 사원(리뷰)
+    let show = all ? rows : rows.slice(0, 3);
+    const mine = !all && me ? rows.find((x) => x.rep === me && x.rank > 3) : null;
+    if (mine) show = show.concat([mine]);
+    const top = rows.length ? Math.max(1, rows[0].amount) : 1;
+    const sum = m.sumQty !== undefined ? m.sumQty + '개, ' + m.sumText : rows.reduce((n, x) => n + x.qty, 0) + '개';
+    const line = (x) => {
+      const its = (m.items || {})[x.rep] || [];
+      const isOpen = !!opened[x.rep];
+      const w = x.amount > 0 ? Math.max(2, Math.round((x.amount / top) * 100)) : 0;
+      return '<div class="rkr' + (x === mine ? ' rkme' : '') + '"><button class="rkb" data-rk="' + esc(x.rep) + '" aria-expanded="' + isOpen + '">' +
+        '<span class="rkn num">' + x.rank + '</span><span class="rkp">' + esc(x.rep) + '</span><b class="num">' + esc(x.amount > 0 ? x.amountText : '0원') + '</b></button>' +
+        (w ? '<i class="rkbar' + (x === rows[0] ? ' on' : '') + '" style="width:' + w + '%"></i>' : '') +
+        '<span class="mu sm">' + esc(x.qty + '개 · 거래처 ' + x.clients + '곳') + '</span>' +
+        (isOpen && its.length ? '<div class="rki">' + its.map((it) => '<div class="row sm"><span>' + esc(it.title) + '</span><span class="mu num">' + esc(it.qty + '개 · ' + it.amountText) + '</span></div>').join('') + '</div>' : '') + '</div>';
+    };
+    const miss = rk.codeNeeded && rk.codeNeeded.length ? '집계에서 빠진 특판: ' + rk.codeNeeded.join(', ') + ' — 「특판」 시트에 품목코드를 넣어 주세요.'
+      : rk.codeNeededCount ? '집계에서 빠진 특판 ' + rk.codeNeededCount + '건' : '';
+    box.innerHTML = '<div class="rkh"><b>특판 순위</b>' + monthSel(rk.months, i, 'rkMonth') + '</div>' +
+      '<span class="mu sm">' + esc(m.basisText + (rows.length ? ' · 모두 ' + sum : '')) + '</span>' +
+      (rows.length ? '<div class="rkl2">' + show.map(line).join('') + '</div>' : '<span class="mu">이 달 특판 판매가 없습니다.</span>') +
+      (!all && rows.length > 3 ? '<button class="lnk" id="rkAll">전체 ' + rows.length + '명 보기</button>' : '') +
+      (miss ? '<span class="mu sm">' + esc(miss) + '</span>' : '');
     box.querySelector('#rkMonth').onchange = (e) => paintRankBox(box, rk, Number(e.target.value), false);
     const allBtn = box.querySelector('#rkAll');
-    if (allBtn) allBtn.onclick = () => paintRankBox(box, rk, i, true);
-  }
-  /* 영업사원: 특판·재고 탭 맨 아래 작은 한 줄 — 1~3위 이름과 내 순위(남의 금액은 서버가 보내지 않음) */
-  function paintRankLine(box, rk, i) {
-    if (!box || !box.isConnected || !rk || !rk.months || !rk.specials) return;
-    const m = rk.months[i];
-    const top = m.top || m.rows.slice(0, 3);
-    const mine = m.mine !== undefined ? m.mine : null;
-    const total = m.total !== undefined ? m.total : m.rows.length;
-    // 달 고르기 옆에 글을 붙인다(글 앞 공백 없이, 사이는 CSS gap): 고르기 칸이 줄 전체를 차지해 다음 줄 글이 공백 한 칸으로 시작했다(12-28 점검)
-    box.innerHTML = monthSel(rk.months, i, 'rkLine') + '<span class="mu">특판 순위(' + esc(m.basisText) + ') ' +
-      esc(top.length ? top.map((x) => x.rank + '위 ' + x.rep).join(' · ') : '아직 없음') + (mine ? esc(' · 내 순위 ' + mine.rank + '위/' + total + '명(' + mine.amountText + ')') : '') + '</span>';
-    box.querySelector('#rkLine').onchange = (e) => paintRankLine(box, rk, Number(e.target.value));
+    if (allBtn) allBtn.onclick = () => paintRankBox(box, rk, i, true, opened);
+    box.querySelectorAll('[data-rk]').forEach((b) => { b.onclick = () => { const o = Object.assign({}, opened); if (o[b.dataset.rk]) delete o[b.dataset.rk]; else o[b.dataset.rk] = 1; paintRankBox(box, rk, i, all, o); }; });
   }
 
   /* 담당자 상세: 12개월 추이(전년 같은 달 선), 줄어든 거래처, 이탈 위험 거래처, 다녀온 곳, 이 사원 화면으로 보기 */
@@ -6613,10 +6631,9 @@ function dateTaskText_(text, base) {
     let h = '<b class="hd">특판·재고</b>';
     h += '<div class="sticky"><form class="search" id="sForm" role="search">' + IC.search + '<input id="sQ" placeholder="제품 이름(예: 헤모, 1.0)" aria-label="제품 이름" enterkeyhint="search" autocomplete="off" value="' + esc(q) + '"><button class="bt red" id="sGo">찾기</button></form></div>';
     if (recent.length) h += '<div class="btns" id="sRecent">' + recent.map((r) => '<span class="rc"><button class="chip' + (r === q ? ' on' : '') + '" data-q="' + esc(r) + '">' + esc(r) + '</button><button class="rx" data-del="' + esc(r) + '" aria-label="' + esc(r) + ' 검색 기록 지우기">×</button></span>').join('') + '</div>';
-    if (!q) h += '<div id="spList" class="cd" hidden></div>';
+    if (!q) h += '<div id="spList" class="cd" hidden></div><div id="spRank" class="cd" hidden></div>'; // 진행 중 특판 아래 같은 폭: 특판 순위(이슈 #471)
     if (!q && ownMgr()) h += '<button class="lnk" data-go="special" data-arg="new">특판 올리기</button>'; // 본부장·관리자만(이슈 #197)
     h += '<div id="sOut" style="display:flex;flex-direction:column;gap:12px"></div>';
-    if (!q) h += '<p id="spRank" class="rkl"></p>'; // 맨 아래 작게: 이번 달 특판 순위(이슈 #35)
     screenShell(h);
     plistRefresh(); // 검색용 제품 목록: 없거나 30분 지났으면 뒤에서 받는다(화면은 기다리지 않음)
     const run = () => { const v = $('#sQ').value.trim(); if (v) go('stock', v); };
@@ -6647,7 +6664,7 @@ function dateTaskText_(text, base) {
       $('#sOut').innerHTML = '<div class="empty" id="sEmpty" hidden>' + IC.box + '<b>어떤 제품을 찾을까요?</b><span>이름 일부(예: 헤모, 1.0)로 찾으면 창고별 수량과 입고 예정까지 보여 드립니다.</span></div>';
       // 검색창 아래: 진행 중 특판(빨리 팔 제품). 없거나 못 읽으면 검색 안내만
       const box = $('#spList');
-      await lastFirst('products', {}, (sp) => { paintSpecialList(box, sp); if (!sp.__error) paintRankLine(document.getElementById('spRank'), sp.specialRank, 0); });
+      await lastFirst('products', {}, (sp) => { paintSpecialList(box, sp); const rb = document.getElementById('spRank'); if (rb && !sp.__error && sp.specialRank && sp.specialRank.specials) { rb.hidden = false; paintRankBox(rb, sp.specialRank, 0, false); } });
       return;
     }
     lsSet('alphaStockRecent', [q].concat(recent.filter((r) => r !== q)).slice(0, 6));
