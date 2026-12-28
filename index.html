@@ -902,7 +902,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '818ff65'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = 'd6afa65'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   window.__alphaS = S; // E2E 검사용(홈 실적 1분 기억 비우기, 이슈 #470)
   const MGR_ROLES = ['본부장', '관리자'];
@@ -2690,7 +2690,7 @@ function dateTaskText_(text, base) {
   const memoKey = () => mustKey() + ':r'; // 마지막 계산 결과와 그때 보낸 조건
   const ROUTE_REUSE_MS = 30 * 60000;
   /** 「설정」 '동선 자동 계산'(이슈 #406): 끔이면 로그인 응답 routeAuto=false → 열어도 짜지 않고(아래 '동선 짜기'), 좌표도 미리 받지 않는다 */
-  const routeAuto = () => !(S.rep && S.rep.routeAuto === false);
+  const routeAuto = () => !!(S.rep && S.rep.routeAuto === true); // 이슈 #498: 기본은 눌러서 계산(예전 로그인 사본·옛 서버 답에 값이 없어도 끔)
   // 보는 중(이슈 #469 15:56): 그 사원 휴대폰 목록은 건드리지 않고 이 화면 기억(S.viewMust)에만 둔다 — 지역에서 고른 곳으로 동선 계산·길 안내까지
   const mustLoad = () => (viewing() ? (S.viewMust && S.viewMust.who === S.viewAs && S.viewMust.day === routeDayOf() ? S.viewMust.list.slice() : null) : lsGet(mustKey(), null));
   const mustSave = () => { if (viewing()) S.viewMust = { who: S.viewAs, day: routeDayOf(), list: S.must.slice() }; else lsSet(mustKey(), S.must); };
@@ -3053,12 +3053,15 @@ function dateTaskText_(text, base) {
     paint();
     if (!S.must.length) { $('#mAddBox').hidden = false; $('#mAddT').setAttribute('aria-expanded', 'true'); } // 들를 곳이 하나도 없으면 넣는 칸부터
     else if (arg === 'pick') $('#mOut').scrollIntoView({ block: 'start' });
-    // 열면 바로 계산(누를 것 없음). 같은 조건으로 30분 안에 계산한 결과가 있으면 그것을 쓴다(TMAP 다시 안 부름)
-    if (S.must.length && routeAuto()) {
+    // 열 때(이슈 #498): 같은 조건으로 30분 안에 계산한 결과가 있으면 그것을 보여 준다(TMAP 다시 안 부름).
+    // 없으면 고르는 중: 목록만 보이고 아래 '동선 짜기 (n곳)'를 눌러야 계산한다. 「설정」 '동선 자동 계산'=Y(예전 방식)이거나
+    // 지역 리스트·추가 화면에서 'n곳으로 동선 짜기'를 누르고 온 경우(arg 'plan')만 열자마자 계산한다
+    if (S.must.length) {
       const sig = JSON.stringify(routeParams());
       const memo = viewing() ? S.routeMemo : lsGet(memoKey(), null); // 보는 중에는 이 화면 기억에만
       if (memo && memo.sig === sig && memo.r && now_().getTime() - memo.at < ROUTE_REUSE_MS) routeShow(memo.r, S.must.slice(), true);
-      else planRoute(true);
+      else if (routeAuto() || arg === 'plan') planRoute(true);
+      else if (S.routeOn) planRoute(true, true); // 출발한 뒤(이슈 #469·#498 5번): 기억이 지났으면 순서는 그대로 두고 남은 곳 시각만 다시 받는다
     }
   }
   /** 일정에도 넣기(+ 추가에서 시간을 넣었을 때, 예전 '급한 일정 넣기'). 보는 중에는 넣지 않는다. 화면은 먼저 끝나고 서버 답은 뒤에서(이슈 #34) */
@@ -3174,8 +3177,8 @@ function dateTaskText_(text, base) {
       const allT = all && all.total > 1 ? routeAllLabel(all) : '';
       go.dataset.all = allT;
       go.innerHTML = '<span class="gol">' + (anyDone ? '다음 출발' : '출발하기') + '</span><small class="gosm">' + (allT ? '<span class="gos">' + esc(allT) + '</span>' : '<span class="gon">' + esc(next.client) + '</span><span class="gos">' + (go.dataset.href ? '까지 길 안내' : '\u00a0주소 확인') + '</span>') + '</small>';
-    } else if (ch.first) go.innerHTML = IC.nav + '동선 짜기';
-    else if (ch.any) go.textContent = '다시 짜기';
+    } else if (ch.first) go.innerHTML = IC.nav + '동선 짜기 (' + S.must.length + '곳)';
+    else if (ch.any) go.textContent = '다시 짜기 (' + S.must.length + '곳)';
     else if (next && !go.dataset.href) go.innerHTML = '<span class="gon">' + esc(next.client) + '</span> <span class="gos">주소 확인</span>';
     else if (next) go.innerHTML = '<span class="gon">' + esc(next.client) + '</span> <span class="gos">길 안내</span>';
     else go.textContent = '동선 짜기';
@@ -3267,6 +3270,7 @@ function dateTaskText_(text, base) {
       return;
     }
     if (S.routeBusy) { sum.innerHTML = '<span class="sr">도착 시각 계산 중</span>'; return; }
+    if (!routeAuto() && n && (!r || ch.any)) { sum.textContent = r ? '바꾼 뒤 다시 짜기를 누르세요.' : '갈 곳을 정한 뒤 동선 짜기를 누르세요.'; return; } // 이슈 #498
     const parts = [];
     if (r && !ch.any) {
       if (r.engine === '구역') parts.push(r.mapWhy && !r.stops.some((x) => x.arrive) ? r.mapWhy : r.stops.some((x) => x.arrive) ? '추정 시각(구역 순서)' : '구역 순서(도착 시각 없음)'); // 까닭 한 줄(이슈 #463)
@@ -3487,21 +3491,21 @@ function dateTaskText_(text, base) {
         : ($('#fRes').querySelector('.freg') ? '' : '<p class="mu">찾는 곳이 없습니다. 이름의 일부만 적어 보세요.</p>');
       askKm();
     };
-    const close = () => {
+    const close = (plan) => {
       ov.remove();
       document.body.classList.remove('rfull-on');
       document.removeEventListener('keydown', esc_);
-      if (!changed) return;
+      if (!changed && !(plan === true && !S.routeBase && S.must.length && $('#mOut'))) return; // 이슈 #498: 바꾼 것 없이 'n곳으로 동선 짜기'를 눌러도 아직 안 짰으면 계산
       S.routeTouched = true;
       mustSave();
       if (S.routePaint) S.routePaint();
-      if (S.must.length && $('#mOut')) planRoute(false);
+      if (S.must.length && $('#mOut') && (plan === true || routeAuto())) planRoute(false); // 이슈 #498: 'n곳으로 동선 짜기'만 계산, 닫기(X)는 목록만
       if ($('#mAddT')) $('#mAddT').focus();
     };
     const esc_ = (e) => { if (e.key === 'Escape') close(); };
     document.addEventListener('keydown', esc_);
-    $('#fClose').onclick = close;
-    $('#fDone').onclick = close;
+    $('#fClose').onclick = () => close(false);
+    $('#fDone').onclick = () => close(S.must.length > 0);
     let tm = null;
     $('#fQ').oninput = () => { clearTimeout(tm); tm = setTimeout(paint, 200); };
     $('#fQ').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(tm); paint(); } };
@@ -3570,8 +3574,10 @@ function dateTaskText_(text, base) {
     // 멀리 있는 곳(이슈 #438): 위쪽 노란 상자·'모두 빼고 다시 짜기'·줄 안 빨간 글 대신 그 줄만 옅은 노랑 + 한 줄 + '이곳 빼기'(아래 stopRow far)
     // 도착 시각 자리(오른쪽): 계산 전·계산 중이면 회색 빈칸, 끝나면 그 자리에 'HH:MM / 도착'. 칸 크기가 같아 계산 전후로 줄이 움직이지 않는다(이슈 #419)
     const busy = !!S.routeBusy; // 계산 중이면 지난 시각 대신 회색 칸(이슈 #438: 빼고 다시 계산하는 동안 옛 시각이 남지 않게)
+    // 짠 뒤 목록·출발지·시각을 바꿨으면(이슈 #498, 눌러서 계산하는 방식) 옛 번호·도착 시각을 지우고 '다시 짜기 (n곳)'만 남긴다
+    const stale = !!r && !routeAuto() && routeChange().any;
     // 번호는 순서가 정해진 뒤에만(이슈 #438): 계산 중·아직 계산 전·계산 뒤 넣은 곳은 빈 원
-    const order = r && !S.routeBusy;
+    const order = r && !S.routeBusy && !stale;
     const done = S.routeDone || {};
     o += '<div class="rl">';
     rows.forEach((x, k) => {
@@ -3584,13 +3590,13 @@ function dateTaskText_(text, base) {
       const atFx = x.fixed && !x.notPlaced && !x.passed && sub.indexOf(x.fixed + ' 약속') >= 0;
       const fxIn = atFx ? (x.late ? '<b class="redt">' + x.late + '분 늦음</b>' : x.wait ? x.wait + '분 여유' : '') : '';
       // 빼기 줄(이슈 #438)에서는 시각 아래 자리에 '빼기'가 오므로 '도착' 글자는 빼고(화면 낭독기는 '○○ 09:50 도착') 여유·늦음만
-      const time = x.arrive ? esc(x.arrive) + (fxIn ? '<small class="fxs" data-fx="' + si + '">' + fxIn + '</small>' : '') : busy && !x.unknown ? '<i class="k" aria-hidden="true"></i>' : noLoc;
+      const time = x.arrive && !stale ? esc(x.arrive) + (fxIn ? '<small class="fxs" data-fx="' + si + '">' + fxIn + '</small>' : '') : busy && !x.unknown ? '<i class="k" aria-hidden="true"></i>' : noLoc;
       // 지난 약속(이슈 #416-2)은 '시간 지남'을 이유 아래 줄에(처음부터 같은 자리라 계산 전후로 움직이지 않는다)
       const fx = !atFx && (x.fixed || x.notPlaced || x.passed) ? '<span class="fxs' + (x.passed ? ' pz' : '') + '" data-fx="' + si + '">' + (x.passed && !x.notPlaced && sub.indexOf(x.passed + ' 약속') >= 0 ? '<span class="mu sm">시간 지남</span>' : fxHtml(x)) + '</span>' : '';
       const isNew = fresh.indexOf(x.client) >= 0;
       const gone = done[x.client] || done[x.name];
       const far = !!x.notToday && !gone && !S.routeBusy;
-      o += stopRow({ k: k, key: x.name, name: x.client, sub: sub, fx: fx, time: time, at: si, arrive: x.arrive,
+      o += stopRow({ k: k, key: x.name, name: x.client, sub: sub, fx: fx, time: time, at: si, arrive: stale ? '' : x.arrive,
         cls: (far ? ' far' : '') + (gone ? ' done' : ''), wait: !order || si < 0, mark: gone && rnew() ? '✓' : '',
         tags: (isNew ? '<span class="nw">새로 넣음</span>' : '') + (gone ? '<span class="nw">기록함</span>' : ''),
         drop: !gone && !viewingLock(), far: far ? '혼자 멀리 있어 ' + km(x.extraKm) + '를 더 돌아갑니다' : '' });
@@ -3841,7 +3847,8 @@ function dateTaskText_(text, base) {
       why: Object.assign({}, S.routeWhy), rec: recGet() };
     if (!apply()) return;
     if (!S.routeUndo || !S.routeUndo.live) S.routeUndo = { snap: snap, live: true };
-    S.routeBusy = S.must.length ? 'busy' : ''; // 버튼 잠금·번호 빈 원(계산 전까지)
+    const auto = routeAuto(); // 이슈 #498: 끔(기본)이면 목록만 바꾸고 '다시 짜기 (n곳)'를 눌러 한 번만 계산
+    S.routeBusy = auto && S.must.length ? 'busy' : S.routeFlight ? S.routeBusy : ''; // 버튼 잠금·번호 빈 원(계산 전까지). 눌러서 계산 중이면 잠금 그대로(리뷰)
     if (S.routePaint) S.routePaint();
     const box = $('#mUndo');
     if (box) {
@@ -3854,6 +3861,7 @@ function dateTaskText_(text, base) {
     S.routeUndoT = setTimeout(() => { if (S.routeUndo) S.routeUndo.live = false; if ($('#mUndo')) $('#mUndo').hidden = true; routeBarSync(); }, ROUTE_UNDO_MS);
     clearTimeout(S.routeReplanT);
     if (!S.must.length) { S.routeLast = null; S.routeBase = null; if (S.routePaint) S.routePaint(); return; }
+    if (!auto) return;
     // 그 사이 다른 탭으로 가면 다시 계산하지 않는다(동선 탭을 다시 열 때 새로 계산)
     S.routeReplanT = setTimeout(() => { S.routeBusy = ''; if ($('#mHead')) planRoute(false); }, ROUTE_REPLAN_MS);
   }
@@ -6479,7 +6487,7 @@ function dateTaskText_(text, base) {
     const sig = JSON.stringify(areaParams(list));
     if (st.fill && st.fill.sig === sig) { routeKeep(sig, st.fill.r); const mk = viewing() ? null : lsGet(memoKey(), null); if (mk) { mk.at = st.fill.at; lsSet(memoKey(), mk); } }
     S.routeTouched = false;
-    go('route');
+    go('route', 'plan'); // 이슈 #498: 지역 리스트에서 고르고 온 것은 그 자체가 '동선 짜기'
   }
   // 특판·재고 탭: 검색창 아래 진행 중 특판 목록(한 줄에 품명·특가·마감). 없으면 검색 안내만
   function paintSpecialList(box, sp) {
