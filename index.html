@@ -912,7 +912,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '9ad82d3'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = 'e509cbc'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   window.__alphaS = S; // E2E 검사용(홈 실적 1분 기억 비우기, 이슈 #470)
   const MGR_ROLES = ['본부장', '관리자'];
@@ -2699,6 +2699,21 @@ function dateTaskText_(text, base) {
   const dropKey = () => mustKey() + ':x'; // 오늘 일정이지만 직접 뺀 곳(다시 열어도 다시 넣지 않는다)
   const memoKey = () => mustKey() + ':r'; // 마지막 계산 결과와 그때 보낸 조건
   const ROUTE_REUSE_MS = 30 * 60000;
+  /** 짠 동선 기억이 아직 쓸 만한가(이슈 #498 6번): 눌러서 짜는 방식이면 그날 안(열쇠가 날짜별), 출발한 뒤·자동 계산이면 예전처럼 30분 */
+  const memoFresh = (m) => {
+    const age = now_().getTime() - m.at;
+    if (routeAuto() || S.routeOn) return age < ROUTE_REUSE_MS;
+    return age >= 0 && fmtDate_(new Date(m.at), 'yyyy-MM-dd') === fmtDate_(now_(), 'yyyy-MM-dd');
+  };
+  /** 미리 짜 둔 동선(짤 때보다 늦은 출발 시각, 예: 07시에 09시 출발로)인데 출발 전에 그 시각(startAt, HH:mm)이 30분 넘게 지났는가.
+   *  '지금 출발'로 짠 동선·다음 근무일 동선·출발한 뒤는 아님(그대로 보여 준다) */
+  const memoLate = (m) => {
+    const t = m && m.r && /^(\d\d):(\d\d)$/.exec(String(m.r.startAt || ''));
+    if (!t || S.routeOn || planDay()) return false;
+    const mins = (d) => d.getHours() * 60 + d.getMinutes();
+    const start = Number(t[1]) * 60 + Number(t[2]);
+    return start > mins(new Date(m.at)) + 10 && mins(now_()) > start + 30;
+  };
   /** 「설정」 '동선 자동 계산'(이슈 #406): 끔이면 로그인 응답 routeAuto=false → 열어도 짜지 않고(아래 '동선 짜기'), 좌표도 미리 받지 않는다 */
   const routeAuto = () => !!(S.rep && S.rep.routeAuto === true); // 이슈 #498: 기본은 눌러서 계산(예전 로그인 사본·옛 서버 답에 값이 없어도 끔)
   // 보는 중(이슈 #469 15:56): 그 사원 휴대폰 목록은 건드리지 않고 이 화면 기억(S.viewMust)에만 둔다 — 지역에서 고른 곳으로 동선 계산·길 안내까지
@@ -3069,8 +3084,11 @@ function dateTaskText_(text, base) {
     if (S.must.length) {
       const sig = JSON.stringify(routeParams());
       const memo = viewing() ? S.routeMemo : lsGet(memoKey(), null); // 보는 중에는 이 화면 기억에만
-      if (memo && memo.sig === sig && memo.r && now_().getTime() - memo.at < ROUTE_REUSE_MS) routeShow(memo.r, S.must.slice(), true);
-      else if (routeAuto() || arg === 'plan') planRoute(true);
+      if (memo && memo.sig === sig && memo.r && memoFresh(memo) && !(arg === 'plan' && memoLate(memo))) {
+        routeShow(memo.r, S.must.slice(), true);
+        // 6번: 그날 다시 열면 짠 동선 그대로. 아직 출발 전인데 짠 출발 시각이 30분 넘게 지났으면 번호·시각을 지우고 '다시 짜기'
+        if (memoLate(memo)) { S.routeDirty = true; S.routeLate = true; headPaint(); listPaint(); routeBar(); }
+      } else if (routeAuto() || arg === 'plan') planRoute(true);
       else if (S.routeOn) planRoute(true, true); // 출발한 뒤(이슈 #469·#498 5번): 기억이 지났으면 순서는 그대로 두고 남은 곳 시각만 다시 받는다
     }
   }
@@ -3280,7 +3298,13 @@ function dateTaskText_(text, base) {
       return;
     }
     if (S.routeBusy) { sum.innerHTML = '<span class="sr">도착 시각 계산 중</span>'; return; }
-    if (!routeAuto() && n && (!r || ch.any)) { sum.textContent = r ? '바꾼 뒤 다시 짜기를 누르세요.' : '갈 곳을 정한 뒤 동선 짜기를 누르세요.'; return; } // 이슈 #498
+    const near = S.routeMode === 'pick' && !r && S.routeB && S.routeB.routeDay && n <= S.routeB.routeDay.near ? S.routeB.routeDay.near : 0; // 더 넣었으면 안 보임
+    if (!routeAuto() && n && !r && near) { // 이슈 #498: 기준 지점 가까이에 추천이 모자라면 이유와 더 고르는 길
+      sum.innerHTML = '가까운 추천은 ' + near + '곳입니다 · <button class="lnk" id="mMore">다른 지역에서 더 고르기</button>';
+      $('#mMore').onclick = () => $('#mAddT').click(); // 추가 화면(지역 이름으로 추가·지역 추천)
+      return;
+    }
+    if (!routeAuto() && n && (!r || ch.any)) { sum.textContent = r ? (S.routeLate && !ch.add && !ch.drop ? '짠 출발 시각이 지났습니다. 다시 짜기를 누르세요.' : '바꾼 뒤 다시 짜기를 누르세요.') : '갈 곳을 정한 뒤 동선 짜기를 누르세요.'; return; } // 이슈 #498
     const parts = [];
     if (r && !ch.any) {
       if (r.engine === '구역') parts.push(r.mapWhy && !r.stops.some((x) => x.arrive) ? r.mapWhy : r.stops.some((x) => x.arrive) ? '추정 시각(구역 순서)' : '구역 순서(도착 시각 없음)'); // 까닭 한 줄(이슈 #463)
@@ -3326,8 +3350,10 @@ function dateTaskText_(text, base) {
     if (done) return done + '곳 다녀왔습니다. ' + (n - done) + '곳 남았습니다.';
     const far = !S.routeBusy && S.routeLast && !routeChange().any ? rows.find((x) => x.notToday && !routeIsDone(x)) : null;
     if (far) return '들를 곳 ' + n + '곳입니다. ' + far.client + eunNeun(far.client) + ' 멀어서 빼는 것을 권합니다.';
-    if (S.routeMode === 'pick') { const rec = recGet(); return (rec.label && (rec.list || []).length ? rec.label + ' 쪽 추천 ' : '알파가 추천한 ') + n + '곳입니다. 안 갈 곳만 빼고 출발하세요.'; }
-    return (appt ? '오늘 약속 ' + appt + '곳을 포함해 ' : '') + '들를 곳 ' + n + '곳입니다. 안 갈 곳은 빼고 출발하세요.';
+    // 눌러서 짜는 방식(이슈 #498)에서 아직 안 짰거나 바꾼 뒤면 '출발' 대신 '동선 짜기'를 말한다
+    const go = !routeAuto() && !S.routeOn && (!S.routeLast || routeChange().any) ? (S.routeLast ? '다시 짜기' : '동선 짜기') + '를 누르세요.' : '출발하세요.';
+    if (S.routeMode === 'pick') { const rec = recGet(); return (rec.label && (rec.list || []).length ? rec.label + ' 쪽 추천 ' : '알파가 추천한 ') + n + '곳입니다. 안 갈 곳만 빼고 ' + go; }
+    return (appt ? '오늘 약속 ' + appt + '곳을 포함해 ' : '') + '들를 곳 ' + n + '곳입니다. 안 갈 곳은 빼고 ' + go;
   }
   /** '다른 지역 추천' 칩: 알파 추천 상태(직접 고른 곳·다녀온 곳·출발 없음)에서만. 지역 목록은 한 번 받아 둔다(visit_list regions=Y) */
   function routeChips() {
@@ -3917,6 +3943,7 @@ function dateTaskText_(text, base) {
     S.routePrev = memo ? null : prev;
     S.routeBase = sent;
     S.routeDirty = false;
+    S.routeLate = false;
     S.routeErr = '';
     routePaintAll();
     if (S.routePrev) toOutTop($('#mOut')); // 다시 짠 결과는 목록 맨 위부터
