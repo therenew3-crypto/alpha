@@ -824,7 +824,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '42039aa'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = 'd69cda5'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -2837,7 +2837,7 @@ function dateTaskText_(text, base) {
     if (S.routeBusy) { sum.innerHTML = '<span class="sr">도착 시각 계산 중</span>'; return; }
     const parts = [];
     if (r && !ch.any) {
-      if (r.engine === '구역') parts.push(r.stops.some((x) => x.arrive) ? '추정 시각(구역 순서)' : '구역 순서(도착 시각 없음)');
+      if (r.engine === '구역') parts.push(r.mapWhy && !r.stops.some((x) => x.arrive) ? r.mapWhy : r.stops.some((x) => x.arrive) ? '추정 시각(구역 순서)' : '구역 순서(도착 시각 없음)'); // 까닭 한 줄(이슈 #463)
       else {
         const drive = r.stops.reduce((s2, x) => s2 + (Number(x.legMin) || 0), 0) + (Number(r.returnLegMin) || 0);
         if (drive > 0) parts.push('운전 ' + hmText(drive));
@@ -3313,7 +3313,7 @@ function dateTaskText_(text, base) {
     const noPlace = x.unknown || x.unlocated || x.noAddress;
     const sub = [x.arrive ? x.arrive + ' 도착' : '', why].filter(Boolean).join(' · ');
     const leg = x.legMin !== null && x.legMin !== undefined ? '앞 곳에서 ' + (km1(x.legKm) ? km1(x.legKm) + ' · ' : '') + x.legMin + '분' : '';
-    const memo = [x.noAddress ? '주소 없음' : x.unlocated && !x.unknown ? '주소로 위치를 찾지 못해 순서에서 뺐습니다' : '', x.pref ? '원장 성향: ' + x.pref : '', x.contact ? '연락: ' + x.contact : ''].filter(Boolean);
+    const memo = [x.noAddress ? '주소 없음' : x.address && !x.unknown && !navUrl(x) && !S.routeBusy ? '주소: ' + x.address : '', x.unlocated && !x.unknown && !x.noAddress ? '주소로 위치를 찾지 못해 순서에서 뺐습니다' : '', x.pref ? '원장 성향: ' + x.pref : '', x.contact ? '연락: ' + x.contact : ''].filter(Boolean);
     const ov = document.createElement('div');
     ov.className = 'rsheet';
     ov.innerHTML = '<div class="dim" data-close="1"></div><div class="sh" role="dialog" aria-modal="true" aria-labelledby="mShT"><h2 id="mShT">' + esc(x.client) + '</h2>' +
@@ -3321,7 +3321,10 @@ function dateTaskText_(text, base) {
       memo.map((m) => '<p class="mu sm">' + esc(m) + '</p>').join('') +
       // 길 안내는 좌표로만(이슈 #438). 계산 중이면 잠그고, 계산이 끝났는데 좌표가 없으면 '주소 찾기'
       (navUrl(x) && !noPlace ? '<a class="shi" target="_blank" rel="noopener" href="' + esc(navUrl(x)) + '">길 안내</a>'
-        : S.routeBusy && !noPlace ? '<button class="shi" disabled aria-disabled="true">길 안내(순서를 정한 뒤)</button>' : '<button class="shi" data-addr="' + esc(x.input || x.client) + '">주소 찾기</button>') +
+        : S.routeBusy && !noPlace ? '<button class="shi" disabled aria-disabled="true">길 안내(순서를 정한 뒤)</button>'
+        // 좌표가 없어도 주소가 있으면 그 주소로 지도 앱을 연다(이슈 #463). '주소 찾기'는 주소가 정말 없을 때만
+        : x.address && !x.unknown && !x.noAddress ? '<a class="shi" target="_blank" rel="noopener" href="https://map.kakao.com/link/search/' + esc(encodeURIComponent(x.address)) + '">지도에서 보기</a>'
+        : '<button class="shi" data-addr="' + esc(x.input || x.client) + '">주소 찾기</button>') +
       (x.phone ? '<a class="shi" href="tel:' + esc(String(x.phone).replace(/[^\d+]/g, '')) + '">전화</a>' : '') +
       (x.unknown ? '' : '<button class="shi" data-go="visit" data-arg="' + esc(x.client) + '">거래처 보기</button>') +
       (x.lat && !noPlace ? '<button class="shi" data-park="1">주차장 찾기</button><div class="parkbox" hidden></div>' : '') +
