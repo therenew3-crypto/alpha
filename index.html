@@ -799,7 +799,7 @@ button.fli{cursor:pointer}
 .gbars em{font-style:normal;font-size:12px;font-weight:700;white-space:nowrap;margin-bottom:4px}
 .gbars>span>i{width:100%;background:var(--g-bar);border-radius:4px 4px 0 0;min-height:1px}.gbars>span>i.on{background:var(--g-ok)}
 .ggoal{position:absolute;left:0;right:0;border-top:2px dashed var(--ink);pointer-events:none}
-.grecv{gap:12px}.grv{display:grid;grid-template-columns:56px minmax(0,1fr) 72px;gap:10px;align-items:center}.grv>span:first-child{font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.grv>b{text-align:right;white-space:nowrap}
+.grecv{gap:12px}.grv{display:grid;grid-template-columns:56px minmax(0,1fr) max-content;gap:10px;align-items:center}.grv>span:first-child{font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.grv>b{text-align:right;white-space:nowrap}
 .gst{display:flex;gap:2px;height:20px}.gst i{display:block;border-radius:5px}
 .gtodo .lk{min-height:52px;font-size:16px}.gtodo .lk span{text-align:left}.gtodo .lk b{white-space:nowrap;flex:none}.sc .gdl{display:flex;justify-content:space-between}.gmore>summary{padding:12px 0;font-weight:700}
 @media (min-width:900px){.gcard .grid3{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}}
@@ -831,6 +831,15 @@ button.fli{cursor:pointer}
 .fli.fon{background:color-mix(in srgb,var(--brand-hi) 40%,var(--card))}
 .fhint{margin:8px 2px 0;font-size:14px;color:var(--mut)}
 .amore .row.aon{background:color-mix(in srgb,var(--brand-hi) 40%,var(--card));margin:0 -16px;padding-left:16px;padding-right:16px}
+
+/* 이슈 #479 5번: 사원별 미수 금액 칸은 금액 길이만큼(억 단위가 카드 밖으로 나갔다), 맨 위 기준일 줄이 보이면 게이지 기준일 줄은 숨김 */
+.sc:has(#stale) .gasof{display:none}
+.gtot{flex-wrap:wrap}.gtx{flex:1 1 0;min-width:108px}.gtx .big{white-space:normal;word-break:keep-all}/* 전체 금액이 길면(억 단위·글자 130%) 원 아래로·띄어쓰기에서 줄바꿈 */
+.sc .row.lk>span.mu[aria-hidden]:last-child{flex:none}/* 더보기 줄: 글자가 커져도 ›가 칸 밖으로 나가지 않게 */
+.gtr{width:min(148px,36vw);height:min(148px,36vw)}.gtr>svg{width:100%;height:100%}.gtx .big{font-size:min(26px,6.6vw)}/* 좁은 화면(320·360px): 원을 조금 줄여 금액이 한 줄에 들어가게 */
+.gtr>b{font-size:min(40px,9vw)}.gtr>b small{font-size:min(19px,4.4vw)}/* 좁은 화면·큰 글자: 원 안 달성률이 원 밖으로 나가지 않게(이슈 #479) */
+.rl .srow{flex-wrap:wrap}.rl .srow>.fxs{flex:0 1 auto;min-width:0;white-space:normal}.rl .srow>.fxs>.tg{white-space:normal;line-height:1.3}/* 동선 카드: 할 일과 '오늘 동선에 넣지 못함'이 한 줄에 안 들어가면 다음 줄로(이슈 #479) */
+.sc .row.lk>span.mu[aria-hidden]:last-child,.list>.row.lk>span.mu[aria-hidden]:last-child{flex:none;padding-right:4px}/* 더보기 줄: 왼쪽 글이 줄어들어 ›가 칸 안에 */
 
 </style>
 </head>
@@ -881,7 +890,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '9561888'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '31e3e84'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   window.__alphaS = S; // E2E 검사용(홈 실적 1분 기억 비우기, 이슈 #470)
   const MGR_ROLES = ['본부장', '관리자'];
@@ -1696,6 +1705,9 @@ function dateTaskText_(text, base) {
       el = $('#stale');
     }
     el.innerHTML = html;
+    // 지난 값이 보이는 동안 '새로 고치는 중'은 10초까지만(이슈 #479 4번): 넘으면 지난 값은 그대로 두고 표시만 끈다(새 답이 오면 그대로 바꿔 그림)
+    clearTimeout(staleNote.tm);
+    if (html.indexOf('새로 고치는 중') >= 0) { const k = (el.dataset.k = String(Date.now())); staleNote.tm = setTimeout(() => { const e = $('#stale'); if (e && e.dataset.k === k) { const keep = html.split(' · 새로 고치는 중')[0]; if (keep && keep.indexOf('새로 고치는 중') < 0) e.innerHTML = keep; else e.remove(); } }, 10000); } // 기준일 줄은 남긴다(리뷰 L1)
     return el;
   }
   const staleDone = () => { const el = $('#stale'); if (el) el.remove(); };
@@ -2184,17 +2196,21 @@ function dateTaskText_(text, base) {
       (pace === null || pace === undefined ? '' : '<line x1="' + c + '" y1="1" x2="' + c + '" y2="' + (sw + 8) + '" stroke="' + tick + '" stroke-width="' + (size > 120 ? 3 : 2) + '" transform="rotate(' + pace * 3.6 + ' ' + c + ' ' + c + ')"></line>') + '</svg>';
   }
   const gOn = (x) => (x.ahead ? 'var(--g-ok)' : 'var(--g-late)');
+  // '목표 600만 원' / 목표가 없으면 '목표 미정'(서버 goalText가 이미 '목표 미정'이라 '목표 목표 미정'이 됐다, 이슈 #479 5번)
+  const gGoal = (x) => (x.goal > 0 || !/미정/.test(String(x.goalText)) ? '목표 ' + x.goalText : '목표 미정');
+  // 원 안 금액은 짧게(이슈 #479 5번: '3억 4,000만 원'이 원 테두리를 넘었다): 3.4억 · 4,000만 · 5,000원. 전체 금액은 눌러서 아래 칸에
+  const gTiny = (n) => { const v = Math.abs(Number(n) || 0); const sg = Number(n) < 0 ? '-' : ''; return Math.round(v / 1e4) >= 1e4 ? sg + (Math.round(v / 1e7) / 10).toLocaleString('ko-KR') + '억' : v >= 1e4 ? sg + Math.round(v / 1e4).toLocaleString('ko-KR') + '만' : sg + v.toLocaleString('ko-KR') + '원'; };
   function gaugeHtml(b0, g) {
     const per = G_PER.some((x) => x[0] === S.gPer) ? S.gPer : 'month';
     const t = g.total[per];
     const pace = g.pace[per];
     const label = per === 'day' ? g.labels.day : g.labels[per];
     let h = '<div class="btns" id="gPer" role="tablist">' + G_PER.map((x) => '<button class="chip' + (x[0] === per ? ' on' : '') + '" role="tab" aria-selected="' + (x[0] === per) + '" data-gper="' + x[0] + '">' + esc(x[1] || g.labels.day) + '</button>').join('') + '</div>';
-    h += '<span class="mu sm">' + esc('매출 ' + g.asOf.slice(5) + '까지 반영') + '</span>';
+    h += '<span class="mu sm gasof">' + esc('매출 ' + g.asOf.slice(5) + '까지 반영') + '</span>'; // 맨 위 '…까지 반영 · 새로 고치는 중'이 보이면 숨김(이슈 #479 5번, screens.css)
     // 전체 달성(짙은 카드, 강조는 여기 하나)
-    h += '<div class="cd dark gtot" role="img" aria-label="' + esc(label + ' 달성 ' + (t.pct === null ? '목표 미정' : t.pct + '%') + ', 매출 ' + t.saleText + ', 목표 ' + t.goalText) + '">' +
+    h += '<div class="cd dark gtot" role="img" aria-label="' + esc(label + ' 달성 ' + (t.pct === null ? '목표 미정' : t.pct + '%') + ', 매출 ' + t.saleText + ', ' + gGoal(t)) + '">' +
       '<span class="gtr">' + gRing(148, 15, t.pct, t.pct === null ? null : pace, '#9DECE6', '#2B666B', '#FFFFFF') + '<b>' + (t.pct === null ? esc('—') : esc(t.pct) + '<small>%</small>') + '</b></span>' +
-      '<span class="gtx"><span class="mu2">' + esc(label + ' 매출') + '</span><b class="big">' + esc(t.saleText) + '</b><span class="mu2">' + esc('목표 ' + t.goalText) + '</span>' +
+      '<span class="gtx"><span class="mu2">' + esc(label + ' 매출') + '</span><b class="big">' + esc(t.saleText) + '</b><span class="mu2">' + esc(gGoal(t)) + '</span>' +
       (t.left !== null ? '<b>' + esc(t.leftText + ' 남음') + '</b>' : '') +
       (pace !== null && t.pct !== null ? '<span class="mu2 sm">' + esc('흰 선: 오늘 계획 ' + pace + '%') + '</span>' : '') +
       (per === 'day' && g.dayRest ? '<span class="mu2 sm">' + esc('쉬는 날이라 하루 목표 없음') + '</span>' : '') +
@@ -2210,15 +2226,15 @@ function dateTaskText_(text, base) {
     if (divs.length > 1) h += '<div class="gseg" role="tablist">' + ['전체'].concat(divs).map((n) => '<button role="tab" aria-pressed="' + (n === dv) + '" class="' + (n === dv ? 'on' : '') + '" data-gdiv="' + esc(n) + '">' + esc(n.replace(/^영업/, '')) + '</button>').join('') + '</div>';
     h += '<div class="grid3">' + reps.map((r) => {
       const x = r[per];
-      return '<button class="grp' + (r === cur ? ' on' : '') + '" aria-pressed="' + (r === cur) + '" data-gwho="' + esc(r.name) + '" aria-label="' + esc(r.name + ' ' + (x.pct === null ? '목표 미정, 매출 ' + x.saleText : x.pct + '%, 매출 ' + x.saleText + ' / 목표 ' + x.goalText)) + '">' +
-        '<span class="grg">' + gRing(90, 10, x.pct, x.pct === null ? null : pace, x.pct === null ? 'var(--g-rest)' : gOn(x), 'var(--g-rest)', 'var(--ink)') + '<b' + (x.pct === null ? ' class="sm"' : '') + '>' + esc(x.pct === null ? x.saleText : String(x.pct)) + '</b></span>' +
+      return '<button class="grp' + (r === cur ? ' on' : '') + '" aria-pressed="' + (r === cur) + '" data-gwho="' + esc(r.name) + '" aria-label="' + esc(r.name + ' ' + (x.pct === null ? '목표 미정, 매출 ' + x.saleText : x.pct + '%, 매출 ' + x.saleText + ' / ' + gGoal(x))) + '">' +
+        '<span class="grg">' + gRing(90, 10, x.pct, x.pct === null ? null : pace, x.pct === null ? 'var(--g-rest)' : gOn(x), 'var(--g-rest)', 'var(--ink)') + '<b' + (x.pct === null ? ' class="sm"' : '') + '>' + esc(x.pct === null ? gTiny(x.sale) : String(x.pct)) + '</b></span>' +
         '<b class="gn">' + esc(r.name) + '</b><span class="mu sm">' + esc(x.pct === null ? '목표 미정' : x.saleText + ' / ' + x.goalText) + '</span></button>';
     }).join('') + '</div>';
     if (cur) {
       const x = cur[per];
       const gap = x.pct === null || pace === null ? '' : x.pct >= pace ? '계획보다 ' + (x.pct - pace) + '%p 앞' : '계획보다 ' + (pace - x.pct) + '%p 뒤';
       h += '<div class="gcur"><div class="row"><b>' + esc(cur.name) + '</b><span class="mu">' + esc(gap) + '</span></div><div class="grid3 gnum">' +
-        '<span><i>남은 목표</i><b>' + esc(x.left === null ? '목표 미정' : x.leftText) + '</b></span><span><i>이번 달 방문</i><b>' + esc(cur.visits + '곳') + '</b></span><span><i>장기 미수</i><b>' + esc(cur.longText || '0원') + '</b></span></div>' +
+        (x.left === null ? '<span><i>' + esc(per === 'day' ? '매출' : (per === 'year' ? '올해' : '이번 달') + ' 매출') + '</i><b>' + esc(x.saleText) + '</b></span>' : '<span><i>남은 목표</i><b>' + esc(x.leftText) + '</b></span>') + '<span><i>이번 달 방문</i><b>' + esc(cur.visits + '곳') + '</b></span><span><i>장기 미수</i><b>' + esc(cur.longText || '0원') + '</b></span></div>' +
         (isMgr() && !S.viewAs ? '<button class="bt" id="gAs" data-rep="' + esc(cur.name) + '">' + esc(cur.name + ' 화면 보기') + '</button>' : '') + '</div>';
     }
     h += '</div>';
@@ -2230,7 +2246,7 @@ function dateTaskText_(text, base) {
       h += '<div class="cd gday"><b class="gh">하루 매출</b><span class="mu">' + esc(g.dayGoal ? '목표를 넘긴 날 ' + over + '일 / 영업일 ' + g.days.length + '일' : '영업일 ' + g.days.length + '일 · 하루 목표 미정') + '</span>' +
         '<div class="gbars" role="img" aria-label="' + esc('하루 매출 ' + g.days.length + '일, 가장 큰 날 ' + big.d.slice(5) + ' ' + big.amountText) + '">' +
         (g.dayGoal ? '<i class="ggoal" style="bottom:' + (g.dayGoal / top * 100).toFixed(1) + '%"></i>' : '') +
-        g.days.map((d) => '<span><em>' + (d === big ? esc(d.amountText.replace(/ 원$/, '')) : '') + '</em><i style="height:' + (d.amount / top * 100).toFixed(1) + '%" class="' + (g.dayGoal && d.amount >= g.dayGoal ? 'on' : '') + '"></i></span>').join('') + '</div>' +
+        g.days.map((d) => '<span><em>' + (d === big ? esc(gTiny(d.amount)) : '') + '</em><i style="height:' + (d.amount / top * 100).toFixed(1) + '%" class="' + (g.dayGoal && d.amount >= g.dayGoal ? 'on' : '') + '"></i></span>').join('') + '</div>' +
         '<div class="gdl mu sm"><span>' + esc(g.days[0].d.slice(5)) + '</span><span>' + esc(g.days[g.days.length - 1].d.slice(5)) + '</span></div>' +
         (g.dayGoal ? '<span class="mu sm">' + esc('점선은 하루 목표 ' + g.dayGoalText) + '</span>' : '') + '</div>';
     }
@@ -5777,7 +5793,7 @@ function dateTaskText_(text, base) {
   function renderMore() {
     let h = '<b class="hd">더보기</b>';
     if (isLogi()) return renderMoreLogi();
-    const row = (attr, icon, title, sub) => '<button class="row lk" ' + attr + '><span style="display:flex;gap:12px;align-items:center"><span class="qi" style="width:40px;height:40px;border-radius:13px;display:flex;align-items:center;justify-content:center;background:var(--bg2);flex:none">' + icon + '</span><span><b>' + esc(title) + '</b>' + (sub ? '<br><span class="mu">' + esc(sub) + '</span>' : '') + '</span></span><span class="mu">›</span></button>';
+    const row = (attr, icon, title, sub) => '<button class="row lk" ' + attr + '><span style="display:flex;gap:12px;align-items:center"><span class="qi" style="width:40px;height:40px;border-radius:13px;display:flex;align-items:center;justify-content:center;background:var(--bg2);flex:none">' + icon + '</span><span><b>' + esc(title) + '</b>' + (sub ? '<br><span class="mu">' + esc(sub) + '</span>' : '') + '</span></span><span class="mu" aria-hidden="true">›</span></button>';
     if (ownMgr()) h += '<div id="perf"></div>'; // 영업은 홈으로 옮김(이슈 #470)
     h += '<div class="cd"><div class="list">' +
       row('data-go="record"', IC.pen, '방문 기록', '적거나 말하거나 카톡 캡처로 정리해서 저장') +
