@@ -774,6 +774,35 @@ button.fli{cursor:pointer}
 .rqks .rqch button[aria-checked=true]{border-color:var(--ink);font-weight:700}
 #rqUndo{position:fixed;left:12px;right:12px;bottom:calc(92px + env(safe-area-inset-bottom));max-width:576px;margin:0 auto;background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;z-index:21;font-size:15px}
 #rqUndo[hidden]{display:none}#rqUndo .lnk{color:var(--bg);text-decoration:underline}
+/* 관리자·본부장 홈 게이지(이슈 #460, 시안 색 그대로). 어두운 화면은 회색 원·글자만 바꾼다 */
+.sc{--g-ok:#0E8F88;--g-late:#E08A00;--g-rest:light-dark(#DDE2E9,#34405A);--g-long:#C2352B;--g-short:light-dark(#A9B6C6,#6E7E96);--g-bar:light-dark(#B5D9D6,#2E5653)}
+.gtot{flex-direction:row;align-items:center;gap:20px;padding:22px 20px;border-radius:22px}
+.gtr{position:relative;width:148px;height:148px;flex:none;display:block}
+.gtr>b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:40px;font-weight:800;line-height:1}
+.gtr>b small{font-size:19px;font-weight:700}
+.gtx{display:flex;flex-direction:column;gap:4px;min-width:0}.gtx .big{font-size:26px;line-height:1.15;white-space:nowrap}.gtx>b:not(.big){font-size:15px;margin-top:6px}
+.gcard{border-radius:22px;gap:14px;padding:18px 14px 14px}
+.ghd{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 4px;flex-wrap:wrap}.gh{font-size:19px;font-weight:700}
+.glg{display:flex;align-items:center;gap:5px;font-size:13px;color:var(--mut);flex-wrap:wrap}.glg i{width:10px;height:10px;border-radius:5px;display:inline-block;margin-left:7px}.glg i:first-child{margin-left:0}
+.gok{background:var(--g-ok)}.glate{background:var(--g-late)}.glong{background:var(--g-long)}.gshort{background:var(--g-short)}
+.gseg{display:flex;background:var(--bg2);border-radius:12px;padding:4px}
+.gseg button{flex:1;min-height:44px;border:0;border-radius:9px;font-size:15px;font-weight:600;color:var(--ink);background:transparent;font-family:var(--font)}.gseg button.on{background:var(--card)}
+.gcard .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.grp{border:0;border-radius:16px;background:transparent;padding:10px 2px 12px;display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--ink);font-family:var(--font);min-width:0}.grp.on{background:var(--bg2)}
+.grg{position:relative;width:90px;height:90px;display:block}.grg>b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:25px;font-weight:800}.grg>b.sm{font-size:13px;font-weight:700}
+.gn{font-size:16px;line-height:1.2}.grp .mu{line-height:1.2;text-align:center}
+.gcur{border-top:1px solid var(--line);padding:14px 4px 4px;display:flex;flex-direction:column;gap:12px}.gcur .row b{font-size:17px}
+.gnum span{display:flex;flex-direction:column}.gnum i{font-style:normal;font-size:13px;color:var(--mut)}.gnum b{font-size:18px}
+.gday,.grecv,.gtodo{border-radius:22px;padding:18px}
+.gbars{position:relative;height:168px;margin-top:18px;border-bottom:1.5px solid var(--line);display:flex;align-items:flex-end;gap:4px}
+.gbars>span{flex:1 1 0;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
+.gbars em{font-style:normal;font-size:12px;font-weight:700;white-space:nowrap;margin-bottom:4px}
+.gbars>span>i{width:100%;background:var(--g-bar);border-radius:4px 4px 0 0;min-height:1px}.gbars>span>i.on{background:var(--g-ok)}
+.ggoal{position:absolute;left:0;right:0;border-top:2px dashed var(--ink);pointer-events:none}
+.grecv{gap:12px}.grv{display:grid;grid-template-columns:56px minmax(0,1fr) 72px;gap:10px;align-items:center}.grv>span:first-child{font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.grv>b{text-align:right;white-space:nowrap}
+.gst{display:flex;gap:2px;height:20px}.gst i{display:block;border-radius:5px}
+.gtodo .lk{min-height:52px;font-size:16px}.gtodo .lk span{text-align:left}.gtodo .lk b{white-space:nowrap;flex:none}.sc .gdl{display:flex;justify-content:space-between}.gmore>summary{padding:12px 0;font-weight:700}
+@media (min-width:900px){.gcard .grid3{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}}
 
 </style>
 </head>
@@ -824,7 +853,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = 'd69cda5'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '104e638'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   const MGR_ROLES = ['본부장', '관리자'];
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -2076,6 +2105,105 @@ function dateTaskText_(text, base) {
       repNums(r, tab).map((n) => '<span><i>' + esc(n[0]) + '</i><b>' + esc(n[1]) + '</b>' + (n[3] ? '<i>' + esc(n[3]) + '</i>' : '') + '</span>').join('') + '</span>' +
       (r.flag ? '<span class="flag' + (r.urgent ? '' : ' gy') + '">' + esc(r.flag) + '</span>' : '') + '</button>').join('') + '</div>';
   }
+  /* ---------- 1-2a. 관리자·본부장 홈 윗부분(이슈 #460, 대표 12-28 '시안대로'): 기간 → 전체 달성 → 사원별 원형 게이지 → 하루 매출 → 사원별 미수 → 지금 확인할 것 ----------
+   * 숫자는 서버 team(board=Y)의 gauge 그대로(화면은 고르기·그리기만). 순위 번호·점수·상벌 문구는 없다(대표 12-21). 끄기 「설정」 '관리자 홈 예전 화면'=Y(서버가 gauge를 안 줌) */
+  const G_PER = [['day', ''], ['month', '이번 달'], ['year', '올해']];
+  // 원형 게이지 SVG: pct(0~, 100 넘으면 가득), pace(흰 선·짙은 선, 없으면 null). 목표 미정이면 회색 원만
+  function gRing(size, sw, pct, pace, color, rest, tick) {
+    const c = size / 2;
+    const r = c - sw / 2 - (tick ? 3 : 0);
+    const p = pct === null ? 0 : Math.max(0, Math.min(pct, 100));
+    const gap = p > 0 && p < 100 ? 5 : 0;
+    const restLen = pct === null ? 100 : Math.max(0, 100 - p - gap * 2);
+    return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '" aria-hidden="true"><g transform="rotate(-90 ' + c + ' ' + c + ')" fill="none" stroke-width="' + sw + '" stroke-linecap="round">' +
+      (restLen > 0 ? '<circle cx="' + c + '" cy="' + c + '" r="' + r + '" stroke="' + rest + '" pathLength="100" stroke-dasharray="' + restLen + ' 100" stroke-dashoffset="' + -(p + gap) + '"></circle>' : '') +
+      (p > 0 ? '<circle cx="' + c + '" cy="' + c + '" r="' + r + '" stroke="' + color + '" pathLength="100" stroke-dasharray="' + p + ' 100"></circle>' : '') + '</g>' +
+      (pace === null || pace === undefined ? '' : '<line x1="' + c + '" y1="1" x2="' + c + '" y2="' + (sw + 8) + '" stroke="' + tick + '" stroke-width="' + (size > 120 ? 3 : 2) + '" transform="rotate(' + pace * 3.6 + ' ' + c + ' ' + c + ')"></line>') + '</svg>';
+  }
+  const gOn = (x) => (x.ahead ? 'var(--g-ok)' : 'var(--g-late)');
+  function gaugeHtml(b0, g) {
+    const per = G_PER.some((x) => x[0] === S.gPer) ? S.gPer : 'month';
+    const t = g.total[per];
+    const pace = g.pace[per];
+    const label = per === 'day' ? g.labels.day : g.labels[per];
+    let h = '<div class="btns" id="gPer" role="tablist">' + G_PER.map((x) => '<button class="chip' + (x[0] === per ? ' on' : '') + '" role="tab" aria-selected="' + (x[0] === per) + '" data-gper="' + x[0] + '">' + esc(x[1] || g.labels.day) + '</button>').join('') + '</div>';
+    h += '<span class="mu sm">' + esc('매출 ' + g.asOf.slice(5) + '까지 반영') + '</span>';
+    // 전체 달성(짙은 카드, 강조는 여기 하나)
+    h += '<div class="cd dark gtot" role="img" aria-label="' + esc(label + ' 달성 ' + (t.pct === null ? '목표 미정' : t.pct + '%') + ', 매출 ' + t.saleText + ', 목표 ' + t.goalText) + '">' +
+      '<span class="gtr">' + gRing(148, 15, t.pct, t.pct === null ? null : pace, '#9DECE6', '#2B666B', '#FFFFFF') + '<b>' + (t.pct === null ? esc('—') : esc(t.pct) + '<small>%</small>') + '</b></span>' +
+      '<span class="gtx"><span class="mu2">' + esc(label + ' 매출') + '</span><b class="big">' + esc(t.saleText) + '</b><span class="mu2">' + esc('목표 ' + t.goalText) + '</span>' +
+      (t.left !== null ? '<b>' + esc(t.leftText + ' 남음') + '</b>' : '') +
+      (pace !== null && t.pct !== null ? '<span class="mu2 sm">' + esc('흰 선: 오늘 계획 ' + pace + '%') + '</span>' : '') +
+      (per === 'day' && g.dayRest ? '<span class="mu2 sm">' + esc('쉬는 날이라 하루 목표 없음') + '</span>' : '') +
+      (t.noGoal ? '<span class="mu2 sm">' + esc('목표 미정 ' + t.noGoal + '명은 목표 합에서 빠짐') + '</span>' : '') +
+      (t.other ? '<span class="mu2 sm">' + esc('그 밖(사원 아닌 담당) ' + t.otherText + ' 포함') + '</span>' : '') + '</span></div>';
+    // 사원별 원형 게이지: 본부 고르기(본부가 둘 이상일 때), 달성률 높은 순, 목표 미정은 맨 뒤
+    const divs = (b0.divisions || []).map((d) => d.name).filter((n) => g.reps.some((r) => r.division === n));
+    const dv = divs.length > 1 && divs.indexOf(S.gDiv) >= 0 ? S.gDiv : '전체';
+    const reps = g.reps.filter((r) => dv === '전체' || r.division === dv).slice()
+      .sort((a, b) => (b[per].pct === null ? -1 : b[per].pct) - (a[per].pct === null ? -1 : a[per].pct) || b[per].sale - a[per].sale);
+    const cur = reps.find((r) => r.name === S.gWho) || reps[reps.length - 1];
+    h += '<div class="cd gcard"><div class="ghd"><b class="gh">사원별 목표 달성</b><span class="glg"><i class="gok"></i>계획대로<i class="glate"></i>계획보다 뒤</span></div>';
+    if (divs.length > 1) h += '<div class="gseg" role="tablist">' + ['전체'].concat(divs).map((n) => '<button role="tab" aria-pressed="' + (n === dv) + '" class="' + (n === dv ? 'on' : '') + '" data-gdiv="' + esc(n) + '">' + esc(n.replace(/^영업/, '')) + '</button>').join('') + '</div>';
+    h += '<div class="grid3">' + reps.map((r) => {
+      const x = r[per];
+      return '<button class="grp' + (r === cur ? ' on' : '') + '" aria-pressed="' + (r === cur) + '" data-gwho="' + esc(r.name) + '" aria-label="' + esc(r.name + ' ' + (x.pct === null ? '목표 미정, 매출 ' + x.saleText : x.pct + '%, 매출 ' + x.saleText + ' / 목표 ' + x.goalText)) + '">' +
+        '<span class="grg">' + gRing(90, 10, x.pct, x.pct === null ? null : pace, x.pct === null ? 'var(--g-rest)' : gOn(x), 'var(--g-rest)', 'var(--ink)') + '<b' + (x.pct === null ? ' class="sm"' : '') + '>' + esc(x.pct === null ? x.saleText : String(x.pct)) + '</b></span>' +
+        '<b class="gn">' + esc(r.name) + '</b><span class="mu sm">' + esc(x.pct === null ? '목표 미정' : x.saleText + ' / ' + x.goalText) + '</span></button>';
+    }).join('') + '</div>';
+    if (cur) {
+      const x = cur[per];
+      const gap = x.pct === null || pace === null ? '' : x.pct >= pace ? '계획보다 ' + (x.pct - pace) + '%p 앞' : '계획보다 ' + (pace - x.pct) + '%p 뒤';
+      h += '<div class="gcur"><div class="row"><b>' + esc(cur.name) + '</b><span class="mu">' + esc(gap) + '</span></div><div class="grid3 gnum">' +
+        '<span><i>남은 목표</i><b>' + esc(x.left === null ? '목표 미정' : x.leftText) + '</b></span><span><i>이번 달 방문</i><b>' + esc(cur.visits + '곳') + '</b></span><span><i>장기 미수</i><b>' + esc(cur.longText || '0원') + '</b></span></div>' +
+        (isMgr() && !S.viewAs ? '<button class="bt" id="gAs" data-rep="' + esc(cur.name) + '">' + esc(cur.name + ' 화면 보기') + '</button>' : '') + '</div>';
+    }
+    h += '</div>';
+    // 하루 매출(이번 달 영업일): 하루 목표를 넘긴 날만 진하게, 점선 = 하루 목표
+    if (g.days.length) {
+      const top = Math.max(g.dayGoal, ...g.days.map((d) => d.amount)) * 1.12 || 1;
+      const over = g.days.filter((d) => g.dayGoal && d.amount >= g.dayGoal).length;
+      const big = g.days.reduce((m, d) => (d.amount > m.amount ? d : m), g.days[0]);
+      h += '<div class="cd gday"><b class="gh">하루 매출</b><span class="mu">' + esc(g.dayGoal ? '목표를 넘긴 날 ' + over + '일 / 영업일 ' + g.days.length + '일' : '영업일 ' + g.days.length + '일 · 하루 목표 미정') + '</span>' +
+        '<div class="gbars" role="img" aria-label="' + esc('하루 매출 ' + g.days.length + '일, 가장 큰 날 ' + big.d.slice(5) + ' ' + big.amountText) + '">' +
+        (g.dayGoal ? '<i class="ggoal" style="bottom:' + (g.dayGoal / top * 100).toFixed(1) + '%"></i>' : '') +
+        g.days.map((d) => '<span><em>' + (d === big ? esc(d.amountText.replace(/ 원$/, '')) : '') + '</em><i style="height:' + (d.amount / top * 100).toFixed(1) + '%" class="' + (g.dayGoal && d.amount >= g.dayGoal ? 'on' : '') + '"></i></span>').join('') + '</div>' +
+        '<div class="gdl mu sm"><span>' + esc(g.days[0].d.slice(5)) + '</span><span>' + esc(g.days[g.days.length - 1].d.slice(5)) + '</span></div>' +
+        (g.dayGoal ? '<span class="mu sm">' + esc('점선은 하루 목표 ' + g.dayGoalText) + '</span>' : '') + '</div>';
+    }
+    // 사원별 미수(미수 탭 '일반'과 같은 줄·합계): 장기 빨강·단기 회색, 누르면 미수 탭
+    const rv = g.recv;
+    if (rv.total) {
+      const mx = Math.max(...rv.rows.map((x) => x.long + x.short), rv.other, 1);
+      h += '<button class="cd lk grecv" data-go="recv"><span class="row"><b class="gh">사원별 미수</b><b>' + esc(rv.totalText) + '</b></span>' +
+        '<span class="glg"><i class="glong"></i>' + esc('장기 ' + rv.longText) + '<i class="gshort"></i>' + esc('단기 ' + rv.shortText) + '</span>' +
+        rv.rows.map((x) => '<span class="grv"><span>' + esc(x.name) + '</span><span class="gst" aria-label="' + esc(x.name + ' 장기 ' + x.longText + ', 합계 ' + x.sumText) + '"><i class="glong" style="width:' + (x.long / mx * 100).toFixed(1) + '%"></i><i class="gshort" style="width:' + (x.short / mx * 100).toFixed(1) + '%"></i></span><b>' + esc(x.sumText) + '</b></span>').join('') +
+        (rv.other ? '<span class="mu sm">' + esc('그 밖(담당 없음·사원 아닌 담당) ' + rv.otherText) + '</span>' : '') + '</button>';
+    }
+    // 지금 확인할 것: 지금 홈의 점검 가운데 할 일 3~4줄(누르면 해당 목록), 나머지 카드는 아래 '더 보기'
+    const ck = ((b0.checks && b0.checks.items) || []).slice(0, b0.lessBuy ? 3 : 4);
+    if (ck.length || b0.lessBuy) {
+      h += '<div class="cd gtodo"><b class="gh">지금 확인할 것</b>' + ck.map((x, i) => '<button class="row lk" data-gck="' + i + '"><span>' + esc(x.text) + '</span><b>' + esc(((x.targets || []).length ? x.targets.length + '곳 ' : '') + '›') + '</b></button>').join('') +
+        (b0.lessBuy ? '<button class="row lk" id="gLess"><span>' + esc('작년보다 크게 줄어든 거래처') + '</span><b>' + esc(((b0.lessBuy.clients || []).length ? b0.lessBuy.clients.length + '곳 ' : '') + '›') + '</b></button>' : '') + '</div>';
+    }
+    return h;
+  }
+  function gaugeBind(b0, repaint) {
+    $$('[data-gper]', scr()).forEach((el) => { el.onclick = () => { S.gPer = el.dataset.gper; repaint(); }; });
+    $$('[data-gdiv]', scr()).forEach((el) => { el.onclick = () => { S.gDiv = el.dataset.gdiv; repaint(); }; });
+    $$('[data-gwho]', scr()).forEach((el) => { el.onclick = () => { S.gWho = el.dataset.gwho; repaint(); }; });
+    $$('[data-gck]', scr()).forEach((el) => {
+      const x = ((b0.checks && b0.checks.items) || [])[Number(el.dataset.gck)];
+      el.onclick = () => { if (x && x.go) go(x.go); else { const m = $('#gMore', scr()); if (m) { m.open = true; m.scrollIntoView({ block: 'start' }); } } };
+    });
+    if ($('#gLess')) $('#gLess').onclick = () => { if ((b0.lessBuy.clients || []).length && ownMgr()) { S.lessNames = b0.lessBuy.clients.slice(); S.acFilter = { st: 'L', rep: '', region: '', n: 50 }; go('portfolio'); } };
+    if ($('#gAs')) $('#gAs').onclick = (e) => {
+      const name = e.currentTarget.dataset.rep;
+      const sel = document.getElementById('viewAs');
+      if (sel && !sel.hidden && Array.from(sel.options).some((o) => o.value === name)) { sel.value = name; S.tab = 'today'; sel.onchange(); window.scrollTo(0, 0); } else toast('이 화면에서는 사원 고르기를 쓸 수 없습니다.');
+    };
+    $$('.grecv[data-go]', scr()).forEach((el) => { el.onclick = () => go('recv'); });
+  }
   function paintBoard(b0) {
     if (b0.__error) return screenShell(errCard(b0.__error));
     // 본부 칩을 고르면 큰 카드도 그 본부 기준(이슈 #99). 담당자 목록·표는 원래대로 b0에서 거른다
@@ -2140,7 +2268,14 @@ function dateTaskText_(text, base) {
     if (b.specialRank) h += '<div class="cd" id="spRankBox"></div>';
     h += '<div id="trailHome"></div><div id="reportHome"></div>';
     h += (b.notes || []).map((n) => '<p class="mu">' + esc(n) + '</p>').join(''); // 맨 아래 '데이터 기준'은 맨 위 '매출 MM-DD까지'와 겹쳐 뺐다
+    // 관리자·본부장 홈 윗부분(이슈 #460): 게이지가 오면 위에 두고, 지금까지의 카드는 지우지 않고 '더 보기'로 접는다
+    const gg = b0.gauge && b0.gauge.reps ? b0.gauge : null;
+    if (gg) h = gaugeHtml(b0, gg) + '<details class="gmore" id="gMore"' + (S.gMore ? ' open' : '') + '><summary class="lnk">더 보기(팀 현황·알파 제안·점검·담당자별)</summary>' + h + '</details>';
     screenShell(h);
+    if (gg) {
+      gaugeBind(b0, () => paintBoard(b0));
+      $('#gMore').ontoggle = (e) => { S.gMore = e.currentTarget.open; };
+    }
     $$('[data-sort]', scr()).forEach((el) => { el.onclick = () => { S.boardSort = el.dataset.sort; paintBoard(b0); }; });
     $$('[data-div]', scr()).forEach((el) => { el.onclick = () => { S.boardDiv = el.dataset.div; paintBoard(b0); }; });
     $$('[data-tab2]', scr()).forEach((el) => { el.onclick = () => { S.boardTab = el.dataset.tab2; lsSet('alphaBoardTab', S.boardTab); paintBoard(b0); }; });
