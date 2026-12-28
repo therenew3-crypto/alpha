@@ -567,7 +567,7 @@ details.cd>summary{list-style:none;cursor:pointer}
 /* 영업 확인(이슈 #437): 줄 = 이름·출고일(왼쪽 누르면 자세히) + 오른쪽 단추 하나, 창 안 네 가지(한 줄에 하나·설명 작은 글씨), 아래 5초 되돌리기 */
 .scw{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line)}.scw:first-child{border-top:0}.scw .scr{border-top:0;flex:1;min-width:0}
 .scb{flex:none;min-height:40px;padding:0 12px;font-size:14px;white-space:nowrap}.scb.on{color:var(--mut)}
-.scask{color:var(--redt)!important;font-size:13px!important}.sclead{display:block;margin:-4px 0 10px;font-size:14px}
+.scwt{display:block;margin:10px 0 4px;text-align:left}.scask{color:var(--redt)!important;font-size:13px!important}.sclead{display:block;margin:-4px 0 10px;font-size:14px}
 .scra{display:flex;flex-direction:column;gap:8px}.scra .bt{display:flex;flex-direction:column;align-items:flex-start;text-align:left;min-height:52px;padding:8px 14px;gap:1px}.scra .bt small{font-size:13px;color:var(--mut);font-weight:400}
 .scra .bt.on{border-color:var(--brand);background:var(--brand-hi)}
 #scUndo{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:14px;background:var(--ink);color:var(--card);padding:8px 8px 8px 16px;border-radius:14px;font-size:14.5px;max-width:92%;z-index:21}
@@ -890,7 +890,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '31e3e84'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '3d6756c'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   window.__alphaS = S; // E2E 검사용(홈 실적 1분 기억 비우기, 이슈 #470)
   const MGR_ROLES = ['본부장', '관리자'];
@@ -953,7 +953,7 @@ const GPT_URL = "";
   // 저장하는 기능(Router ROUTES의 POST·readOnly 아님과 같게, test/hold446.test.js가 맞춰 본다): 이 기기에서 마지막으로 저장한 시각을 남겨
   // 빠른 서버의 사본 먼저(hold, 이슈 #446 2단계)를 그 사본 뒤에 저장했으면 쓰지 않는다(본인이 방금 저장한 것이 빠진 사본을 '새것'처럼 두지 않게)
   const SAVED_OPS = { journal_create: 1, order_create: 1, schedule_create: 1, swap_create: 1, lead_create: 1, order_update: 1, swap_update: 1, journal_ack: 1, pin_change: 1, director_note: 1, client_kind: 1, match_add: 1, notice_ack: 1,
-    contact_log: 1, client_assign: 1, client_triage: 1, sub_save: 1, sub_update: 1, collect_save: 1, recv_check_save: 1, recv_class_save: 1, ship_check_save: 1, special_save: 1, suggest_act: 1, client_address: 1, client_pref: 1, reps_reload: 1 };
+    contact_log: 1, client_assign: 1, client_triage: 1, sub_save: 1, sub_update: 1, collect_save: 1, recv_check_save: 1, recv_class_save: 1, ship_check_save: 1, ship_check_delay: 1, special_save: 1, suggest_act: 1, client_address: 1, client_pref: 1, reps_reload: 1 };
   const SAVED_KEY = 'alphaSavedAt';
   const savedAt = () => { try { return Number(localStorage.getItem(SAVED_KEY)) || 0; } catch { return 0; } };
   const savedNow = () => { try { localStorage.setItem(SAVED_KEY, String(Date.now())); } catch { /* 저장이 막힌 브라우저 */ } };
@@ -1622,7 +1622,7 @@ function dateTaskText_(text, base) {
   function go(tab, arg) { S.arg = arg || ''; setTab(tab); window.scrollTo(0, 0); }
   // 저장하는 기능(ROUTES에서 POST이면서 readOnly가 아닌 것). 시험(test/viewas253.test.js)이 ROUTES와 같은지 본다: 새 저장 기능을 빠뜨리면 CI 실패
   const WRITE_OPS = ['journal_create', 'order_create', 'schedule_create', 'swap_create', 'lead_create', 'order_update', 'swap_update', 'journal_ack', 'pin_change', 'director_note', 'client_kind', 'notice_ack',
-    'contact_log', 'client_assign', 'client_triage', 'sub_save', 'sub_update', 'collect_save', 'recv_check_save', 'recv_class_save', 'ship_check_save', 'special_save', 'suggest_act', 'client_address', 'client_pref', 'reps_reload', 'match_add'];
+    'contact_log', 'client_assign', 'client_triage', 'sub_save', 'sub_update', 'collect_save', 'recv_check_save', 'recv_class_save', 'ship_check_save', 'ship_check_delay', 'special_save', 'suggest_act', 'client_address', 'client_pref', 'reps_reload', 'match_add'];
   // 준비 중인 기능(이슈 #258): 로그인(me)이 준 pending { 기능: 안내 문구 }. 이 기능을 부르는 자리는 숨기지 않고 회색으로 두고 한 줄 안내만(눌러도 저장되지 않음).
   // 되는 것처럼 말하는 안내 글(예: '사무실에 접수합니다')에는 data-offhide를 붙이면 준비 중일 때 감춘다.
   // 저장 기능을 부르는 새 자리를 만들 때는 그 버튼·입력칸을 상자 하나로 묶고 offBox(상자, 기능)를 부른다(#252 '주문 요청' 화면도 이 도우미로)
@@ -5112,7 +5112,7 @@ function dateTaskText_(text, base) {
   /* 거래처 발송 확인(이슈 #239 → #420 2번 시안): 위에 '확인 필요 n / 완료 n' 두 칸, 한 줄에 거래처·무엇을 확인할지·출고일, 오른쪽 경과 영업일.
      3영업일부터만 빨강. 같은 거래처·같은 출고일은 한 줄('2건'), 오래된 순서(중요 거래처는 같은 날짜 안에서만 위로), 7줄씩 더 보기.
      품목·메모·담당·전표는 줄을 누르면 아래에서 올라오는 창에서(메모는 서버가 물류·관리자·담당자에게만 보낸다). 답 적기 네 단추도 그 창 안, 영업은 보기만. */
-  const sc = { tab: 'open', n: 7, d: null };
+  const sc = { tab: 'open', n: 7, d: null, wopen: false };
   const SC_PAGE = 7;
   async function renderShipCheck(local) {
     // local: 영업 확인을 바꾼 뒤 휴대폰에서 고친 목록으로 다시 그린다(빠른 서버 사본이 따라오기 전에 다시 물으면 예전 상태가 보인다, 이슈 #437)
@@ -5141,7 +5141,7 @@ function dateTaskText_(text, base) {
       if (repCan) {
         // 영업: 한 줄 = 이름 / 무엇·출고일(완료는 고른 것 · 내가 확인 · 시각) / 물류팀에 확인 요청함, 오른쪽 단추 하나
         const sub = sc.tab === 'done' ? (it.repDone && it.repCheck ? esc(it.result) + ' · ' + esc(repWho(it.repCheck)) : esc(it.result || it.status) + ' · ' + esc(md(it.doneAt)))
-          : esc(md(it.date)) + ' 출고 · ' + (it._wait ? esc(it.answer && it.answer.planDate ? '예정 ' + md(it.answer.planDate) : '아직 안 보냄') : it.status === '미발송' ? esc(it.what || it.status) : esc(it.elapsed) + '영업일째');
+          : esc(md(it.date)) + ' 출고 · ' + (it._wait ? esc(it.answer && it.answer.planDate ? '예정 ' + md(it.answer.planDate) : '아직 안 보냄') : it.status === '미발송' ? esc(it.delay ? it.reason : it.what || it.status) : esc(it.elapsed) + '영업일째');
         return '<div class="scw"><button class="scr" data-sci="' + i + '"><span class="scr1"><b>' + name(it) + '</b></span><span class="mu">' + sub + '</span>' +
           (it.asked && sc.tab !== 'done' ? '<span class="mu scask">물류팀에 확인 요청함</span>' : '') + '</button>' +
           '<button class="bt bo scb' + (sc.tab === 'done' ? ' on' : '') + '" data-scp="' + i + '">' + (sc.tab === 'done' ? '바꾸기' : '상태 바꾸기') + '</button></div>';
@@ -5165,8 +5165,29 @@ function dateTaskText_(text, base) {
       // 출고 자료가 안 들어왔으면 '출고 자료가 아직 들어오지 않았습니다(사무실 확인)'(빈 목록을 '모두 확인됨'으로 믿지 않게, 이슈 #298)
       h += '<div class="cd"><span class="mu">' + esc(sc.tab === 'done' ? '아직 처리한 곳이 없습니다.' : d.outboundNote || '지금 확인할 곳이 없습니다.') + '</span></div>';
     }
+    // 아직 기다리는 출고(이슈 #483 1번): 물을 때가 안 된 출고·일부 품목만 늦는 출고. 접힌 한 줄, 누르면 거래처·품목·출고일·기다리는 이유
+    const waits = d.waits || [];
+    if (waits.length && sc.tab === 'open') {
+      h += '<button class="lnk sm scwt" id="scWait" aria-expanded="' + sc.wopen + '">아직 기다리는 출고 ' + waits.length + '건 ' + (sc.wopen ? '접기' : '보기') + '</button>';
+      if (sc.wopen) {
+        h += '<div class="cd scl">' + waits.map((it, i) => '<button class="scr" data-scw="' + i + '"><span class="scr1"><b>' + name(it) + '</b><em class="scn">' + esc(md(it.date)) + ' 출고</em></span>' +
+          '<span class="mu">' + esc(it.items) + '</span><span class="mu sm">' + esc(it.partial || it.waitWhy || it.status) + '</span></button>').join('') + '</div>';
+      }
+    }
     if (d.copyText && sc.tab === 'open') h += '<button class="bt bo wide" id="scCopy">물류팀에 보낼 글 복사</button>';
+    if (d.canDelay && !roView() && sc.tab === 'open') h += '<button class="lnk sm scwt" id="scDelay">품목으로 미발송 한꺼번에 적기</button>';
     screenShell(h);
+    const wb = $('#scWait');
+    if (wb) wb.onclick = () => { sc.wopen = !sc.wopen; renderShipCheck(true); };
+    // 대기 줄에서도 영업은 '아직 못 받음', 물류·관리자는 '아직 안 보냄(사유·예정일)'을 적는다(이슈 #483 2번)
+    $$('[data-scw]', scr()).forEach((b) => {
+      b.onclick = () => {
+        const it = waits[+b.dataset.scw];
+        if (repCan) { if (roView()) { toast('보는 중에는 바꿀 수 없습니다. 담당자 휴대폰에서 바꿔 주세요.'); return; } repSheet(it, d); } else shipSheet(it, can, d);
+      };
+    });
+    const dlb = $('#scDelay');
+    if (dlb) dlb.onclick = () => delaySheet();
     $$('[data-sct]', scr()).forEach((b) => { b.onclick = () => { sc.tab = b.dataset.sct; sc.n = SC_PAGE; renderShipCheck(); }; });
     const mo = $('#scMore');
     if (mo) mo.onclick = () => { sc.n += SC_PAGE; renderShipCheck(); };
@@ -5232,10 +5253,11 @@ function dateTaskText_(text, base) {
   /** 저장 결과로 휴대폰 목록 고치기. 되돌리기용으로 바꾸기 전 모습을 돌려준다 */
   function repPatch(it, r) {
     const d = sc.d;
-    const snap = { it: it, copy: JSON.parse(JSON.stringify(it)), items: d.items.slice(), done: (d.done || []).slice(), doneCount: d.doneCount, count: d.count };
+    const snap = { it: it, copy: JSON.parse(JSON.stringify(it)), items: d.items.slice(), done: (d.done || []).slice(), waits: (d.waits || []).slice(), doneCount: d.doneCount, count: d.count };
     const drop = (l) => l.filter((x) => x !== it);
     d.items = drop(d.items);
     d.done = drop(d.done || []);
+    d.waits = drop(d.waits || []); // 기다리는 출고 줄에서 바꾼 것(이슈 #483)
     const rc = { status: r.repStatus, memo: '', by: r.repBy, at: r.repAt };
     it.repCheck = rc;
     if (r.done) {
@@ -5254,7 +5276,7 @@ function dateTaskText_(text, base) {
     const d = sc.d;
     Object.keys(snap.it).forEach((k) => delete snap.it[k]);
     Object.assign(snap.it, snap.copy);
-    Object.assign(d, { items: snap.items, done: snap.done, doneCount: snap.doneCount, count: snap.count });
+    Object.assign(d, { items: snap.items, done: snap.done, waits: snap.waits, doneCount: snap.doneCount, count: snap.count });
   }
   /** 5초 동안 아래 한 줄 '…: 거래처가 받음 · 되돌리기' */
   let repUndoT = null;
@@ -5323,6 +5345,36 @@ function dateTaskText_(text, base) {
       if (answer === '미발송') Object.assign(body, { reason: v('[data-scr]'), planDate: v('[data-scp]') });
       ok.disabled = true;
       const r = await safe('ship_check_save', body);
+      ok.disabled = false;
+      if (r.__error) { toast(r.__error); return; }
+      toast(r.note);
+      close();
+      renderShipCheck();
+    };
+  }
+  /* 발송 지연 한꺼번에 적기(이슈 #483 3번, 물류·관리자): 품목 낱말·출고일 범위·사유·발송 예정일 → 담당 사원 화면에 '미발송 · 사유 · 발송 예정' */
+  function delaySheet() {
+    const prev = $('#scSheet');
+    if (prev) prev.remove();
+    const ov = document.createElement('div');
+    ov.id = 'scSheet';
+    ov.className = 'bsh';
+    ov.innerHTML = '<div class="bshb" data-x="1"></div><div class="bshp" role="dialog" aria-modal="true" aria-label="품목으로 미발송 적기"><i class="bshg" aria-hidden="true"></i>' +
+      '<b class="sgnm">품목으로 미발송 적기</b><span class="mu">맞는 출고가 담당 사원 화면에 미발송·사유·발송 예정일로 보입니다.</span>' +
+      '<div class="rcd"><label>품목 낱말<input data-dw maxlength="30" autocomplete="off" placeholder="예: HLB"></label><label>출고일 부터<input type="date" data-df></label><label>출고일 까지<input type="date" data-dt></label>' +
+      '<label>사유<input data-dr maxlength="60" autocomplete="off" placeholder="예: 재고 실사로 한꺼번에 출고"></label><label>발송 예정일<input type="date" data-dp></label></div>' +
+      '<button class="bt wide" data-dok>저장</button><button class="lnk sm shtg" data-x="1">닫기</button></div>';
+    document.body.appendChild(ov);
+    const close = () => { ov.remove(); document.removeEventListener('keydown', esc1); };
+    const esc1 = (e) => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', esc1);
+    $$('[data-x]', ov).forEach((x) => { x.onclick = close; });
+    requestAnimationFrame(() => ov.classList.add('on'));
+    const ok = $('[data-dok]', ov);
+    ok.onclick = async () => {
+      const v = (sel) => $(sel, ov).value.trim();
+      ok.disabled = true;
+      const r = await safe('ship_check_delay', { word: v('[data-dw]'), from: v('[data-df]'), to: v('[data-dt]'), reason: v('[data-dr]'), planDate: v('[data-dp]') });
       ok.disabled = false;
       if (r.__error) { toast(r.__error); return; }
       toast(r.note);
