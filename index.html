@@ -852,6 +852,16 @@ button.fli{cursor:pointer}
 .rqsm>summary{list-style:none;min-height:44px}.rqsm>summary::-webkit-details-marker{display:none}.rqsm[open]>summary .chev2{transform:rotate(180deg)}
 .rqt{flex-wrap:wrap}.rqt .sm{display:block;width:100%}
 #rqDone>summary{list-style:none}#rqDone>summary::-webkit-details-marker{display:none}
+/* 약속 입금일(이슈 #466 1번): 미수 탭 줄 '⋯' 창의 날짜·금액 한 줄(360px에서 줄바꿈), 합계 아래 '입금일 미정 n곳 모아 보기' 작은 글 */
+.rqdt{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}.rqdt input{flex:1 1 130px;min-width:0;box-sizing:border-box;min-height:46px;border:1.5px solid var(--line);border-radius:var(--r-sm);padding:0 12px;font:inherit;font-size:16px;background:var(--card);color:var(--ink);margin-top:0!important}
+.rqdt .bt{flex:1 1 100%;min-height:46px;margin:0}
+.rqund{display:block;background:none;border:0;padding:0;margin:-6px 0 0;font:inherit;font-size:14px;color:var(--mut);text-decoration:underline;text-align:left;cursor:pointer;min-height:32px}
+/* 카톡 기록 거래처 맞추기(이슈 #466 4번): 묶음 카드 하나에 후보 줄·찾기 칸·고른 뒤 버튼 하나 */
+.nfx{display:flex;flex-direction:column;gap:8px;word-break:keep-all}
+.nfx .nfp{text-align:left;border-top:1px solid var(--line)}.nfx .nfp:first-child{border-top:0}
+.nfx .nfp b{overflow-wrap:anywhere}
+.nfx .nfp[aria-pressed=true]{box-shadow:inset 3px 0 0 var(--ink)}.nfx .nfp[aria-pressed=true] b{text-decoration:underline}
+.nfa{display:flex;flex-direction:column;align-items:flex-start;gap:6px}.nfa .bt{width:100%;white-space:normal;line-height:1.3}.nfa .bt[hidden]{display:none}
 
 </style>
 </head>
@@ -902,7 +912,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = 'd6afa65'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '9ad82d3'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   window.__alphaS = S; // E2E 검사용(홈 실적 1분 기억 비우기, 이슈 #470)
   const MGR_ROLES = ['본부장', '관리자'];
@@ -965,7 +975,7 @@ const GPT_URL = "";
   // 저장하는 기능(Router ROUTES의 POST·readOnly 아님과 같게, test/hold446.test.js가 맞춰 본다): 이 기기에서 마지막으로 저장한 시각을 남겨
   // 빠른 서버의 사본 먼저(hold, 이슈 #446 2단계)를 그 사본 뒤에 저장했으면 쓰지 않는다(본인이 방금 저장한 것이 빠진 사본을 '새것'처럼 두지 않게)
   const SAVED_OPS = { journal_create: 1, order_create: 1, schedule_create: 1, swap_create: 1, lead_create: 1, order_update: 1, swap_update: 1, journal_ack: 1, pin_change: 1, director_note: 1, client_kind: 1, match_add: 1, notice_ack: 1,
-    contact_log: 1, client_assign: 1, client_triage: 1, sub_save: 1, sub_update: 1, collect_save: 1, recv_check_save: 1, recv_class_save: 1, recv_mark_save: 1, ship_check_save: 1, ship_check_delay: 1, special_save: 1, suggest_act: 1, client_address: 1, client_pref: 1, reps_reload: 1 };
+    contact_log: 1, client_assign: 1, client_triage: 1, sub_save: 1, sub_update: 1, collect_save: 1, recv_check_save: 1, recv_class_save: 1, recv_mark_save: 1, kakao_name_save: 1, ship_check_save: 1, ship_check_delay: 1, special_save: 1, suggest_act: 1, client_address: 1, client_pref: 1, reps_reload: 1 };
   const SAVED_KEY = 'alphaSavedAt';
   const savedAt = () => { try { return Number(localStorage.getItem(SAVED_KEY)) || 0; } catch { return 0; } };
   const savedNow = () => { try { localStorage.setItem(SAVED_KEY, String(Date.now())); } catch { /* 저장이 막힌 브라우저 */ } };
@@ -1634,7 +1644,7 @@ function dateTaskText_(text, base) {
   function go(tab, arg) { S.arg = arg || ''; setTab(tab); window.scrollTo(0, 0); }
   // 저장하는 기능(ROUTES에서 POST이면서 readOnly가 아닌 것). 시험(test/viewas253.test.js)이 ROUTES와 같은지 본다: 새 저장 기능을 빠뜨리면 CI 실패
   const WRITE_OPS = ['journal_create', 'order_create', 'schedule_create', 'swap_create', 'lead_create', 'order_update', 'swap_update', 'journal_ack', 'pin_change', 'director_note', 'client_kind', 'notice_ack',
-    'contact_log', 'client_assign', 'client_triage', 'sub_save', 'sub_update', 'collect_save', 'recv_check_save', 'recv_class_save', 'recv_mark_save', 'ship_check_save', 'ship_check_delay', 'special_save', 'suggest_act', 'client_address', 'client_pref', 'reps_reload', 'match_add'];
+    'contact_log', 'client_assign', 'client_triage', 'sub_save', 'sub_update', 'collect_save', 'kakao_name_save', 'recv_check_save', 'recv_class_save', 'recv_mark_save', 'ship_check_save', 'ship_check_delay', 'special_save', 'suggest_act', 'client_address', 'client_pref', 'reps_reload', 'match_add'];
   // 준비 중인 기능(이슈 #258): 로그인(me)이 준 pending { 기능: 안내 문구 }. 이 기능을 부르는 자리는 숨기지 않고 회색으로 두고 한 줄 안내만(눌러도 저장되지 않음).
   // 되는 것처럼 말하는 안내 글(예: '사무실에 접수합니다')에는 data-offhide를 붙이면 준비 중일 때 감춘다.
   // 저장 기능을 부르는 새 자리를 만들 때는 그 버튼·입력칸을 상자 하나로 묶고 offBox(상자, 기능)를 부른다(#252 '주문 요청' 화면도 이 도우미로)
@@ -5993,6 +6003,7 @@ function dateTaskText_(text, base) {
     if (ownMgr()) h += '<div id="perf"></div>'; // 영업은 홈으로 옮김(이슈 #470)
     h += '<div class="cd"><div class="list">' +
       row('data-go="record"', IC.pen, '방문 기록', '적거나 말하거나 카톡 캡처로 정리해서 저장') +
+      row('data-go="namefix" id="nfRow" hidden', IC.pen, '카톡 기록 거래처 맞추기', '카톡 반영 때 거래처를 못 맞춘 내 기록') + // 이슈 #466 4번: 맞출 기록이 있을 때만 보임
       row('data-go="order"', IC.box, '주문 요청', offOp('order_create') ? '준비 중 — 지금은 사무실에 직접 요청' : '고르면 바로 지금 재고(추정)·입고 예정') + // 준비 중인데 되는 것처럼 읽히지 않게(이슈 #298)
       row('data-go="ship"', IC.truck, '배송·송장 조회', '거래처 이름이나 송장번호로') +
       row('data-go="area"', IC.pin, '지역 방문 리스트', '갈 지역의 우선순위 거래처') +
@@ -6031,6 +6042,85 @@ function dateTaskText_(text, base) {
       if (r && !r.__error) toast(r.note || '사원 정보를 다시 읽었습니다.');
     };
     if (ownMgr()) loadPerf(S.arg === 'perf');
+    nfCount();
+  }
+  /* 카톡 기록 거래처 맞추기(이슈 #466 4번): 더보기 줄은 맞출 기록이 있을 때만(건수는 10분 기억, 뒤에서 한 번 묻는다) */
+  function nfCount() {
+    const el = $('#nfRow');
+    if (!el) return;
+    const who = (S.rep && S.rep.id) + '|' + (S.viewAs || '');
+    const show = (n) => {
+      const r = $('#nfRow');
+      if (!r || !n) return;
+      r.hidden = false;
+      const sub = r.querySelector('.mu');
+      if (sub) sub.textContent = '카톡 반영 때 거래처를 못 맞춘 내 기록 ' + n + '건';
+    };
+    if (S.nfMem && S.nfMem.who === who && Date.now() - S.nfMem.t < 600000) return show(S.nfMem.n);
+    runOp('kakao_name', { countOnly: 'Y', _bg: 1 }).then((r) => { if (r && !r.__error) { S.nfMem = { who: who, t: Date.now(), n: r.count || 0 }; show(r.count); } }).catch(() => {});
+  }
+  async function renderNameFix() {
+    const my = paintSeq;
+    const head = '<b class="hd">카톡 기록 거래처 맞추기</b>';
+    screenShell(head + '<div class="cd"><span class="mu">불러오는 중…</span></div>');
+    const d = await safe('kakao_name', {});
+    if (my !== paintSeq) return;
+    if (d.__error) return screenShell(head + errCard(d.__error));
+    S.nfMem = { who: (S.rep && S.rep.id) + '|' + (S.viewAs || ''), t: Date.now(), n: d.count || 0 };
+    const pick = (x, gi) => '<button class="row lk nfp" data-nfg="' + gi + '" data-nfc="' + esc(x.name) + '" aria-pressed="false"><span><b>' + esc(x.name) + '</b>' + (x.line ? '<br><span class="mu sm">' + esc(x.line) + '</span>' : '') + '</span></button>';
+    const card = (g, gi) => '<div class="cd nfx"><div class="rqr"><span class="rqn">' + esc(g.name) + '</span><span class="mu sm num">' + esc(g.count + '건' + (g.last ? ' · ' + g.last.slice(5) : '')) + '</span></div>' +
+      (g.text ? '<span class="mu sm">' + esc(g.text) + '</span>' : '') +
+      '<div class="list" data-nfl="' + gi + '">' + (g.picks.length ? g.picks.map((x) => pick(x, gi)).join('') : '<span class="mu sm">비슷한 거래처를 찾지 못했습니다. 아래에서 찾아 주세요.</span>') + '</div>' +
+      '<div class="rqf"><input type="search" enterkeyhint="search" autocomplete="off" data-nfq="' + gi + '" placeholder="다른 이름으로 찾기" aria-label="' + esc(g.name + ' 거래처 찾기') + '"><button class="bt bo" data-nff="' + gi + '">찾기</button></div>' +
+      '<div class="nfa"><button class="bt" data-nfs="' + gi + '" hidden></button><button class="lnk sm" data-nfn="' + gi + '">거래처가 아님</button></div></div>';
+    if (!d.groups || !d.groups.length) return screenShell(head + '<div class="cd"><span class="mu">맞출 기록이 없습니다.</span></div>');
+    screenShell(head + '<p class="mu sm">카톡 반영 때 거래처 목록에서 찾지 못한 내 기록입니다. 맞는 거래처를 고르면 같은 이름으로 적은 기록이 모두 바뀌고, 다음 카톡부터 바로 맞춥니다.</p>' +
+      d.groups.map(card).join('') + (d.more ? '<p class="mu sm">' + esc('그 밖에 ' + d.more + '개 이름은 위를 맞춘 뒤 보입니다.') + '</p>' : ''));
+    const box = scr();
+    const chosen = {};
+    const saveBtn = (gi) => $('[data-nfs="' + gi + '"]', box);
+    const wirePicks = (gi) => {
+      $$('[data-nfg="' + gi + '"]', box).forEach((b) => {
+        b.onclick = () => {
+          chosen[gi] = b.dataset.nfc;
+          $$('[data-nfg="' + gi + '"]', box).forEach((y) => y.setAttribute('aria-pressed', String(y === b)));
+          const sv = saveBtn(gi);
+          sv.hidden = false;
+          sv.textContent = chosen[gi] + '(으)로 ' + d.groups[gi].count + '건 맞추기';
+        };
+      });
+    };
+    d.groups.forEach((g, gi) => wirePicks(gi));
+    const find = async (gi) => {
+      const q = $('[data-nfq="' + gi + '"]', box).value.trim();
+      if (!q) return;
+      const r = await safe('kakao_name', { q: q });
+      if (r.__error) { toast(String(r.__error)); return; }
+      const l = $('[data-nfl="' + gi + '"]', box);
+      l.innerHTML = r.picks && r.picks.length ? r.picks.map((x) => pick(x, gi)).join('') : '<span class="mu sm">' + esc("'" + q + "'(으)로 찾은 거래처가 없습니다.") + '</span>';
+      chosen[gi] = '';
+      saveBtn(gi).hidden = true;
+      wirePicks(gi);
+    };
+    $$('[data-nff]', box).forEach((b) => { b.onclick = () => find(+b.dataset.nff); });
+    $$('[data-nfq]', box).forEach((i) => { i.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); find(+i.dataset.nfq); } }; });
+    const save = async (gi, input, btn) => {
+      if (roView()) { toast('보는 중에는 바꿀 수 없습니다. 담당자 휴대폰에서 바꿔 주세요.'); return; }
+      btn.disabled = true;
+      const r = await safe('kakao_name_save', Object.assign({ name: d.groups[gi].name }, input));
+      btn.disabled = false;
+      if (r.__error) { toast(String(r.__error)); return; }
+      toast(r.note);
+      S.nfMem = null;
+      renderNameFix();
+    };
+    $$('[data-nfs]', box).forEach((b) => { b.onclick = () => { const gi = +b.dataset.nfs; if (chosen[gi]) save(gi, { client: chosen[gi] }, b); }; });
+    $$('[data-nfn]', box).forEach((b) => {
+      b.onclick = () => {
+        if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = '한 번 더 누르면 거래처 아님으로 목록에서 뺍니다'; return; }
+        save(+b.dataset.nfn, { notClient: 'Y' }, b);
+      };
+    });
   }
   /* 내 실적 카드(이슈 #77): 숫자는 sales(daily)·mileage(months) 값 그대로. 누르면 제품군별 늘고 준 것 */
   async function loadPerf(openFirst, home) {
@@ -7724,7 +7814,7 @@ function dateTaskText_(text, base) {
     const k = d.rows.keys;
     const at = {};
     k.forEach((x, i) => { at[x] = i; });
-    d.__rows = d.rows.list.map((a) => ({ client: a[at.client], rep: a[at.r] >= 0 ? d.rows.reps[a[at.r]] : undefined, amount: a[at.amount], g: a[at.g], d: a[at.d], p: a[at.p], rd: a[at.rd], m: a[at.m], l: a[at.l] || [], mk: at.mk === undefined ? '' : a[at.mk] || '', ck: at.ck === undefined ? '' : a[at.ck] || '', n: recvNorm(a[at.client]) }));
+    d.__rows = d.rows.list.map((a) => ({ client: a[at.client], rep: a[at.r] >= 0 ? d.rows.reps[a[at.r]] : undefined, amount: a[at.amount], g: a[at.g], d: a[at.d], p: a[at.p], rd: a[at.rd], m: a[at.m], l: a[at.l] || [], mk: at.mk === undefined ? '' : a[at.mk] || '', ck: at.ck === undefined ? '' : a[at.ck] || '', pd: at.pd === undefined ? 0 : a[at.pd] || 0, pa: at.pa === undefined ? '' : a[at.pa], pt: at.pt === undefined ? '' : a[at.pt] || '', n: recvNorm(a[at.client]) }));
     d.__rows.forEach((x) => { x.c = recvCho(x.n); });
     return d.__rows;
   }
@@ -7738,7 +7828,7 @@ function dateTaskText_(text, base) {
     const paid = f.paid === 'none' ? (x) => x.d === null : f.paid ? (x) => x.d === null || x.d > Number(f.paid) : null;
     let l = recvRows(d).filter((x) => gs.indexOf(x.g) >= 0 && (!mine || x.m) && (!q || x.n.indexOf(q) >= 0 || (cho && x.c.indexOf(q) >= 0)) &&
       (f.rep === '' || (x.rep || '-') === f.rep) && (seg !== '일반' || !f.len || x.g === (f.len === '장기' ? 0 : 1)) &&
-      (f.plan === '' || (f.plan === 'Y' ? x.p : !x.p)) && (!paid || paid(x)));
+      (f.plan === '' || (f.plan === 'U' ? x.pd === 1 : f.plan === 'Y' ? x.p : !x.p)) && (!paid || paid(x)));
     if (f.sort === 'old') l = l.slice().sort((a, b) => (b.d === null ? 1e9 : b.d) - (a.d === null ? 1e9 : a.d) || b.amount - a.amount);
     else if (f.sort === 'name') l = l.slice().sort((a, b) => a.client.localeCompare(b.client, 'ko'));
     return { list: l, filtered: !!q || recvFCount(f) > 0 };
@@ -7780,7 +7870,7 @@ function dateTaskText_(text, base) {
     // 전체 줄로 그리는 묶음: 60곳씩, 아래 '더 보기'
     const toRow = (x) => ({ client: x.client, rep: x.rep, amountText: wonShortJs(x.amount), lines: x.l.map((t, i) => ({ text: t, red: i === 0 && !!x.rd })) });
     // 분류 바꾸기(이슈 #456 B): 줄 오른쪽 작은 '⋯' 하나(「설정」 끔·물류면 없음)
-    const rowL = (x, i) => { const v = toRow(x); return d.classOn || d.markOn ? row(v).replace('</b></span>', '</b><button class="rqk" data-rk="' + i + '" aria-label="' + esc(x.client + (d.markOn ? ' 확인 결과·분류 바꾸기' : ' 분류 바꾸기')) + '">⋯</button></span>') : row(v); };
+    const rowL = (x, i) => { const v = toRow(x); return d.classOn || d.markOn || (d.dateOn && x.g <= 1) ? row(v).replace('</b></span>', '</b><button class="rqk" data-rk="' + i + '" aria-label="' + esc(x.client + ' ' + [d.dateOn && x.g <= 1 ? '약속 입금일' : '', d.markOn ? '확인 결과' : '', d.classOn ? '분류 바꾸기' : ''].filter(Boolean).join('·')) + '">⋯</button></span>') : row(v); };
     // 소액(이슈 #473): 「설정」 '미수 소액 기준'(기본 1만 원) 미만은 묶음 아래 한 줄로 접는다(합계에는 그대로)
     const smallMin = Number(d.smallMin) || 0;
     const smallLb = smallMin ? wonShortJs(smallMin) + ' 미만' : '';
@@ -7810,6 +7900,7 @@ function dateTaskText_(text, base) {
     const asOf = d.asOf ? ' · ' + d.asOf.slice(5) + ' 기준' : '';
     let top = '';
     let h = '';
+    let undLink = '';
     if (seg === 'CB') {
       const cb = mineOn && d.mine ? d.mine.cb : d.cb;
       const cbRow = (x) => '<details class="rqi rqd"><summary><span class="rqr"><span class="rqn">' + esc(x.client) + '</span><b class="num">' + esc(x.usedText) + '</b></span>' +
@@ -7833,6 +7924,9 @@ function dateTaskText_(text, base) {
       const ckL = segL.filter((x) => x.ck);
       if (ckL.length) top.push('이 중 확인 마친 곳 ' + ckL.length + '곳 · ' + wonShortJs(ckL.reduce((s, x) => s + x.amount, 0))); // 합계 정의는 그대로(이슈 #473)
       const f = recvF();
+      // 입금일 미정(이슈 #466 1번): 약속 금액은 있는데 날짜가 없는 곳을 한 번에 모아 보기(필터 '회수 계획 · 입금일 미정'과 같음). 작은 글 한 줄
+      const und = seg === '일반' && f.plan !== 'U' ? segL.filter((x) => x.pd === 1 && !x.ck) : [];
+      if (und.length) undLink = '<button class="rqund" data-rund="1">' + esc((d.undatedText || '입금일 미정') + ' ' + und.length + '곳 모아 보기') + '</button>';
       if (!l.length && pk.filtered) h += none;
       else if (seg === '일반') {
         if (f.len !== '단기') h += lsec('long', '장기', l.filter((x) => x.g === 0));
@@ -7855,10 +7949,11 @@ function dateTaskText_(text, base) {
     }
     if (d.nameCheck && d.nameCheck.count && seg !== 'CB' && !mineOn) h += '<details class="cd" id="rtName"><summary class="row"><span>' + esc('이름 확인 ' + d.nameCheck.count + '곳 · ' + d.nameCheck.totalText + ' (세 칸 밖)') + '</span>' + CHEV + '</summary>' + d.nameCheck.items.map(row).join('') + '</details>';
     if (d.sum && !d.sum.ok) h += '<p class="mu sm">' + esc('나눈 합이 「미수」 합계(' + d.sum.totalText + ')와 다릅니다. 관리자 확인이 필요합니다.') + '</p>';
-    box.innerHTML = '<div class="rqt"><b class="num">' + esc(top[0]) + '</b><span class="mu">' + esc(top[1]) + '</span>' + (top[2] ? '<span class="mu sm">' + esc(top[2]) + '</span>' : '') + '</div>' + h + (seg === '일반' ? '<p class="mu sm">' + esc(d.rule) + '</p>' : '');
+    box.innerHTML = '<div class="rqt"><b class="num">' + esc(top[0]) + '</b><span class="mu">' + esc(top[1]) + '</span>' + (top[2] ? '<span class="mu sm">' + esc(top[2]) + '</span>' : '') + '</div>' + undLink + h + (seg === '일반' ? '<p class="mu sm">' + esc(d.rule) + '</p>' : '');
     wireGo(box);
     $$('[data-rmore]', box).forEach((b) => { b.onclick = () => { show[b.dataset.rmore] = (show[b.dataset.rmore] || RECV_PAGE) + RECV_PAGE; recvBody(d); }; });
     $$('[data-rclear]', box).forEach((b) => { b.onclick = () => recvClear(d); });
+    $$('[data-rund]', box).forEach((b) => { b.onclick = () => { S.recvF = Object.assign(recvF(), { plan: 'U' }); S.recvShow = {}; paintRecv(d); }; });
     $$('[data-rk]', box).forEach((b) => { b.onclick = () => recvClassSheet(d, rows[Number(b.dataset.rk)]); });
     $$('[data-ru]', box).forEach((b) => { b.onclick = () => { if (roView()) { toast('보는 중에는 바꿀 수 없습니다. 담당자 휴대폰에서 바꿔 주세요.'); return; } b.disabled = true; recvMarkApply(d, rows[Number(b.dataset.ru)], '취소', '', false); }; });
   }
@@ -7877,21 +7972,29 @@ function dateTaskText_(text, base) {
     // 확인 결과(이슈 #473): 회수 불가로 정한 곳(g 3)은 대상 아님
     const markOn = d.markOn && x.g !== 3;
     const now = ['장기', '단기', '확인이 필요한 곳', '회수 불가'][x.g] || '';
-    ov.innerHTML = '<div class="dim" data-close="1"></div><div class="sh" role="dialog" aria-modal="true" aria-labelledby="rqKT"><h2 id="rqKT">' + esc(x.client) + '</h2>' +
+    // 약속 입금일(이슈 #466 1번): 일반(장기·단기) 줄만. 날짜 하나(+ 금액은 고를 때만) → collect_save dateOnly=Y(출고정지 의견·후속조치는 있던 것)
+    const dateOn = d.dateOn && x.g <= 1;
+    const today = fmtDate_(now_());
+    const dateHtml = dateOn ? '<p class="mu sm"><b>약속 입금일</b>' + esc(x.pd === 1 ? ' · 약속 ' + (x.pa === '' ? '금액 미정' : wonShortJs(x.pa)) + ', 날짜가 비어 있습니다' : x.pd === 2 ? ' · 지금 ' + x.pt.slice(5) : '') + '</p>' +
+      '<div class="rqdt"><input type="date" id="rqPD" min="' + esc(today) + '" value="' + esc(x.pt && x.pt >= today ? x.pt : '') + '" aria-label="약속 입금일">' +
+      '<input type="text" id="rqPA" inputmode="decimal" autocomplete="off" value="' + esc(x.pa === '' || x.pa === undefined ? '' : wonToMan_(x.pa)) + '" placeholder="금액(만 원)" aria-label="약속 금액(만 원, 비우면 금액 미정)">' +
+      '<button class="bt bo" id="rqPS">입금일 저장</button></div><p class="mu sm" id="rqPW" role="alert">금액 칸은 만 원 단위입니다(비우면 있던 약속 금액).</p>' : '';
+    ov.innerHTML = '<div class="dim" data-close="1"></div><div class="sh" role="dialog" aria-modal="true" aria-labelledby="rqKT"><h2 id="rqKT">' + esc(x.client) + '</h2>' + dateHtml +
       (markOn ? '<p class="mu sm"><b>확인 결과</b> · 장부 금액은 바뀌지 않습니다</p>' +
         '<div class="rqch" role="radiogroup" aria-label="확인 결과">' + ['이상 없음', '처리 완료'].map((o) => '<button role="radio" aria-checked="false" data-kk="' + esc(o) + '" data-km="1">' + esc(o) + '</button>').join('') + '</div>' : '') +
       (d.classOn ? '<p class="mu sm">' + (markOn ? '<b>분류 바꾸기</b> · ' : '') + esc((markOn ? '' : '분류 바꾸기 · ') + '지금 ' + now + (x.mk ? '(직접 정함)' : '')) + '</p>' +
         '<div class="rqch" role="radiogroup" aria-label="분류">' + opts.map((o) => '<button role="radio" aria-checked="false" data-kk="' + esc(o[0]) + '">' + esc(o[1]) + '</button>').join('') + '</div>' : '') +
-      '<input id="rqKR" maxlength="100" autocomplete="off" placeholder="' + esc(d.classOn ? '사유(선택 · 회수 불가는 꼭)' : '사유(선택)') + '" aria-label="사유">' +
-      '<p class="mu sm" id="rqKE" role="alert" hidden></p>' +
-      '<div class="rqfa"><button class="bt bo" data-close="1">닫기</button><button class="bt" id="rqKS" disabled>저장</button></div></div>';
+      (markOn || d.classOn ? '<input id="rqKR" maxlength="100" autocomplete="off" placeholder="' + esc(d.classOn ? '사유(선택 · 회수 불가는 꼭)' : '사유(선택)') + '" aria-label="사유">' +
+      '<p class="mu sm" id="rqKE" role="alert" hidden></p>' : '') +
+      '<div class="rqfa"><button class="bt bo" data-close="1">닫기</button>' + (markOn || d.classOn ? '<button class="bt" id="rqKS" disabled>저장</button>' : '') + '</div></div>';
     const close = () => { ov.parentNode && ov.parentNode.removeChild(ov); document.removeEventListener('keydown', esc_); };
     const esc_ = (e) => { if (e.key === 'Escape') close(); };
     document.addEventListener('keydown', esc_);
     ($('#pane-screen') || document.body).appendChild(ov);
     $$('[data-close]', ov).forEach((b) => { b.onclick = close; });
     $$('[data-kk]', ov).forEach((b) => { b.onclick = () => { pick = b.dataset.kk; pickMark = !!b.dataset.km; $$('[data-kk]', ov).forEach((y) => y.setAttribute('aria-checked', String(y === b))); $('#rqKS', ov).disabled = false; }; });
-    $('#rqKS', ov).onclick = async () => {
+    if ($('#rqPS', ov)) $('#rqPS', ov).onclick = () => recvDateApply(d, x, ov, close);
+    if ($('#rqKS', ov)) $('#rqKS', ov).onclick = async () => {
       const reason = $('#rqKR', ov).value.trim();
       const err = $('#rqKE', ov);
       if (pick === '회수 불가' && !reason) { err.textContent = '회수 불가로 정할 때는 사유를 적어 주세요.'; err.hidden = false; $('#rqKR', ov).focus(); return; }
@@ -7899,7 +8002,33 @@ function dateTaskText_(text, base) {
       const ok = pickMark ? await recvMarkApply(d, x, pick, reason, false, close) : await recvClassApply(d, x, pick, reason, false, close);
       if (!ok) $('#rqKS', ov).disabled = false;
     };
-    $('[data-kk]', ov).focus();
+    const first = $('[data-kk]', ov) || $('#rqPD', ov);
+    if (first) first.focus();
+  }
+  /** 약속 입금일 저장(이슈 #466 1번): 줄의 약속 글을 바로 바꾸고(받은 답 안에서) 새 답으로 다시 그림 */
+  async function recvDateApply(d, x, ov, close) {
+    const day = $('#rqPD', ov).value;
+    const raw = $('#rqPA', ov).value;
+    const won = manToWon_(raw);
+    const warn = $('#rqPW', ov);
+    if (!day) { warn.textContent = '약속 입금일을 골라 주세요.'; $('#rqPD', ov).focus(); return false; }
+    if (day < fmtDate_(now_()) && day !== x.pt) { warn.textContent = '지난 날짜입니다. 오늘 이후 날짜를 골라 주세요.'; return false; }
+    if (won !== '' && !(won >= 0)) { warn.textContent = '금액은 만 원 단위 숫자로 넣어 주세요(예: 300).'; return false; }
+    const btn = $('#rqPS', ov);
+    btn.disabled = true;
+    const r = await safe('collect_save', { client: x.client, owner: x.rep || '', promiseDate: day, promiseAmount: won, dateOnly: 'Y' }); // 금액을 비우면 서버가 저장된 계획 → 회의 약속 금액
+    btn.disabled = false;
+    if (r.__error) { warn.textContent = String(r.__error); return false; }
+    close();
+    x.pd = 2; x.pt = day; x.p = 1;
+    if (won !== '') x.pa = won;
+    const i = x.l.findIndex((t) => /약속|회수 계획 없음/.test(t));
+    if (r.line) { if (i >= 1) x.l[i] = r.line; else x.l = x.l.slice(0, 1).concat([r.line], x.l.slice(1, 2)); }
+    if ($('#rqBody')) recvBody(d);
+    toast(r.note);
+    const d2 = await safe('recv_tab', { _fresh: 1 });
+    if (!d2.__error && $('#rqBody') && !$('.rsheet.rqks') && !$('.rsheet.rqfs')) { S.recvLast = d2; paintRecv(d2); }
+    return true;
   }
   /** 저장 → 줄을 바로 옮기고(받은 답 안에서) 되돌리기 5초 → 새 답으로 다시 그림 */
   async function recvClassApply(d, x, kind, reason, isUndo, done) {
@@ -7969,7 +8098,7 @@ function dateTaskText_(text, base) {
       ov.innerHTML = '<div class="dim" data-close="1"></div><div class="sh" role="dialog" aria-modal="true" aria-labelledby="rqFT"><h2 id="rqFT">필터</h2>' +
         (reps.length ? part('담당', '<select id="rqRep" aria-label="담당"><option value="">모든 담당</option>' + reps.map((r) => '<option value="' + esc(r || '-') + '"' + (f.rep === (r || '-') ? ' selected' : '') + '>' + esc(r || '담당 없음') + '</option>').join('') + '</select>') : '') +
         part('장기·단기', chips('len', [['', '모두'], ['장기', '장기'], ['단기', '단기']])) +
-        part('회수 계획', chips('plan', [['', '모두'], ['Y', '있음'], ['N', '없음']])) +
+        part('회수 계획', chips('plan', [['', '모두'], ['Y', '있음'], ['N', '없음'], ['U', d.undatedText || '입금일 미정']])) +
         part('마지막 입금', chips('paid', [['', '모두']].concat(Object.keys(RECV_PAID).map((k) => [k, RECV_PAID[k]])))) +
         part('정렬', chips('sort', Object.keys(RECV_SORT).map((k) => [k, RECV_SORT[k]]))) +
         '<div class="rqfa"><button class="bt bo" data-fclear="1">모두 지우기</button><button class="bt" data-close="1">닫기</button></div></div>';
@@ -7997,7 +8126,7 @@ function dateTaskText_(text, base) {
     if (first) first.focus();
   }
 
-  const SCREENS_RAW = { today: renderToday, route: renderRoute, visit: renderVisit, record: renderRecord, proposal: renderProposal, portfolio: renderPortfolio, more: renderMore, area: renderArea, status: renderStatus, diagnosis: renderDiagnosis, stock: renderStock, ship: renderShip, special: renderSpecial, kakao: renderKakao, trail: renderTrail, pin: renderPin, board: renderBoardRep, report: renderReport, notice: renderNotice, bell: renderBell, split: renderSplit, collect: renderCollect, shipcheck: renderShipCheck, order: renderOrder, recv: renderRecv };
+  const SCREENS_RAW = { today: renderToday, route: renderRoute, visit: renderVisit, record: renderRecord, proposal: renderProposal, portfolio: renderPortfolio, more: renderMore, area: renderArea, status: renderStatus, diagnosis: renderDiagnosis, stock: renderStock, ship: renderShip, special: renderSpecial, kakao: renderKakao, trail: renderTrail, pin: renderPin, board: renderBoardRep, report: renderReport, notice: renderNotice, bell: renderBell, split: renderSplit, collect: renderCollect, shipcheck: renderShipCheck, order: renderOrder, recv: renderRecv, namefix: renderNameFix };
   const SCREENS = {};
   // 본부장·관리자가 초기화 PIN 그대로면 어느 화면을 눌러도 PIN 바꾸기부터(이슈 #71). 다른 사원 화면 보기 중에도 같다
   function pinMust() { return !!(S.rep && S.rep.pinMustChange); }
