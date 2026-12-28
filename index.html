@@ -902,7 +902,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = 'e79dea9'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '00bd9c1'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   window.__alphaS = S; // E2E 검사용(홈 실적 1분 기억 비우기, 이슈 #470)
   const MGR_ROLES = ['본부장', '관리자'];
@@ -1899,6 +1899,7 @@ function dateTaskText_(text, base) {
     };
   }
   function paintToday(b) {
+    if (!b.__error) S.planDay = b.routeNext || ''; // 동선 날짜(이슈 #469 2단계)
     if (b.__error) { screenShell(homeUnsent() + errCard(b.__error)); return wireUnsent(); } // 연결이 끊겨 홈을 못 받아도 남은 기록 한 줄은 보인다
 
     const pf = b.performance || {};
@@ -1931,7 +1932,7 @@ function dateTaskText_(text, base) {
     // 순서(이슈 #14): 오늘 동선 → 챙길 거래처 → 진행 중 특판(간단한 목록) → 그 밖의 카드. 재고 검색은 특판·재고 탭에서만
     // 오늘 동선(이슈 #262): 일정·할 일이 없으면 '오늘 들러 볼 곳(추천)'. 곳마다 이유 한 줄, 정해진 곳은 '예정'. 아래 작은 '추천 기준' 한 줄(누르면 설명)
     const picks = b.route.some((r) => r.kind === '추천');
-    const isPlan = (b.routeTitle || '오늘 동선') === '오늘 동선';
+    const isPlan = b.route.some((r) => r.kind === '예정'); // 예정(약속·할 일)이 있으면 '방문'(다음 근무일 동선 제목도, 이슈 #469 2단계)
     h += '<div class="cd dark">' + cardLabel(b.routeTitle || '오늘 동선', true) + '<b class="big">' + (isPlan ? '방문 ' : '추천 ') + b.route.length + '곳</b>' +
       (b.route.length ? '<div class="rts">' + b.route.slice(0, 4).map((r) => '<span class="rt"><span><b>' + (r.time ? esc(r.time) + ' ' : '') + rtName(r) + '</b>' + (r.done ? ' <i class="rk">기록함</i>' : r.kind === '예정' && picks ? ' <i class="rk">예정</i>' : '') + '</span>' +
         '<span class="mu2">' + esc((r.why || '') + asOfTag(r)) + '</span></span>').join('') + '</div>'
@@ -2577,15 +2578,18 @@ function dateTaskText_(text, base) {
      열면 이미 짜여 있다: 오늘 약속·할 일(또는 직접 넣은 곳)이 있으면 '꼭 들를 곳', 없으면 '추천 동선'을 그 자리에서 계산한다(누를 것 없음).
      목록과 순서(브리핑 순서: 시간 있는 약속 → 같은 구역끼리)는 바로 그리고, 도착 시각은 계산이 끝나면 채운다. 계산 중에도 길 안내·추가·빼기를 쓸 수 있다.
      같은 목록·출발·시간이면 30분 안에는 다시 계산하지 않는다(TMAP 하루 한도). 관리자가 '보는 중'이면 짜인 동선은 보이되 기기에 남기지 않는다. */
-  const mustKey = () => 'alphaMust:' + (S.rep ? S.rep.name : '') + ':' + fmtDate_(now_(), 'yyyy-MM-dd');
+  // 동선 날짜(이슈 #469 2단계): 브리핑이 다음 근무일 동선을 짰으면(routeNext) 그 날짜, 아니면 오늘. 목록·약속 시각 저장 열쇠와 계산 조건이 같이 쓴다
+  const planDay = () => (S.planDay && S.planDay > fmtDate_(now_(), 'yyyy-MM-dd') ? S.planDay : '');
+  const routeDayOf = () => planDay() || fmtDate_(now_(), 'yyyy-MM-dd');
+  const mustKey = () => 'alphaMust:' + (S.rep ? S.rep.name : '') + ':' + routeDayOf();
   const dropKey = () => mustKey() + ':x'; // 오늘 일정이지만 직접 뺀 곳(다시 열어도 다시 넣지 않는다)
   const memoKey = () => mustKey() + ':r'; // 마지막 계산 결과와 그때 보낸 조건
   const ROUTE_REUSE_MS = 30 * 60000;
   /** 「설정」 '동선 자동 계산'(이슈 #406): 끔이면 로그인 응답 routeAuto=false → 열어도 짜지 않고(아래 '동선 짜기'), 좌표도 미리 받지 않는다 */
   const routeAuto = () => !(S.rep && S.rep.routeAuto === false);
   // 보는 중(이슈 #469 15:56): 그 사원 휴대폰 목록은 건드리지 않고 이 화면 기억(S.viewMust)에만 둔다 — 지역에서 고른 곳으로 동선 계산·길 안내까지
-  const mustLoad = () => (viewing() ? (S.viewMust && S.viewMust.who === S.viewAs && S.viewMust.day === fmtDate_(now_()) ? S.viewMust.list.slice() : null) : lsGet(mustKey(), null));
-  const mustSave = () => { if (viewing()) S.viewMust = { who: S.viewAs, day: fmtDate_(now_()), list: S.must.slice() }; else lsSet(mustKey(), S.must); };
+  const mustLoad = () => (viewing() ? (S.viewMust && S.viewMust.who === S.viewAs && S.viewMust.day === routeDayOf() ? S.viewMust.list.slice() : null) : lsGet(mustKey(), null));
+  const mustSave = () => { if (viewing()) S.viewMust = { who: S.viewAs, day: routeDayOf(), list: S.must.slice() }; else lsSet(mustKey(), S.must); };
   /** 길 안내 주소(이슈 #438): 좌표로 카카오맵 길 안내(link/to)만. 검색 화면(좌표 없음)은 쓰지 않고 ''(→ '주소 확인') */
   const navUrl = (x) => {
     if (!x) return '';
@@ -2731,6 +2735,7 @@ function dateTaskText_(text, base) {
   }
   function paintRoute(b, arg) {
     S.routeB = b;
+    S.planDay = b.routeNext || ''; // 동선 날짜(이슈 #469 2단계): 목록 열쇠보다 먼저
     S.home = b.homeStart || null; // 기본 출발지(본사)
     S.routeTouched = false;
     S.routeLast = null;
@@ -2749,7 +2754,7 @@ function dateTaskText_(text, base) {
       if (r.done) S.routeDone[r.client] = true;
     });
     // 일정·추천에 없던 곳(검색으로 더한 곳)도 방문 기록을 남기면 ✓(이슈 #438, 브리핑 doneToday)
-    (b.doneToday || []).forEach((n) => { S.routeDone[n] = true; });
+    if (!b.routeNext) (b.doneToday || []).forEach((n) => { S.routeDone[n] = true; }); // 다음 근무일 동선에는 오늘 다녀온 표시를 붙이지 않는다
     S.routeOn = viewing() ? '' : lsGet(onKey(), '') || ''; // 출발한 곳(이슈 #438): 고정 버튼이 '길 안내 · 도착 · 방문 기록 쓰기'
     // 지역 추천 동선(이슈 #430 2부)으로 시작한 곳의 이유 줄('44일마다 주문 · 70일째 없음'): 오늘 일정·추천에 없는 곳만
     const aw = viewing() ? {} : lsGet(mustKey() + ':why', {});
@@ -3164,7 +3169,12 @@ function dateTaskText_(text, base) {
       else {
         const drive = r.stops.reduce((s2, x) => s2 + (Number(x.legMin) || 0), 0) + (Number(r.returnLegMin) || 0);
         if (drive > 0) parts.push('운전 ' + hmText(drive));
-        if (r.back && r.returnAt) parts.push((start || '출발지') + ' 복귀 ' + r.returnAt);
+        if (r.back && r.returnAt) {
+          // 직접 넣은 곳은 빼지 않고 복귀 기준 시각(「설정」 '복귀 시각', 기본 18:00)보다 늦으면 알린다(이슈 #469 2단계)
+          const hm = (t) => { const m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; };
+          const late = r.backBy && hm(r.returnAt) !== null && hm(r.backBy) !== null ? hm(r.returnAt) - hm(r.backBy) : 0;
+          parts.push((start || '출발지') + ' 복귀 ' + r.returnAt + (late > 0 ? ' · ' + r.backBy + '보다 ' + hmText(late) + ' 늦음' : ''));
+        }
         if (r.engine === '추정') parts.push('추정 시각'); // TMAP 하루 한도를 넘으면 직선거리로 추정
       }
       // 첫 약속까지 오래 기다리는 동선(이슈 #396 8번): 서버가 낸 늦은 출발 시각(약속 시각 − 앞 구간 이동, 10분 단위)
@@ -3799,7 +3809,9 @@ function dateTaskText_(text, base) {
   }
   /** 목록·출발지·돌아오기 → 계산 조건. 동선 탭(routeParams)과 홈 미리 계산(routePre)이 같은 조건(같은 열쇠)을 만든다 */
   function routeParamsOf(list, start, back) {
-    return Object.assign({ must: mustParam(list), start: startParam(start), back: start ? String(back) : 'false' }, timeParams(list));
+    const o = Object.assign({ must: mustParam(list), start: startParam(start), back: start ? String(back) : 'false' }, timeParams(list));
+    if (planDay()) o.day = planDay(); // 다음 근무일 동선이면 그날 09:00 출발·그날 약속(이슈 #469 2단계)
+    return o;
   }
   /* 동선 이름 입력 제안(이슈 #227): 거래처 탭처럼 기기에 받아 둔 거래처 이름 목록(client_names, #213)에서 먼저 찾는다.
      목록이 아직 없거나 맞는 곳이 없을 때만 서버(clients)에 묻는다. 이름이 똑같은 곳을 맨 앞에 둔다. */
@@ -6095,7 +6107,7 @@ function dateTaskText_(text, base) {
   /** 계산 조건: 동선 탭이 같은 목록을 열 때와 같은 열쇠(routeParamsOf, 출발 = 본사 또는 브리핑의 기본 출발지) */
   function areaParams(list) {
     const b = areaBrief();
-    if (b) S.home = b.homeStart || null;
+    if (b) { S.home = b.homeStart || null; S.planDay = b.routeNext || ''; }
     return routeParamsOf(list, S.home ? S.home.name : '본사', lsGet('alphaBack', true));
   }
   async function renderAreaRec() {
