@@ -481,9 +481,9 @@ body.mustOn #nav{display:none}
 .sgd{flex:none;font-size:13px;color:var(--mut)}
 .sg2{font-size:13px;color:var(--mut);line-height:1.45}
 .sga{margin-top:12px}
-.bsh{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;justify-content:flex-end}
+.bsh{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;justify-content:flex-end;overscroll-behavior:contain}
 .bshb{position:absolute;inset:0;background:rgba(15,23,42,.35);opacity:0;transition:opacity .2s}
-.bshp{position:relative;background:var(--card);border-radius:20px 20px 0 0;padding:10px 18px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;max-height:85vh;overflow:auto;transform:translateY(100%);transition:transform .22s ease}
+.bshp{overscroll-behavior:contain;position:relative;background:var(--card);border-radius:20px 20px 0 0;padding:10px 18px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;max-height:85vh;overflow:auto;transform:translateY(100%);transition:transform .22s ease}
 .bsh.on .bshb{opacity:1}.bsh.on .bshp{transform:none}
 .bshg{align-self:center;width:40px;height:4px;border-radius:2px;background:var(--line)}
 .bshp .sgnm{font-size:17px;font-weight:800;white-space:normal}
@@ -902,7 +902,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '00bd9c1'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '818ff65'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   window.__alphaS = S; // E2E 검사용(홈 실적 1분 기억 비우기, 이슈 #470)
   const MGR_ROLES = ['본부장', '관리자'];
@@ -2041,6 +2041,109 @@ function dateTaskText_(text, base) {
     if (more) more.onclick = () => { const plan = $('#recvPlan', card); card.outerHTML = recv90Html(r, plan ? plan.textContent : '', true); recv90Wire(r); };
   }
   /** 미수 자세히(아래 창): 잔액·마지막 입금일·전화·회수 계획 쓰기·거래 내역 */
+  /*
+   * 아래에서 올라오는 팝업(.bsh) 공통(이슈 #494): 끌어 닫기·뒤로 가기·입력값 남기기.
+   *  - 당기는 동안 팝업이 손가락을 따라 내려가고 뒤 어두운 배경이 옅어진다. 60px 넘게 내리거나 빠르게 튕기면 닫히고, 짧으면 제자리.
+   *  - 팝업 안이 스크롤돼 있으면 스크롤이 먼저(맨 위에서 새로 당길 때만 닫힘). 어두운 배경에서 당겨도 뒤 화면은 움직이지 않는다.
+   *  - key를 주면 끌어 닫기·바깥 누르기·닫기·뒤로 가기로 닫을 때 입력값과 고른 단추를 남겨 두고, 같은 줄을 다시 열면 되살린다(앱을 닫으면 사라짐).
+   *    저장이 끝나 close()로 닫으면 남기지 않는다.
+   * @return {Function} dismiss: 사용자가 닫을 때 부르는 함수(닫기 단추·바깥·Esc·뒤로 가기)
+   */
+  // 되살릴 때 다시 누를 단추: 답·예외 단추와, 바로 저장하지 않고 다음 칸을 여는 값만('아직 못 받음'·'신경 안 써도 됨'). 바로 저장하는 단추는 다시 누르지 않는다
+  const SHEET_PICKS = ['data-sca', 'data-sce', 'data-sra', 'data-o'];
+  const SHEET_PICK_ONLY = { 'data-sra': ['아직 못 받음'], 'data-o': ['신경 안 써도 됨'] };
+  const fieldChanged_ = (f) => (f.type === 'checkbox' || f.type === 'radio' ? f.checked !== f.defaultChecked
+    : f.tagName === 'SELECT' ? [...f.options].some((o) => o.selected !== o.defaultSelected) : f.value !== f.defaultValue);
+  function sheetWire(ov, close, key) {
+    const panel = $('.bshp', ov);
+    const back = $('.bshb', ov);
+    const fields = () => $$('input, textarea, select', ov);
+    const picks = [];
+    S.sheetDrafts = S.sheetDrafts || {};
+    const dismiss = () => {
+      if (!ov.parentNode) return;
+      // 기본값에서 바뀐 칸만 남긴다(택배사 기본값처럼 처음부터 들어 있는 값은 초안이 아니다)
+      const snap = key ? { v: fields().map((f) => (fieldChanged_(f) ? (f.type === 'checkbox' || f.type === 'radio' ? f.checked : f.value) : null)), p: picks.slice() } : null;
+      close();
+      if (key && (snap.p.length || snap.v.some((x) => x !== null))) S.sheetDrafts[key] = snap;
+    };
+    ov.__dismiss = dismiss;
+    if (key) {
+      // 고른 단추(답·예외·정리 이유)는 눌러서 'on'이 된 것만 순서대로 기억한다(바로 저장하는 단추는 on이 되지 않는다)
+      ov.addEventListener('click', (e) => {
+        const b = e.target.closest(SHEET_PICKS.map((a) => '[' + a + ']').join(','));
+        if (!b) return;
+        const a = SHEET_PICKS.find((n) => b.hasAttribute(n));
+        if (SHEET_PICK_ONLY[a] && SHEET_PICK_ONLY[a].indexOf(b.getAttribute(a)) < 0) return;
+        const was = b.classList.contains('on'); // 누르기 전에 꺼져 있다가 켜진 것만
+        setTimeout(() => { if (ov.parentNode && !was && b.classList.contains('on')) picks.push([a, b.getAttribute(a)]); }, 0);
+      }, true);
+      const d = S.sheetDrafts[key];
+      delete S.sheetDrafts[key];
+      if (d) {
+        setTimeout(() => { // 팝업 함수가 단추 동작을 모두 붙인 뒤
+          d.p.forEach(([a, v]) => { const b = $$('[' + a + ']', ov).find((x) => x.getAttribute(a) === v); if (b) b.click(); });
+          const fs = fields();
+          d.v.forEach((v, i) => {
+            const f = fs[i];
+            if (!f || v === null) return;
+            if (f.type === 'checkbox' || f.type === 'radio') f.checked = !!v; else f.value = v;
+            // 고른 단추가 없는 팝업(정리 메모)만 칸을 펼친다. 답 단추가 있으면 그 단추가 맞는 칸을 연다
+            if (!d.p.length) for (let el = f.parentElement; el && el !== ov; el = el.parentElement) el.hidden = false;
+          });
+        }, 0);
+      }
+    }
+    if (!panel) return dismiss;
+    let y0 = null;
+    let t0 = 0;
+    let dy = 0;
+    let x0 = 0;
+    let drag = false;
+    const reset = () => { panel.style.transition = ''; panel.style.transform = ''; back.style.opacity = ''; };
+    ov.addEventListener('touchstart', (e) => {
+      const inPanel = panel.contains(e.target);
+      if (e.touches.length !== 1) { y0 = null; drag = false; dy = 0; reset(); return; } // 두 번째 손가락: 끌기를 멈추고 제자리
+      // 스크롤돼 있으면 스크롤 먼저, 입력칸에서 시작한 터치(커서 옮기기)는 끌기 아님
+      y0 = !(inPanel && panel.scrollTop > 0) && !e.target.closest('input, textarea, select') ? e.touches[0].clientY : null;
+      x0 = e.touches[0].clientX;
+      t0 = Date.now();
+      dy = 0;
+      drag = false;
+    }, { passive: true });
+    ov.addEventListener('touchmove', (e) => {
+      if (!panel.contains(e.target)) e.preventDefault(); // 어두운 배경: 뒤 화면 스크롤·새로고침 없음
+      if (y0 === null || e.touches.length !== 1) return;
+      dy = e.touches[0].clientY - y0;
+      // 8px 넘게, 가로보다 세로로 많이 내릴 때만 끌기(가로로 넘기는 칩 줄은 그대로)
+      if (!drag) drag = dy > 8 && Math.abs(dy) > Math.abs(e.touches[0].clientX - x0);
+      if (!drag) { dy = 0; return; }
+      if (dy <= 0 || panel.scrollTop > 0) { dy = 0; reset(); return; }
+      e.preventDefault();
+      panel.style.transition = 'none';
+      panel.style.transform = 'translateY(' + dy + 'px)';
+      back.style.opacity = String(Math.max(0, 1 - dy / 320));
+    }, { passive: false });
+    const end = () => {
+      if (y0 === null || !drag) { y0 = null; return; }
+      drag = false;
+      const fast = dy > 20 && dy / Math.max(1, Date.now() - t0) > 0.5;
+      y0 = null;
+      panel.style.transition = '';
+      if (dy > 60 || fast) {
+        panel.style.transform = 'translateY(100%)';
+        back.style.opacity = '0';
+        setTimeout(dismiss, 180);
+      } else {
+        panel.style.transform = '';
+        back.style.opacity = '';
+      }
+      dy = 0;
+    };
+    ov.addEventListener('touchend', end, { passive: true });
+    ov.addEventListener('touchcancel', end, { passive: true });
+    return dismiss;
+  }
   function recv90Sheet(x) {
     const old = $('#r90Sheet');
     if (old) old.parentNode.removeChild(old);
@@ -2056,9 +2159,10 @@ function dateTaskText_(text, base) {
       '<button class="lnk sm shtg" data-x="1">닫기</button></div>';
     document.body.appendChild(ov);
     const close = () => { if (ov.parentNode) ov.parentNode.removeChild(ov); document.removeEventListener('keydown', esc1); };
-    const esc1 = (e) => { if (e.key === 'Escape') close(); };
+    const esc1 = (e) => { if (e.key === 'Escape') (ov.__dismiss || close)(); };
     document.addEventListener('keydown', esc1);
-    $$('[data-x]', ov).forEach((b) => { b.onclick = close; });
+    const dismiss = sheetWire(ov, close);
+    $$('[data-x]', ov).forEach((b) => { b.onclick = dismiss; });
     $$('[data-go]', ov).forEach((b) => { b.onclick = () => { close(); go(b.dataset.go, b.dataset.arg); }; });
     requestAnimationFrame(() => ov.classList.add('on'));
   }
@@ -5254,9 +5358,10 @@ function dateTaskText_(text, base) {
       '<button class="lnk sm shtg" data-x="1">닫기</button></div>';
     document.body.appendChild(ov);
     const close = () => { ov.remove(); document.removeEventListener('keydown', esc1); };
-    const esc1 = (e) => { if (e.key === 'Escape') close(); };
+    const esc1 = (e) => { if (e.key === 'Escape') (ov.__dismiss || close)(); };
     document.addEventListener('keydown', esc1);
-    $$('[data-x]', ov).forEach((x) => { x.onclick = close; });
+    const dismiss = sheetWire(ov, close, 'rep:' + it.client + ':' + it.date); // 메모를 쓰다 닫아도 남긴다
+    $$('[data-x]', ov).forEach((x) => { x.onclick = dismiss; });
     requestAnimationFrame(() => ov.classList.add('on'));
     const send = async (answer, memo, btn) => {
       if (roView()) { toast('보는 중에는 바꿀 수 없습니다. 담당자 휴대폰에서 바꿔 주세요.'); return; }
@@ -5351,14 +5456,11 @@ function dateTaskText_(text, base) {
       (can ? form : '') + (isLogi() ? '' : '<button class="lnk sm shtg" data-go="visit" data-arg="' + esc(it.client) + '">거래처 자세히 보기</button>') + '</div>'; // 물류는 거래처 브리핑을 못 연다
     document.body.appendChild(ov);
     const close = () => { ov.remove(); document.removeEventListener('keydown', esc1); };
-    const esc1 = (e) => { if (e.key === 'Escape') close(); };
+    const esc1 = (e) => { if (e.key === 'Escape') (ov.__dismiss || close)(); };
     document.addEventListener('keydown', esc1);
-    $$('[data-x]', ov).forEach((x) => { x.onclick = close; });
+    const dismiss = sheetWire(ov, close, 'ship:' + it.client + ':' + it.date); // 송장번호·사유를 쓰다 닫아도 남긴다
+    $$('[data-x]', ov).forEach((x) => { x.onclick = dismiss; });
     $$('[data-go]', ov).forEach((x) => { x.onclick = () => { close(); go(x.dataset.go, x.dataset.arg); }; });
-    const panel = $('.bshp', ov);
-    let y0 = null;
-    panel.addEventListener('touchstart', (e) => { y0 = panel.scrollTop ? null : e.touches[0].clientY; }, { passive: true });
-    panel.addEventListener('touchend', (e) => { if (y0 !== null && e.changedTouches[0].clientY - y0 > 60) close(); y0 = null; });
     requestAnimationFrame(() => ov.classList.add('on'));
     if (!can) return;
     let answer = '';
@@ -5402,9 +5504,10 @@ function dateTaskText_(text, base) {
       '<button class="bt wide" data-dok>저장</button><button class="lnk sm shtg" data-x="1">닫기</button></div>';
     document.body.appendChild(ov);
     const close = () => { ov.remove(); document.removeEventListener('keydown', esc1); };
-    const esc1 = (e) => { if (e.key === 'Escape') close(); };
+    const esc1 = (e) => { if (e.key === 'Escape') (ov.__dismiss || close)(); };
     document.addEventListener('keydown', esc1);
-    $$('[data-x]', ov).forEach((x) => { x.onclick = close; });
+    const dismiss = sheetWire(ov, close, 'delay'); // 낱말·사유를 쓰다 닫아도 남긴다
+    $$('[data-x]', ov).forEach((x) => { x.onclick = dismiss; });
     requestAnimationFrame(() => ov.classList.add('on'));
     const ok = $('[data-dok]', ov);
     ok.onclick = async () => {
@@ -5706,15 +5809,12 @@ function dateTaskText_(text, base) {
       '<input class="trm" placeholder="메모(선택)" maxlength="200" aria-label="메모"></div></div>';
     document.body.appendChild(ov);
     const close = () => { ov.remove(); document.removeEventListener('keydown', esc1); };
-    const esc1 = (e) => { if (e.key === 'Escape') close(); };
+    const esc1 = (e) => { if (e.key === 'Escape') (ov.__dismiss || close)(); };
     document.addEventListener('keydown', esc1);
-    $$('[data-x]', ov).forEach((x) => { x.onclick = close; });
+    const dismiss = sheetWire(ov, close, 'sg:' + it.client); // 정리 메모를 쓰다 닫아도 남긴다
+    $$('[data-x]', ov).forEach((x) => { x.onclick = dismiss; });
     $$('[data-go]', ov).forEach((x) => { x.onclick = () => { close(); go(x.dataset.go, x.dataset.arg); }; });
-    // 아래로 끌어 닫기(맨 아래 '닫기' 버튼 대신, 바깥 누르기·Esc도 닫힘)
-    const panel = $('.bshp', ov);
-    let y0 = null;
-    panel.addEventListener('touchstart', (e) => { y0 = panel.scrollTop ? null : e.touches[0].clientY; }, { passive: true });
-    panel.addEventListener('touchend', (e) => { if (y0 !== null && e.changedTouches[0].clientY - y0 > 60) close(); y0 = null; });
+    // 아래로 끌어 닫기·바깥 누르기·Esc·뒤로 가기는 sheetWire(이슈 #494)
     requestAnimationFrame(() => ov.classList.add('on'));
     const kt = $('#shKt', ov);
     if (kt) kt.onclick = () => { $('#shKtb', ov).hidden = false; kt.hidden = true; };
@@ -7956,6 +8056,13 @@ function dateTaskText_(text, base) {
     window.addEventListener('popstate', (e) => {
       const st = e.state || {};
       if ($('#main').hidden) return;
+      // 뒤로 가기(이슈 #494): 아래에서 올라온 팝업이 열려 있으면 팝업만 닫고 화면은 그대로(빠진 기록을 다시 쌓는다)
+      const sh = document.querySelector('.bsh');
+      if (sh && sh.__dismiss) {
+        sh.__dismiss();
+        try { history.pushState({ alpha: 'tab', tab: S.tab, arg: S.arg || '', nav: S.nav || '' }, '', hashOf(S.tab, S.arg)); } catch { /* 무시 */ }
+        return;
+      }
       if (st.alpha === 'tab') { S.arg = st.arg || ''; S.nav = st.nav || ''; setTab(st.tab, true); window.scrollTo(0, 0); return; }
       if (st.alpha === 'root') atRoot();
     });
@@ -8021,7 +8128,8 @@ function dateTaskText_(text, base) {
     let y0 = null;
     let dy = 0;
     document.addEventListener('touchstart', (e) => {
-      y0 = !$('#main').hidden && window.scrollY <= 0 && e.touches.length === 1 ? e.touches[0].clientY : null;
+      // 팝업이 열려 있으면 당겨서 새로고침을 하지 않는다(팝업 끌어 닫기와 겹치지 않게, 이슈 #494)
+      y0 = !$('#main').hidden && !document.querySelector('.bsh, .rsheet') && window.scrollY <= 0 && e.touches.length === 1 ? e.touches[0].clientY : null;
       dy = 0;
     }, { passive: true });
     document.addEventListener('touchmove', (e) => {
@@ -8078,6 +8186,7 @@ function dateTaskText_(text, base) {
     line.onclick = () => { sel.value = ''; sel.onchange(); };
     viewing();
     sel.onchange = () => {
+      S.sheetDrafts = {}; // 보는 사람이 바뀌면 팝업 초안도 비운다(이슈 #494)
       S.viewAs = sel.value;
       viewing();
       store('alphaViewAs', S.viewAs || null);
@@ -8104,6 +8213,7 @@ function dateTaskText_(text, base) {
     try { const l = JSON.parse(stored('alphaRec:unsent:' + recWho(rep)) || '[]'); return Array.isArray(l) ? l.length : 0; } catch { return 0; }
   }
   function logout() {
+    S.sheetDrafts = {}; // 팝업에 적다 만 값(이슈 #494)은 다음 사람에게 남기지 않는다
     // 주소의 화면 위치는 지우고, 같은 사람이 다시 들어오면 이어서 열도록 이름과 함께 둔다(다른 사람에게는 홈부터, 이슈 #74)
     if (S.rep && location.hash) store('alphaHashFor', S.rep.name + '\n' + location.hash);
     try { history.replaceState({ alpha: 'root' }, '', rootUrl()); } catch { /* 무시 */ }
