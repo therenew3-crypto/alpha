@@ -863,6 +863,12 @@ button.fli{cursor:pointer}
 .nfx .nfp[aria-pressed=true]{box-shadow:inset 3px 0 0 var(--ink)}.nfx .nfp[aria-pressed=true] b{text-decoration:underline}
 .nfa{display:flex;flex-direction:column;align-items:flex-start;gap:6px}.nfa .bt{width:100%;white-space:normal;line-height:1.3}.nfa .bt[hidden]{display:none}
 
+/* 고르는 중: 번호 칸 없음 · 짠 뒤 목록 아래 더 넣기(대표 12-29 07:32) */
+.rl.pick .g{grid-template-columns:0 1fr 76px;column-gap:0}.rl.pick .g>.n{visibility:hidden;width:0}.rl.pick .g>.body{padding-right:12px}
+.rmore{display:flex;flex-direction:column;gap:10px;margin-top:4px}.rmore[hidden]{display:none}.rmore>p{margin:0;text-align:center;font-size:14px}.rmore .rchips{margin-top:0}
+.rl .rbr{border:0;background:none;padding:8px 0 4px;min-height:40px;font:inherit;font-size:15px;font-weight:700;color:var(--navy);text-align:left;justify-self:start}
+.gsale{font-size:20px;line-height:1.2;white-space:nowrap}
+
 </style>
 </head>
 <body>
@@ -912,7 +918,7 @@ const GPT_URL = "";
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = 'e509cbc'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
+  const APP_VER = '815b31a'; // 화면 코드 버전(이슈 #158): 만들 때(tools/build-gas.js) 화면 코드 내용의 지문으로 바뀐다
   const S = { rep: null, token: '', arg: '', tab: 'today', sample: null, dict: null, dictTarget: '', must: [], ver: /^\w{7}$/.test(APP_VER) ? APP_VER : '' };
   window.__alphaS = S; // E2E 검사용(홈 실적 1분 기억 비우기, 이슈 #470)
   const MGR_ROLES = ['본부장', '관리자'];
@@ -2331,17 +2337,19 @@ function dateTaskText_(text, base) {
     const per = G_PER.some((x) => x[0] === S.gPer) ? S.gPer : 'month';
     const t = g.total[per];
     const pace = g.pace[per];
+    const noGoals = !g.reps.some((x) => x[per].pct !== null); // 목표가 한 명도 없음: 달성 화면 대신 매출만
     const label = per === 'day' ? g.labels.day : g.labels[per];
     let h = '<div class="btns" id="gPer" role="tablist">' + G_PER.map((x) => '<button class="chip' + (x[0] === per ? ' on' : '') + '" role="tab" aria-selected="' + (x[0] === per) + '" data-gper="' + x[0] + '">' + esc(x[1] || g.labels.day) + '</button>').join('') + '</div>';
     h += '<span class="mu sm gasof">' + esc('매출 ' + g.asOf.slice(5) + '까지 반영') + '</span>'; // 맨 위 '…까지 반영 · 새로 고치는 중'이 보이면 숨김(이슈 #479 5번, screens.css)
     // 전체 달성(짙은 카드, 강조는 여기 하나)
     h += '<div class="cd dark gtot" role="img" aria-label="' + esc(label + ' 달성 ' + (t.pct === null ? '목표 미정' : t.pct + '%') + ', 매출 ' + t.saleText + ', ' + gGoal(t)) + '">' +
-      '<span class="gtr">' + gRing(148, 15, t.pct, t.pct === null ? null : pace, '#9DECE6', '#2B666B', '#FFFFFF') + '<b>' + (t.pct === null ? esc('—') : esc(t.pct) + '<small>%</small>') + '</b></span>' +
-      '<span class="gtx"><span class="mu2">' + esc(label + ' 매출') + '</span><b class="big">' + esc(t.saleText) + '</b><span class="mu2">' + esc(gGoal(t)) + '</span>' +
+      // 목표가 없으면 빈 원이 불러오는 중처럼 보여 원을 그리지 않는다(대표 12-29 07:36)
+      (t.pct === null ? '' : '<span class="gtr">' + gRing(148, 15, t.pct, pace, '#9DECE6', '#2B666B', '#FFFFFF') + '<b>' + esc(t.pct) + '<small>%</small></b></span>') +
+      '<span class="gtx"><span class="mu2">' + esc(label + ' 매출') + '</span><b class="big">' + esc(String(t.saleText).replace(/ 원$/, '\u00a0원')) + '</b><span class="mu2">' + esc(t.pct === null && noGoals ? '월 목표를 넣으면 달성률이 나옵니다' : gGoal(t)) + '</span>' +
       (t.left !== null ? '<b>' + esc(t.leftText + ' 남음') + '</b>' : '') +
       (pace !== null && t.pct !== null ? '<span class="mu2 sm">' + esc('흰 선: 오늘 계획 ' + pace + '%') + '</span>' : '') +
       (per === 'day' && g.dayRest ? '<span class="mu2 sm">' + esc('쉬는 날이라 하루 목표 없음') + '</span>' : '') +
-      (t.noGoal ? '<span class="mu2 sm">' + esc('목표 미정 ' + t.noGoal + '명은 목표 합에서 빠짐') + '</span>' : '') +
+      (t.noGoal && !noGoals ? '<span class="mu2 sm">' + esc('목표 미정 ' + t.noGoal + '명은 목표 합에서 빠짐') + '</span>' : '') +
       (t.other ? '<span class="mu2 sm">' + esc('그 밖(사원 아닌 담당) ' + t.otherText + ' 포함') + '</span>' : '') + '</span></div>';
     // 사원별 원형 게이지: 본부 고르기(본부가 둘 이상일 때), 달성률 높은 순, 목표 미정은 맨 뒤
     const divs = (b0.divisions || []).map((d) => d.name).filter((n) => g.reps.some((r) => r.division === n));
@@ -2349,13 +2357,13 @@ function dateTaskText_(text, base) {
     const reps = g.reps.filter((r) => dv === '전체' || r.division === dv).slice()
       .sort((a, b) => (b[per].pct === null ? -1 : b[per].pct) - (a[per].pct === null ? -1 : a[per].pct) || b[per].sale - a[per].sale);
     const cur = reps.find((r) => r.name === S.gWho) || reps[reps.length - 1];
-    h += '<div class="cd gcard"><div class="ghd"><b class="gh">사원별 목표 달성</b><span class="glg"><i class="gok"></i>계획대로<i class="glate"></i>계획보다 뒤</span></div>';
+    h += '<div class="cd gcard"><div class="ghd"><b class="gh">' + (noGoals ? '사원별 매출' : '사원별 목표 달성') + '</b>' + (noGoals ? '' : '<span class="glg"><i class="gok"></i>계획대로<i class="glate"></i>계획보다 뒤</span>') + '</div>';
     if (divs.length > 1) h += '<div class="gseg" role="tablist">' + ['전체'].concat(divs).map((n) => '<button role="tab" aria-pressed="' + (n === dv) + '" class="' + (n === dv ? 'on' : '') + '" data-gdiv="' + esc(n) + '">' + esc(n.replace(/^영업/, '')) + '</button>').join('') + '</div>';
     h += '<div class="grid3">' + reps.map((r) => {
       const x = r[per];
       return '<button class="grp' + (r === cur ? ' on' : '') + '" aria-pressed="' + (r === cur) + '" data-gwho="' + esc(r.name) + '" aria-label="' + esc(r.name + ' ' + (x.pct === null ? '목표 미정, 매출 ' + x.saleText : x.pct + '%, 매출 ' + x.saleText + ' / ' + gGoal(x))) + '">' +
-        '<span class="grg">' + gRing(90, 10, x.pct, x.pct === null ? null : pace, x.pct === null ? 'var(--g-rest)' : gOn(x), 'var(--g-rest)', 'var(--ink)') + '<b' + (x.pct === null ? ' class="sm"' : '') + '>' + esc(x.pct === null ? gTiny(x.sale) : String(x.pct)) + '</b></span>' +
-        '<b class="gn">' + esc(r.name) + '</b><span class="mu sm">' + esc(x.pct === null ? '목표 미정' : x.saleText + ' / ' + x.goalText) + '</span></button>';
+        (noGoals ? '<b class="gsale">' + esc(gTiny(x.sale)) + '</b><span class="mu">' + esc(r.name) + '</span></button>' : '<span class="grg">' + gRing(90, 10, x.pct, x.pct === null ? null : pace, x.pct === null ? 'var(--g-rest)' : gOn(x), 'var(--g-rest)', 'var(--ink)') + '<b' + (x.pct === null ? ' class="sm"' : '') + '>' + esc(x.pct === null ? gTiny(x.sale) : String(x.pct)) + '</b></span>' +
+        '<b class="gn">' + esc(r.name) + '</b><span class="mu sm">' + esc(x.pct === null ? '목표 미정' : x.saleText + ' / ' + x.goalText) + '</span></button>');
     }).join('') + '</div>';
     if (cur) {
       const x = cur[per];
@@ -2928,6 +2936,7 @@ function dateTaskText_(text, base) {
       '<div id="mOut"></div></div>';
     // 목록 아래 한 줄: 운전 시간·복귀 시각. 계산 중에는 비우고 화면 낭독기에만 '도착 시각 계산 중'
     h += '<p class="rsum" id="mSum" role="status" aria-live="polite"></p>';
+    h += '<div class="rmore" id="mMoreB" hidden></div>'; // 짠 뒤 목록 아래에서도 더 넣기·지역 추천(대표 12-29 07:32)
     h += '<div id="mWay"></div>';
     // 뺀 뒤 5초 되돌리기(이슈 #438): '○○ 뺐습니다 · 되돌리기'. 고정 버튼 바로 위에 뜬다
     h += '<div class="rundo" id="mUndo" role="status" aria-live="polite" hidden></div>';
@@ -3266,7 +3275,25 @@ function dateTaskText_(text, base) {
     listPaint();
     wayPaint();
     routeBar();
-    if (rnew()) routeChips();
+    if (rnew()) { routeChips(); morePaint(); }
+  }
+  /** 짠 뒤 목록 바로 아래(대표 12-29 07:32): 남는 시간 한 줄 · '+ 들를 곳 더 넣기' · 다른 지역 추천. 위 칸까지 올라가지 않아도 되게 */
+  function morePaint() {
+    const box = $('#mMoreB');
+    if (!box) return;
+    const r = S.routeLast;
+    box.hidden = !(r && S.must.length && !S.routeBusy && !S.routeErr && !routeChange().any && !S.routeOn);
+    if (box.hidden) { box.innerHTML = ''; return; }
+    const hm = (t) => { const m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; };
+    const left = r.back && hm(r.returnAt) !== null && hm(r.backBy) !== null ? hm(r.backBy) - hm(r.returnAt) : 0;
+    const who = S.viewAs || (S.rep && S.rep.name) || '';
+    const cur = recGet().label;
+    const regs = S.routeRegs && S.routeRegs.who === who ? S.routeRegs.list.filter((g) => g.label !== cur).slice(0, 5) : [];
+    box.innerHTML = (left >= 60 ? '<p class="mu">' + r.backBy + '까지 ' + hmText(left) + ' 여유가 있습니다.</p>' : '') +
+      '<button class="radd rtop" id="mAddB">+ 들를 곳 더 넣기</button>' +
+      (regs.length ? '<div class="rchips"><span class="mu">다른 지역 추천</span>' + regs.map((g) => '<button class="chip" data-reg="' + esc(g.region) + '" data-lb="' + esc(g.label) + '">' + esc(g.label) + '</button>').join('') + '</div>' : '');
+    $('#mAddB').onclick = () => $('#mAddT').click();
+    $$('[data-reg]', box).forEach((x) => { x.onclick = () => routeRegion(x.dataset.reg, x.dataset.lb); });
   }
   /** 출발지 이름(바꾸기에서 고른 것) */
   function routeStartName() {
@@ -3365,7 +3392,7 @@ function dateTaskText_(text, base) {
     if (!S.routeRegs || S.routeRegs.who !== who) {
       if (S.routeRegsAsk !== who) {
         S.routeRegsAsk = who;
-        safe('visit_list', { regions: 'Y' }).then((r) => { S.routeRegs = { who: who, list: r.__error ? [] : r.regions || [] }; if ($('#mChips')) routeChips(); });
+        safe('visit_list', { regions: 'Y' }).then((r) => { S.routeRegs = { who: who, list: r.__error ? [] : r.regions || [] }; if ($('#mChips')) { routeChips(); morePaint(); } });
       }
       box.hidden = true;
       return;
@@ -3417,7 +3444,8 @@ function dateTaskText_(text, base) {
     };
     if (names.every((x) => S.must.indexOf(x) >= 0)) { toast(label + ' 추천 곳은 이미 오늘 동선에 있습니다.'); return; }
     const mine = S.must.filter((x) => !(S.routeDone || {})[x]);
-    if (S.routeMode === 'pick' || !mine.length) { apply(false); return; }
+    const planned = !!S.routeLast && !routeChange().any; // 짠 뒤에는 추천으로 통째로 바꾸지 않고 더할지 묻는다
+    if ((S.routeMode === 'pick' && !planned) || !mine.length) { apply(false); return; }
     const ov = document.createElement('div');
     ov.className = 'rsheet';
     ov.innerHTML = '<div class="dim" data-close="1"></div><div class="sh" role="dialog" aria-modal="true" aria-labelledby="mChT"><h2 id="mChT">' + esc(label) + ' 추천 ' + names.length + '곳</h2>' +
@@ -3615,7 +3643,8 @@ function dateTaskText_(text, base) {
     // 번호는 순서가 정해진 뒤에만(이슈 #438): 계산 중·아직 계산 전·계산 뒤 넣은 곳은 빈 원
     const order = r && !S.routeBusy && !stale;
     const done = S.routeDone || {};
-    o += '<div class="rl">';
+    // 고르는 중(계산 전)·바꾼 뒤: 빈 원은 불러오는 중처럼 보여 번호 칸을 없앤다(대표 12-29 07:32). 계산 중에만 자리를 둔다
+    o += '<div class="rl' + (!order && !busy && !routeAuto() ? ' pick' : '') + '">';
     rows.forEach((x, k) => {
       const si = x.si === undefined ? -1 : x.si;
       const why = S.routeWhy[x.name] || S.routeWhy[x.client] || (S.routeSug && S.routeSug[x.name]) || '';
@@ -3635,6 +3664,7 @@ function dateTaskText_(text, base) {
       o += stopRow({ k: k, key: x.name, name: x.client, sub: sub, fx: fx, time: time, at: si, arrive: stale ? '' : x.arrive,
         cls: (far ? ' far' : '') + (gone ? ' done' : ''), wait: !order || si < 0, mark: gone && rnew() ? '✓' : '',
         tags: (isNew ? '<span class="nw">새로 넣음</span>' : '') + (gone ? '<span class="nw">기록함</span>' : ''),
+        extra: order && si >= 0 && !x.unknown && !gone && rnew() ? '<button class="rbr" data-go="visit" data-arg="' + esc(x.client) + '" aria-label="' + esc(x.client) + ' 방문 브리핑">방문 브리핑</button>' : '', // 대표 12-29 07:34
         drop: !gone && !viewingLock(), far: far ? '혼자 멀리 있어 ' + km(x.extraKm) + '를 더 돌아갑니다' : '' });
     });
     o += '</div>';
@@ -3807,7 +3837,7 @@ function dateTaskText_(text, base) {
         : x.address && !x.unknown && !x.noAddress ? '<a class="shi" target="_blank" rel="noopener" href="https://map.kakao.com/link/search/' + esc(encodeURIComponent(x.address)) + '">지도에서 보기</a>'
         : '<button class="shi" data-addr="' + esc(x.input || x.client) + '">주소 찾기</button>') +
       (x.phone ? '<a class="shi" href="tel:' + esc(String(x.phone).replace(/[^\d+]/g, '')) + '">전화</a>' : '') +
-      (x.unknown ? '' : '<button class="shi" data-go="visit" data-arg="' + esc(x.client) + '">거래처 보기</button>') +
+      (x.unknown ? '' : '<button class="shi" data-go="visit" data-arg="' + esc(x.client) + '">방문 브리핑</button>') +
       (x.lat && !noPlace ? '<button class="shi" data-park="1">주차장 찾기</button><div class="parkbox" hidden></div>' : '') +
       (x.arrive && r && r.fixedApplied && si >= 0 ? '<button class="shi" data-more="' + si + '">10분 더 있음</button>' : '') + schedActs(x) +
       '<button class="shi rd" data-drop="' + esc(x.name) + '" data-name="' + esc(x.client) + '">동선에서 빼기</button></div>';
@@ -3861,10 +3891,11 @@ function dateTaskText_(text, base) {
     $$('.rl .g[data-k]', out).forEach((g) => {
       const open = () => { const x = (S.routeRowsNow || [])[+g.dataset.k]; if (x) routeSheet(x); };
       // 빼기 줄(이슈 #438): 버튼(빼기·이곳 빼기) 밖을 누르면 메뉴, 키보드는 이름 버튼
-      g.onclick = (e) => { if (e.target.closest('[data-x]')) return; open(); };
+      g.onclick = (e) => { if (e.target.closest('[data-x], [data-go]')) return; open(); };
       if (!g.classList.contains('rx')) g.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
     });
     $$('[data-x]', out).forEach((b) => { b.onclick = (e) => { e.stopPropagation(); routeDropUndo(b.dataset.x, b.dataset.xn); }; });
+    wireGo(out);
   }
   /** 보는 중(관리자가 다른 사원 화면)에도 빼기는 이 화면에서만 된다(기기에 남기지 않음). 잠글 일이 생기면 여기서 */
   function viewingLock() { return false; }
